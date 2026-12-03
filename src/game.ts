@@ -29,6 +29,7 @@ export interface LevelConfig {
   maxLayers: number;
   saiSinCount: number;
   shadowRatio: number;
+  timeLimitSec: number;
   patternName: string;
 }
 
@@ -116,6 +117,25 @@ export function getLevelConfig(level: number): LevelConfig {
           ? Math.min(0.55 + cycle * 0.04, 0.72)
           : Math.min(0.36 + step * 0.05, 0.55);
 
+  // Challenging ritual countdown timer that scales tighter with level progression
+  let timeLimitSec: number;
+  if (safeLevel === 1) {
+    timeLimitSec = 42;
+  } else if (safeLevel === 2) {
+    timeLimitSec = 54;
+  } else if (safeLevel === 3) {
+    timeLimitSec = 66;
+  } else if (safeLevel === 4) {
+    timeLimitSec = 78;
+  } else if (safeLevel === 5) {
+    timeLimitSec = 85;
+  } else {
+    const secPerTriplet = Math.max(3.1, 4.4 - cycle * 0.14);
+    const mechBonus = (saiSinCount > 0 ? 6 : 0) + (shadowRatio > 0 ? 8 : 0);
+    const bossMod = isBoss ? -6 : 4;
+    timeLimitSec = Math.max(40, Math.min(150, Math.round(triplets * secPerTriplet + mechBonus + bossMod)));
+  }
+
   const patterns = ['pagoda', 'cross', 'pillars', 'diamond', 'altar', 'crypt'];
   const patternName = isBoss ? 'boss_shrine' : patterns[(safeLevel - 1) % patterns.length];
 
@@ -128,6 +148,7 @@ export function getLevelConfig(level: number): LevelConfig {
     maxLayers,
     saiSinCount,
     shadowRatio,
+    timeLimitSec,
     patternName,
   };
 }

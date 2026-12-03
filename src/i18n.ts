@@ -106,6 +106,19 @@ export interface TranslationDict {
   rule2: string;
   rule3: string;
   rule4: string;
+  rule5: string;
+  // Timer & Combo
+  timeLeft: string;
+  timeUrgent: string;
+  timeoutTitle: string;
+  timeoutSub: string;
+  timeRemainingStat: string;
+  maxComboStat: string;
+  comboLabel: string;
+  comboFast: string;
+  comboBlazing: string;
+  comboFurious: string;
+  comboMythic: string;
   // Danger
   dangerWarning: string;
   // Tile names
@@ -192,6 +205,18 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule2: 'Match 3 identical spirit tiles in the tray to banish them and trigger combos.',
     rule3: 'From Level 6, Sai Sin threads bind tiles until an adjacent tile on the same layer is cleared.',
     rule4: 'From Level 11, Shadow tiles stay shrouded until exposed to the top layer.',
+    rule5: 'Clear the board before the ritual timer runs out, and match fast to chain x1, x2, x3+ combos!',
+    timeLeft: 'Timer',
+    timeUrgent: 'Hurry!',
+    timeoutTitle: 'Midnight Toll',
+    timeoutSub: 'The ritual candle burned out before all spirits could be banished.',
+    timeRemainingStat: 'Time Left',
+    maxComboStat: 'Best Combo',
+    comboLabel: 'COMBO',
+    comboFast: 'SWIFT!',
+    comboBlazing: 'BLAZING!',
+    comboFurious: 'CURSE BREAKER!',
+    comboMythic: 'SPIRIT OVERDRIVE!',
     dangerWarning: 'Altar nearly full',
     tiles: {
       krasue: 'Krasue',
@@ -305,6 +330,18 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule2: 'เรียงไพ่ผีเหมือนกัน 3 ใบเพื่อปลดปล่อยและสะสมคอมโบ',
     rule3: 'ตั้งแต่ด่าน 6 ไพ่พันสายสิญจน์จะปลดล็อกเมื่อเคลียร์ไพ่ข้างเคียงในชั้นเดียวกัน',
     rule4: 'ตั้งแต่ด่าน 11 ไพ่เงามืดจะเปิดเผยหน้าไพ่เมื่อไม่มีไพ่ชั้นบนทับอยู่',
+    rule5: 'เคลียร์ไพ่ให้หมดก่อนเวลาพิธีสิ้นสุด และจับคู่ให้ไวเพื่อสะสมคอมโบ x1, x2, x3+!',
+    timeLeft: 'เวลาพิธี',
+    timeUrgent: 'เร่งมือ!',
+    timeoutTitle: 'หมดเวลาพิธี',
+    timeoutSub: 'เทียนพิธีดับลงก่อนจะปราบวิญญาณทั้งหมดสำเร็จ',
+    timeRemainingStat: 'เวลาที่เหลือ',
+    maxComboStat: 'คอมโบสูงสุด',
+    comboLabel: 'คอมโบ',
+    comboFast: 'ว่องไว!',
+    comboBlazing: 'ต่อเนื่อง!',
+    comboFurious: 'สะบั้นคำสาป!',
+    comboMythic: 'เหนือวิญญาณ!',
     dangerWarning: 'แท่นบูชาใกล้เต็ม',
     tiles: {
       krasue: 'กระสือ',

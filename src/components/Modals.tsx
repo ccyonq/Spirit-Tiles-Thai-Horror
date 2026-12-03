@@ -16,6 +16,8 @@ import {
   Sparkles,
   Check,
   AlertTriangle,
+  Clock,
+  Flame,
 } from 'lucide-react';
 import { i18n, type Lang } from '../i18n';
 import { GHOST_BADGES, TileIcon, type GhostBadge } from '../tileArt';
@@ -49,8 +51,17 @@ interface VictoryModalProps {
   level: number;
   isBoss: boolean;
   rewardText: string;
+  timeRemainingSec: number;
+  maxCombo: number;
   onNextLevel: () => void;
   onMenu: () => void;
+}
+
+function formatSeconds(totalSec: number): string {
+  const s = Math.max(0, Math.ceil(totalSec));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 export const VictoryModal: React.FC<VictoryModalProps> = ({
@@ -58,6 +69,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   level,
   isBoss,
   rewardText,
+  timeRemainingSec,
+  maxCombo,
   onNextLevel,
   onMenu,
 }) => {
@@ -81,7 +94,28 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         <h2 className="font-display text-2xl font-bold text-stone-50 mb-1.5 text-balance">
           {isBoss ? t.victoryBossTitle : t.victoryTitle}
         </h2>
-        <p className="text-sm text-stone-400 mb-5">{t.victorySub}</p>
+        <p className="text-sm text-stone-400 mb-4">{t.victorySub}</p>
+
+        <div className="mb-3 grid grid-cols-2 gap-2 text-left">
+          <div className="py-2.5 px-3 rounded-xl bg-[#191624] border border-stone-800/90">
+            <div className="text-[11px] text-stone-400 flex items-center gap-1">
+              <Clock className="w-3 h-3 text-cyan-300" />
+              <span>{t.timeRemainingStat}</span>
+            </div>
+            <div className="mt-0.5 font-mono text-base font-bold text-stone-100 tabular-nums">
+              {formatSeconds(timeRemainingSec)}
+            </div>
+          </div>
+          <div className="py-2.5 px-3 rounded-xl bg-[#191624] border border-stone-800/90">
+            <div className="text-[11px] text-stone-400 flex items-center gap-1">
+              <Flame className="w-3 h-3 text-amber-400" />
+              <span>{t.maxComboStat}</span>
+            </div>
+            <div className="mt-0.5 font-mono text-base font-bold text-amber-300 tabular-nums">
+              x{Math.max(1, maxCombo)}
+            </div>
+          </div>
+        </div>
 
         <div className="mb-6 py-3 px-4 rounded-xl bg-[#191624] border border-amber-500/20 flex items-center justify-between text-sm">
           <span className="text-stone-400">{t.rewardEarned}</span>
@@ -112,6 +146,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 /* === GAME OVER MODAL === */
 interface GameOverModalProps {
   lang: Lang;
+  reason: 'tray' | 'timeout';
   rewindCount: number;
   thirdEyeCount: number;
   canThirdEye: boolean;
@@ -123,6 +158,7 @@ interface GameOverModalProps {
 
 export const GameOverModal: React.FC<GameOverModalProps> = ({
   lang,
+  reason,
   rewindCount,
   thirdEyeCount,
   canThirdEye,
@@ -132,20 +168,24 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   onMenu,
 }) => {
   const t = i18n[lang];
+  const isTimeout = reason === 'timeout';
+
   return (
     <ModalBackdrop>
       <div className="p-6 text-center">
         <div className="mx-auto mb-4 w-16 h-16 rounded-2xl bg-red-950/70 border border-red-500/40 flex items-center justify-center text-red-400 shadow-[0_0_28px_rgba(220,38,38,0.3)]">
-          <AlertTriangle className="w-8 h-8" />
+          {isTimeout ? <Clock className="w-8 h-8" /> : <AlertTriangle className="w-8 h-8" />}
         </div>
 
         <h2 className="font-display text-2xl font-bold text-red-400 mb-1.5 text-balance">
-          {t.gameOverTitle}
+          {isTimeout ? t.timeoutTitle : t.gameOverTitle}
         </h2>
-        <p className="text-sm text-stone-300 mb-5">{t.gameOverSub}</p>
+        <p className="text-sm text-stone-300 mb-5">
+          {isTimeout ? t.timeoutSub : t.gameOverSub}
+        </p>
 
         <div className="flex flex-col gap-2.5">
-          {thirdEyeCount > 0 && canThirdEye && (
+          {!isTimeout && thirdEyeCount > 0 && canThirdEye && (
             <button
               type="button"
               onClick={onRescueThirdEye}
@@ -157,7 +197,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               </span>
             </button>
           )}
-          {rewindCount > 0 && (
+          {!isTimeout && rewindCount > 0 && (
             <button
               type="button"
               onClick={onRescueRewind}
@@ -647,6 +687,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ lang, onClose })
           <li>{t.rule2}</li>
           <li>{t.rule3}</li>
           <li>{t.rule4}</li>
+          <li>{t.rule5}</li>
         </ol>
 
         <div className="pt-3 border-t border-stone-800 space-y-2.5 text-xs">

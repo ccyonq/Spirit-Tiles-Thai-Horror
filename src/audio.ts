@@ -362,7 +362,27 @@ class SpiritAudioEngine {
     osc.stop(now + 0.11);
   }
 
-  /** Pitch-escalating ghostly temple bell/chime on 3-match */
+  /** Soft wooden settle when a flying tile snaps into the altar tray */
+  public playTrayLand(): void {
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.exponentialRampToValueAtTime(98, now + 0.045);
+
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.linearRampToValueAtTime(0.24, now + 0.004);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  }
+
+  /** Pitch-escalating ghostly temple bell/chime + combo chord flourish on 3-match */
   public playMatchCombo(comboLevel: number): void {
     this.unlock();
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
@@ -370,7 +390,21 @@ class SpiritAudioEngine {
     const idx = Math.min(Math.max(0, comboLevel - 1), COMBO_SCALE.length - 1);
     const freq = COMBO_SCALE[idx];
 
-    // Fundamental ghostly bell
+    // 1. Tactile sub-thump for satisfying match impact
+    const sub = this.ctx.createOscillator();
+    const subEnv = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(140 + Math.min(comboLevel, 6) * 10, now);
+    sub.frequency.exponentialRampToValueAtTime(52, now + 0.14);
+    subEnv.gain.setValueAtTime(0.001, now);
+    subEnv.gain.linearRampToValueAtTime(0.36, now + 0.008);
+    subEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    sub.connect(subEnv);
+    subEnv.connect(this.sfxGain);
+    sub.start(now);
+    sub.stop(now + 0.17);
+
+    // 2. Fundamental ghostly temple bell + shimmering partials
     const osc1 = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
     const osc3 = this.ctx.createOscillator();
@@ -383,12 +417,12 @@ class SpiritAudioEngine {
     osc2.frequency.setValueAtTime(freq * 2.0, now);
 
     osc3.type = 'sine';
-    osc3.frequency.setValueAtTime(freq * 2.99, now); // Shimmering bell partial
+    osc3.frequency.setValueAtTime(freq * 2.99, now);
 
     const g2 = this.ctx.createGain();
     g2.gain.value = 0.28;
     const g3 = this.ctx.createGain();
-    g3.gain.value = 0.15;
+    g3.gain.value = 0.16;
 
     env.gain.setValueAtTime(0.001, now);
     env.gain.linearRampToValueAtTime(0.46, now + 0.012);
@@ -407,6 +441,34 @@ class SpiritAudioEngine {
     osc1.stop(now + 0.9);
     osc2.stop(now + 0.9);
     osc3.stop(now + 0.9);
+
+    // 3. Escalating combo sparkle arpeggio for x2, x3, x4+
+    if (comboLevel >= 2) {
+      const extraNotes =
+        comboLevel >= 5
+          ? [freq * 1.25, freq * 1.5, freq * 2.0, freq * 2.5]
+          : comboLevel >= 3
+            ? [freq * 1.25, freq * 1.5, freq * 2.0]
+            : [freq * 1.5];
+
+      extraNotes.forEach((nFreq, nIdx) => {
+        if (!this.ctx || !this.sfxGain) return;
+        const startAt = now + 0.045 * (nIdx + 1);
+        const chime = this.ctx.createOscillator();
+        const cEnv = this.ctx.createGain();
+        chime.type = nIdx % 2 === 0 ? 'triangle' : 'sine';
+        chime.frequency.setValueAtTime(nFreq, startAt);
+
+        cEnv.gain.setValueAtTime(0.001, startAt);
+        cEnv.gain.linearRampToValueAtTime(0.22, startAt + 0.01);
+        cEnv.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.45);
+
+        chime.connect(cEnv);
+        cEnv.connect(this.sfxGain);
+        chime.start(startAt);
+        chime.stop(startAt + 0.48);
+      });
+    }
   }
 
   /** Crystalline snap when a Sai Sin sacred thread releases */
@@ -425,6 +487,87 @@ class SpiritAudioEngine {
     env.connect(this.sfxGain);
     osc.start(now);
     osc.stop(now + 0.17);
+  }
+
+  /** Airy mist shimmer when a shadowed tile is unveiled */
+  public playShadowReveal(): void {
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.16);
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.linearRampToValueAtTime(0.14, now + 0.02);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  /** Crisp ritual clock tick in final 10 seconds (double-pulse heartbeat on last 3s) */
+  public playTimerTick(secondsLeft: number): void {
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const isFinalThree = secondsLeft <= 3;
+
+    // Woodblock tick
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(isFinalThree ? 1120 : 860, now);
+    osc.frequency.exponentialRampToValueAtTime(isFinalThree ? 620 : 480, now + 0.045);
+
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.linearRampToValueAtTime(isFinalThree ? 0.34 : 0.22, now + 0.004);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.06);
+
+    // Urgent low heartbeat double-pulse in final 3 seconds
+    if (isFinalThree) {
+      [0, 0.14].forEach((offset, i) => {
+        if (!this.ctx || !this.sfxGain) return;
+        const pulse = this.ctx.createOscillator();
+        const pEnv = this.ctx.createGain();
+        pulse.type = 'sine';
+        pulse.frequency.setValueAtTime(i === 0 ? 78 : 66, now + offset);
+        pulse.frequency.exponentialRampToValueAtTime(42, now + offset + 0.11);
+        pEnv.gain.setValueAtTime(0.001, now + offset);
+        pEnv.gain.linearRampToValueAtTime(0.28, now + offset + 0.01);
+        pEnv.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.12);
+        pulse.connect(pEnv);
+        pEnv.connect(this.sfxGain);
+        pulse.start(now + offset);
+        pulse.stop(now + offset + 0.13);
+      });
+    }
+  }
+
+  /** Eerie ritual bell alert when entering low-time warning zone */
+  public playTimerWarning(): void {
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    [392.0, 415.3].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.12;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.22, t + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.48);
+    });
   }
 
   /** Power-up SFX */
@@ -534,6 +677,38 @@ class SpiritAudioEngine {
       env.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + 1.75);
+    });
+  }
+
+  /** Timeout Game Over: midnight candle snuff + deep descending toll */
+  public playTimeout(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    // Descending dissonant bell toll
+    [196.0, 185.0, 92.5].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.14;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = i === 2 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, t + 1.4);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 460;
+
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.24, t + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
+
+      osc.connect(filter);
+      filter.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 1.5);
     });
   }
 }

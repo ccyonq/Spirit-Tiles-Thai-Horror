@@ -16,6 +16,8 @@ import {
   Crown,
   WifiOff,
   Sparkles,
+  Clock,
+  Flame,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -99,9 +101,19 @@ interface FloatingCombo {
   x: number;
   y: number;
   text: string;
+  subtext?: string;
+  color: string;
+  comboNum: number;
+}
+
+interface ShockwaveRing {
+  id: string;
+  x: number;
+  y: number;
   color: string;
 }
 
+const COMBO_WINDOW_MS = 4000;
 const SHRINE_BACKDROP_URL = './src/assets/images/shrine_midnight_backdrop_1796308456814.jpg';
 
 export default function App() {
@@ -136,6 +148,7 @@ export default function App() {
 
   // === Core Game State ===
   const [screen, setScreen] = useState<ScreenState>('MENU');
+  const [gameOverReason, setGameOverReason] = useState<'tray' | 'timeout'>('tray');
   const [levelData, setLevelData] = useState<GeneratedLevel>(() =>
     generateSolvableLevel(progress.currentLevel)
   );
@@ -143,13 +156,21 @@ export default function App() {
   const [tray, setTray] = useState<TrayTile[]>([]);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
   const [rewardSummary, setRewardSummary] = useState<string>('');
+  const [timeRemainingMs, setTimeRemainingMs] = useState<number>(
+    () => levelData.config.timeLimitSec * 1000
+  );
 
   // === Juice & Visual Feedback State ===
   const [flyingTiles, setFlyingTiles] = useState<FlyingTileAnim[]>([]);
   const [matchingIds, setMatchingIds] = useState<Set<string>>(new Set());
   const [unboundFlashIds, setUnboundFlashIds] = useState<Set<string>>(new Set());
+  const [revealedFlashIds, setRevealedFlashIds] = useState<Set<string>>(new Set());
   const [particles, setParticles] = useState<Particle[]>([]);
+  const [shockwaves, setShockwaves] = useState<ShockwaveRing[]>([]);
   const [combos, setCombos] = useState<FloatingCombo[]>([]);
+  const [activeCombo, setActiveCombo] = useState<number>(0);
+  const [comboAnimKey, setComboAnimKey] = useState<number>(0);
+  const [maxCombo, setMaxCombo] = useState<number>(1);
   const [isShaking, setIsShaking] = useState(false);
   const [isSwirling, setIsSwirling] = useState(false);
   const [mechanicBanner, setMechanicBanner] = useState<string | null>(null);
@@ -162,19 +183,26 @@ export default function App() {
 
   const comboCountRef = useRef(0);
   const lastMatchTimeRef = useRef(0);
+  const comboExpireTimerRef = useRef<number | null>(null);
   const matchTimerRef = useRef<number | null>(null);
   const matchingInProgressRef = useRef(false);
+  const lastWholeSecRef = useRef<number>(levelData.config.timeLimitSec);
+  const warningPlayedRef = useRef<boolean>(false);
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const userRef = useRef(currentUser);
   userRef.current = currentUser;
 
-  // Clean up any pending match-clear timer on unmount
+  // Clean up any pending timers on unmount
   useEffect(() => {
     return () => {
       if (matchTimerRef.current !== null) {
         clearTimeout(matchTimerRef.current);
         matchTimerRef.current = null;
+      }
+      if (comboExpireTimerRef.current !== null) {
+        clearTimeout(comboExpireTimerRef.current);
+        comboExpireTimerRef.current = null;
       }
       matchingInProgressRef.current = false;
     };
@@ -279,6 +307,10 @@ export default function App() {
       clearTimeout(matchTimerRef.current);
       matchTimerRef.current = null;
     }
+    if (comboExpireTimerRef.current !== null) {
+      clearTimeout(comboExpireTimerRef.current);
+      comboExpireTimerRef.current = null;
+    }
     matchingInProgressRef.current = false;
     const generated = generateSolvableLevel(lvl);
     setLevelData(generated);
@@ -288,8 +320,17 @@ export default function App() {
     setFlyingTiles([]);
     setMatchingIds(new Set());
     setUnboundFlashIds(new Set());
+    setRevealedFlashIds(new Set());
     setParticles([]);
+    setShockwaves([]);
     setCombos([]);
+    setActiveCombo(0);
+    setComboAnimKey(0);
+    setMaxCombo(1);
+    setGameOverReason('tray');
+    setTimeRemainingMs(generated.config.timeLimitSec * 1000);
+    lastWholeSecRef.current = generated.config.timeLimitSec;
+    warningPlayedRef.current = false;
     comboCountRef.current = 0;
     lastMatchTimeRef.current = 0;
     setScreen('PLAYING');
@@ -306,51 +347,144 @@ export default function App() {
     }
   }, []);
 
-  // === Particle & Floating Combo Spawners ===
-  const spawnMatchBurst = useCallback((x: number, y: number, type: TileType, comboNum: number) => {
-    const accent = TILE_ACCENT_COLORS[type];
-    const burstId = `b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const newParticles: Particle[] = [];
-    const palette = [accent.particle, '#22d3ee', '#fbbf24', '#f8fafc'];
+  // === Ritual Countdown Timer Loop (pauses cleanly when modals are open) ===
+  const isTimerPaused =
+    screen !== 'PLAYING' || settingsOpen || howToPlayOpen || leaderboardOpen || iosGuideOpen;
 
-    for (let i = 0; i < 16; i++) {
-      const angle = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.35;
-      const dist = 28 + Math.random() * 48;
-      newParticles.push({
-        id: `${burstId}_p${i}`,
+  useEffect(() => {
+    if (isTimerPaused) return;
+
+    let lastTick = performance.now();
+    const intervalId = window.setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(250, Math.max(0, now - lastTick));
+      lastTick = now;
+
+      setTimeRemainingMs((prev) => {
+        if (prev <= 0) return 0;
+        const next = Math.max(0, prev - dt);
+        const wholeSec = Math.ceil(next / 1000);
+
+        if (wholeSec < lastWholeSecRef.current) {
+          lastWholeSecRef.current = wholeSec;
+          if (
+            !warningPlayedRef.current &&
+            wholeSec === 15 &&
+            levelData.config.timeLimitSec >= 25
+          ) {
+            warningPlayedRef.current = true;
+            audioEngine.playTimerWarning();
+          }
+          if (wholeSec <= 10 && wholeSec >= 1) {
+            audioEngine.playTimerTick(wholeSec);
+            if (wholeSec <= 3) {
+              triggerHaptic('tap');
+            }
+          }
+        }
+
+        return next;
+      });
+    }, 80);
+
+    return () => window.clearInterval(intervalId);
+  }, [isTimerPaused, levelData.config.timeLimitSec]);
+
+  // Trigger Timeout Game Over immediately when countdown reaches 0
+  useEffect(() => {
+    if (screen !== 'PLAYING') return;
+    if (timeRemainingMs <= 0) {
+      setGameOverReason('timeout');
+      setScreen('GAME_OVER');
+      audioEngine.playTimeout();
+      triggerHaptic('danger');
+    }
+  }, [screen, timeRemainingMs]);
+
+  // === Particle, Shockwave & Floating Combo Spawners ===
+  const spawnMatchBurst = useCallback(
+    (x: number, y: number, type: TileType, comboNum: number) => {
+      const accent = TILE_ACCENT_COLORS[type];
+      const burstId = `b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const newParticles: Particle[] = [];
+      const palette = [accent.particle, '#22d3ee', '#fbbf24', '#f8fafc'];
+      const particleCount = 16 + Math.min(comboNum * 3, 18);
+
+      for (let i = 0; i < particleCount; i++) {
+        const angle = (Math.PI * 2 * i) / particleCount + (Math.random() - 0.5) * 0.35;
+        const dist = 28 + Math.random() * (46 + Math.min(comboNum * 6, 30));
+        newParticles.push({
+          id: `${burstId}_p${i}`,
+          x,
+          y,
+          px: Math.cos(angle) * dist,
+          py: Math.sin(angle) * dist - 14,
+          color: palette[i % palette.length],
+          size: 4 + Math.random() * (comboNum >= 3 ? 6 : 4.5),
+        });
+      }
+
+      setParticles((prev) => [...prev, ...newParticles]);
+      window.setTimeout(() => {
+        const idSet = new Set(newParticles.map((p) => p.id));
+        setParticles((prev) => prev.filter((p) => !idSet.has(p.id)));
+      }, 560);
+
+      // Shockwave ring expanding from the match point
+      const ringColor =
+        comboNum >= 4
+          ? '#f43f5e'
+          : comboNum === 3
+            ? '#fb923c'
+            : comboNum === 2
+              ? '#fbbf24'
+              : '#22d3ee';
+      const ringObj: ShockwaveRing = {
+        id: `${burstId}_r`,
         x,
         y,
-        px: Math.cos(angle) * dist,
-        py: Math.sin(angle) * dist - 14,
-        color: palette[i % palette.length],
-        size: 4 + Math.random() * 5,
-      });
-    }
+        color: ringColor,
+      };
+      setShockwaves((prev) => [...prev, ringObj]);
+      window.setTimeout(() => {
+        setShockwaves((prev) => prev.filter((r) => r.id !== ringObj.id));
+      }, 460);
 
-    setParticles((prev) => [...prev, ...newParticles]);
-    setTimeout(() => {
-      const idSet = new Set(newParticles.map((p) => p.id));
-      setParticles((prev) => prev.filter((p) => !idSet.has(p.id)));
-    }, 540);
+      // Floating combo x1, x2, x3... callout with tier label
+      const dict = i18n[lang];
+      let subtext: string | undefined;
+      if (comboNum === 2) subtext = dict.comboFast;
+      else if (comboNum === 3) subtext = dict.comboBlazing;
+      else if (comboNum === 4) subtext = dict.comboFurious;
+      else if (comboNum >= 5) subtext = dict.comboMythic;
 
-    // Floating combo callout
-    const comboText = comboNum >= 2 ? `x${comboNum}!` : '✦';
-    const comboObj: FloatingCombo = {
-      id: `${burstId}_c`,
-      x,
-      y: y - 16,
-      text: comboText,
-      color: comboNum >= 3 ? '#fbbf24' : comboNum === 2 ? '#22d3ee' : accent.particle,
-    };
-    setCombos((prev) => [...prev, comboObj]);
-    setTimeout(() => {
-      setCombos((prev) => prev.filter((c) => c.id !== comboObj.id));
-    }, 800);
+      const comboObj: FloatingCombo = {
+        id: `${burstId}_c`,
+        x,
+        y: y - 20,
+        text: `x${comboNum}`,
+        subtext,
+        color:
+          comboNum >= 4
+            ? '#fb7185'
+            : comboNum === 3
+              ? '#fb923c'
+              : comboNum === 2
+                ? '#fbbf24'
+                : '#22d3ee',
+        comboNum,
+      };
+      setCombos((prev) => [...prev, comboObj]);
+      window.setTimeout(() => {
+        setCombos((prev) => prev.filter((c) => c.id !== comboObj.id));
+      }, 940);
 
-    // 2px micro screen-shake
-    setIsShaking(true);
-    setTimeout(() => setIsShaking(false), 160);
-  }, []);
+      // Micro screen-shake on match
+      setIsShaking(true);
+      window.setTimeout(() => setIsShaking(false), 160);
+    },
+    [lang]
+  );
 
   // === Handle Level Clear ===
   const triggerVictory = useCallback(
@@ -417,15 +551,28 @@ export default function App() {
       matchingInProgressRef.current = true;
       setMatchingIds(idSet);
 
-      // Update combo chain (within 3.5 seconds)
+      // Update fast-match combo chain (within COMBO_WINDOW_MS)
       const now = Date.now();
-      if (now - lastMatchTimeRef.current <= 3500) {
+      if (now - lastMatchTimeRef.current <= COMBO_WINDOW_MS) {
         comboCountRef.current += 1;
       } else {
         comboCountRef.current = 1;
       }
       lastMatchTimeRef.current = now;
       const comboNum = comboCountRef.current;
+
+      setActiveCombo(comboNum);
+      setComboAnimKey((k) => k + 1);
+      setMaxCombo((prev) => Math.max(prev, comboNum));
+
+      if (comboExpireTimerRef.current !== null) {
+        clearTimeout(comboExpireTimerRef.current);
+      }
+      comboExpireTimerRef.current = window.setTimeout(() => {
+        comboExpireTimerRef.current = null;
+        comboCountRef.current = 0;
+        setActiveCombo(0);
+      }, COMBO_WINDOW_MS);
 
       audioEngine.playMatchCombo(comboNum);
       triggerHaptic('match');
@@ -445,7 +592,7 @@ export default function App() {
         setTray((prevTray) => prevTray.filter((item) => !idSet.has(item.id)));
         setMoveHistory((prevHist) => prevHist.filter((id) => !idSet.has(id)));
         setMatchingIds(new Set());
-      }, 145);
+      }, 155);
 
       return;
     }
@@ -458,6 +605,7 @@ export default function App() {
 
     // Loss check: all 7 slots filled, nothing flying, and no match
     if (tray.length >= MAX_TRAY_SLOTS && flyingTiles.length === 0) {
+      setGameOverReason('tray');
       setScreen('GAME_OVER');
       audioEngine.playGameOver();
       triggerHaptic('danger');
@@ -515,12 +663,13 @@ export default function App() {
         setFlyingTiles((prev) => [...prev, anim]);
         window.setTimeout(() => {
           setFlyingTiles((prev) => prev.filter((f) => f.id !== tile.id));
+          audioEngine.playTrayLand();
         }, 160);
       }
 
       // Remove from board, release adjacent Sai Sin threads, unveil newly exposed Shadow tiles
       const remaining = boardTiles.filter((b) => b.id !== tile.id);
-      const { tiles: updatedBoard, unboundIds } = updateBoardAfterRemoval(
+      const { tiles: updatedBoard, unboundIds, revealedIds } = updateBoardAfterRemoval(
         remaining,
         new Set([tile.id])
       );
@@ -530,6 +679,12 @@ export default function App() {
         triggerHaptic('unlock');
         setUnboundFlashIds(new Set(unboundIds));
         window.setTimeout(() => setUnboundFlashIds(new Set()), 340);
+      }
+
+      if (revealedIds.length > 0) {
+        audioEngine.playShadowReveal();
+        setRevealedFlashIds(new Set(revealedIds));
+        window.setTimeout(() => setRevealedFlashIds(new Set()), 320);
       }
 
       setBoardTiles(updatedBoard);
@@ -749,6 +904,22 @@ export default function App() {
   const isDangerTray = effectiveTrayCount >= 5 && screen === 'PLAYING';
   const levelName = getLevelDisplayName(levelData.config.level, lang);
 
+  // Timer formatting & urgency thresholds
+  const totalTimeMs = levelData.config.timeLimitSec * 1000;
+  const timerRatio = totalTimeMs > 0 ? Math.max(0, Math.min(1, timeRemainingMs / totalTimeMs)) : 0;
+  const secondsLeftCeil = Math.ceil(timeRemainingMs / 1000);
+  const isTimerWarn = screen === 'PLAYING' && secondsLeftCeil <= 20 && secondsLeftCeil > 10;
+  const isTimerCritical = screen === 'PLAYING' && secondsLeftCeil <= 10;
+  const formattedTimer = useMemo(() => {
+    if (timeRemainingMs <= 10000 && timeRemainingMs > 0) {
+      return `${(timeRemainingMs / 1000).toFixed(1)}s`;
+    }
+    const s = Math.max(0, Math.ceil(timeRemainingMs / 1000));
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }, [timeRemainingMs]);
+
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#05050a] flex items-center justify-center">
       {/* Subtle atmospheric desktop surround framing */}
@@ -786,6 +957,15 @@ export default function App() {
                 : 'bg-gradient-to-b from-[#08070f]/92 via-[#0e0b19]/88 to-[#07060c]/98'
             }`}
           />
+          {/* Critical Low-Time Crimson Vignette Pulse */}
+          {isTimerCritical && (
+            <div
+              className="absolute inset-0 animate-timer-vignette"
+              style={{
+                boxShadow: 'inset 0 0 72px rgba(220, 38, 38, 0.55)',
+              }}
+            />
+          )}
         </div>
 
         {/* === MAIN MENU SCREEN === */}
@@ -1028,9 +1208,121 @@ export default function App() {
               </div>
             </header>
 
+            {/* === RITUAL TIMER BAR & LIVE COMBO STREAK HUD === */}
+            <div className="px-3 pt-0.5 pb-1 flex items-center gap-2.5 shrink-0">
+              {/* Countdown Timer + Smooth GPU Candle Progress */}
+              <div
+                className={`flex-1 flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-colors ${
+                  isTimerCritical
+                    ? 'bg-red-950/65 border-red-500/70 shadow-[0_0_18px_rgba(220,38,38,0.28)]'
+                    : isTimerWarn
+                      ? 'bg-amber-950/45 border-amber-500/50'
+                      : 'bg-stone-950/80 border-stone-800/90'
+                }`}
+              >
+                <div
+                  className={`flex items-center gap-1.5 shrink-0 font-mono text-xs font-bold tabular-nums ${
+                    isTimerCritical
+                      ? 'text-red-300 animate-timer-critical'
+                      : isTimerWarn
+                        ? 'text-amber-300'
+                        : 'text-stone-100'
+                  }`}
+                >
+                  <Clock
+                    className={`w-3.5 h-3.5 ${
+                      isTimerCritical
+                        ? 'text-red-400'
+                        : isTimerWarn
+                          ? 'text-amber-400'
+                          : 'text-cyan-300'
+                    }`}
+                  />
+                  <span>{formattedTimer}</span>
+                  {isTimerCritical && (
+                    <span className="text-[10px] font-sans font-bold text-red-300 ml-0.5 whitespace-nowrap">
+                      {t.timeUrgent}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex-1 h-2 rounded-full bg-stone-900/95 overflow-hidden border border-white/5">
+                  <div
+                    className={`h-full w-full rounded-full transition-colors duration-200 ${
+                      isTimerCritical
+                        ? 'bg-gradient-to-r from-red-600 to-rose-400 shadow-[0_0_10px_rgba(239,68,68,0.8)]'
+                        : isTimerWarn
+                          ? 'bg-gradient-to-r from-amber-600 to-yellow-400'
+                          : 'bg-gradient-to-r from-cyan-500 via-teal-400 to-amber-300'
+                    }`}
+                    style={{
+                      transformOrigin: 'left center',
+                      transform: `scaleX(${timerRatio})`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Live Fast-Match Combo Streak Meter (x1, x2, x3...) */}
+              {activeCombo >= 1 && (
+                <div
+                  key={comboAnimKey}
+                  className={`shrink-0 px-2.5 py-1 rounded-xl border flex flex-col items-center justify-center min-w-[76px] animate-combo-pop ${
+                    activeCombo >= 4
+                      ? 'bg-rose-950/80 border-rose-400/75 shadow-[0_0_18px_rgba(244,63,94,0.4)]'
+                      : activeCombo === 3
+                        ? 'bg-orange-950/80 border-orange-400/70 shadow-[0_0_16px_rgba(251,146,60,0.35)]'
+                        : activeCombo === 2
+                          ? 'bg-amber-950/75 border-amber-400/65 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
+                          : 'bg-cyan-950/70 border-cyan-400/50 shadow-[0_0_12px_rgba(34,211,238,0.22)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-1 leading-none">
+                    <Flame
+                      className={`w-3.5 h-3.5 ${
+                        activeCombo >= 4
+                          ? 'text-rose-400'
+                          : activeCombo === 3
+                            ? 'text-orange-400'
+                            : activeCombo === 2
+                              ? 'text-amber-300'
+                              : 'text-cyan-300'
+                      }`}
+                    />
+                    <span
+                      className={`font-display text-sm font-bold tracking-wide tabular-nums ${
+                        activeCombo >= 4
+                          ? 'text-rose-200'
+                          : activeCombo === 3
+                            ? 'text-orange-200'
+                            : activeCombo === 2
+                              ? 'text-amber-200'
+                              : 'text-cyan-200'
+                      }`}
+                    >
+                      x{activeCombo}
+                    </span>
+                  </div>
+                  <div className="mt-1 w-full h-1 rounded-full bg-black/50 overflow-hidden">
+                    <div
+                      className={`h-full w-full rounded-full animate-combo-fuse ${
+                        activeCombo >= 4
+                          ? 'bg-rose-400'
+                          : activeCombo === 3
+                            ? 'bg-orange-400'
+                            : activeCombo === 2
+                              ? 'bg-amber-300'
+                              : 'bg-cyan-300'
+                      }`}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Optional Boss or New Mechanic Notice Banner */}
             {mechanicBanner && (
-              <div className="mx-3 mt-1 px-3 py-2 rounded-xl bg-[#181426]/95 border border-amber-400/35 text-xs text-stone-200 flex items-center justify-between gap-2 animate-fade-in">
+              <div className="mx-3 mt-0.5 px-3 py-2 rounded-xl bg-[#181426]/95 border border-amber-400/35 text-xs text-stone-200 flex items-center justify-between gap-2 animate-fade-in">
                 <div>
                   <span className="font-bold text-amber-300 mr-1.5">
                     {mechanicBanner === 'saiSin' ? t.saiSinTitle : t.shadowTitle}:
@@ -1058,6 +1350,7 @@ export default function App() {
                   const accent = TILE_ACCENT_COLORS[tile.type];
                   const isHiddenShadow = tile.shadow && !tile.revealed;
                   const isUnbinding = unboundFlashIds.has(tile.id);
+                  const isRevealing = revealedFlashIds.has(tile.id);
 
                   return (
                     <button
@@ -1074,7 +1367,7 @@ export default function App() {
                         playable
                           ? 'cursor-pointer active:scale-95 hover:brightness-110'
                           : 'cursor-default'
-                      }`}
+                      } ${isRevealing ? 'animate-shadow-unveil' : ''}`}
                       style={{
                         width: `${tilePx - 3}px`,
                         height: `${tilePx + 2}px`,
@@ -1348,17 +1641,53 @@ export default function App() {
             />
           ))}
 
+          {shockwaves.map((sw) => (
+            <div
+              key={sw.id}
+              className="fixed w-16 h-16 rounded-full border-2 animate-shockwave-ring"
+              style={{
+                left: `${sw.x}px`,
+                top: `${sw.y}px`,
+                borderColor: sw.color,
+                boxShadow: `0 0 18px ${sw.color}`,
+              }}
+            />
+          ))}
+
           {combos.map((c) => (
             <div
               key={c.id}
-              className="fixed font-display font-bold text-2xl tracking-wider animate-combo-float drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]"
+              className="fixed flex flex-col items-center pointer-events-none animate-combo-float"
               style={{
                 left: `${c.x}px`,
                 top: `${c.y}px`,
-                color: c.color,
               }}
             >
-              {c.text}
+              <span
+                className={`font-display font-bold tracking-wider leading-none drop-shadow-[0_3px_12px_rgba(0,0,0,0.98)] ${
+                  c.comboNum >= 4
+                    ? 'text-4xl'
+                    : c.comboNum === 3
+                      ? 'text-3xl'
+                      : c.comboNum === 2
+                        ? 'text-2xl'
+                        : 'text-xl'
+                }`}
+                style={{
+                  color: c.color,
+                  textShadow: `0 0 18px ${c.color}, 0 2px 8px rgba(0,0,0,0.95)`,
+                }}
+              >
+                {c.text}
+              </span>
+              {c.subtext && (
+                <span
+                  className="mt-0.5 text-[10px] font-bold tracking-widest uppercase whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]"
+                  style={{ color: c.color }}
+                >
+                  {c.subtext}
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -1395,6 +1724,8 @@ export default function App() {
             level={levelData.config.level}
             isBoss={levelData.config.isBoss}
             rewardText={rewardSummary}
+            timeRemainingSec={Math.ceil(timeRemainingMs / 1000)}
+            maxCombo={maxCombo}
             onNextLevel={() => startLevel(levelData.config.level + 1)}
             onMenu={() => setScreen('MENU')}
           />
@@ -1403,6 +1734,7 @@ export default function App() {
         {screen === 'GAME_OVER' && (
           <GameOverModal
             lang={lang}
+            reason={gameOverReason}
             rewindCount={progress.rewindCount}
             thirdEyeCount={progress.thirdEyeCount}
             canThirdEye={canUseThirdEye}

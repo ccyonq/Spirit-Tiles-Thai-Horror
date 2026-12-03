@@ -142,6 +142,7 @@ export interface PlayerProgress {
   currentLevel: number;
   totalClears: number;
   totalStars: number;
+  spiritCoins: number;
   rewindCount: number;
   shuffleCount: number;
   thirdEyeCount: number;
@@ -205,6 +206,7 @@ export function getDefaultProgress(lang: Lang): PlayerProgress {
     currentLevel: 1,
     totalClears: 0,
     totalStars: 0,
+    spiritCoins: 30,
     rewindCount: 3,
     shuffleCount: 2,
     thirdEyeCount: 2,
@@ -328,6 +330,7 @@ export function loadLocalProgress(defaultLang: Lang): PlayerProgress {
         computeTotalStars(levelStars),
         clampInt(parsed.totalStars, 0, 50000, 0)
       ),
+      spiritCoins: clampInt(parsed.spiritCoins, 0, 1000000, defaults.spiritCoins),
       rewindCount: clampInt(parsed.rewindCount, 0, 999, defaults.rewindCount),
       shuffleCount: clampInt(parsed.shuffleCount, 0, 999, defaults.shuffleCount),
       thirdEyeCount: clampInt(parsed.thirdEyeCount, 0, 999, defaults.thirdEyeCount),
@@ -470,6 +473,10 @@ export async function mergeAndSyncCloudProgress(
       localProgress.totalStars,
       existingUserDoc ? clampInt(existingUserDoc.totalStars, 0, 50000, 0) : 0
     ),
+    spiritCoins: Math.max(
+      localProgress.spiritCoins,
+      existingUserDoc ? clampInt(existingUserDoc.spiritCoins, 0, 1000000, 30) : 30
+    ),
     rewindCount: Math.max(
       localProgress.rewindCount,
       existingUserDoc ? clampInt(existingUserDoc.rewindCount, 0, 999, 3) : 3
@@ -561,6 +568,7 @@ export async function writeCloudProgress(
     currentLevel,
     totalClears,
     totalStars,
+    spiritCoins: clampInt(progress.spiritCoins, 0, 1000000, 30),
     rewindCount: clampInt(progress.rewindCount, 0, 999, 0),
     shuffleCount: clampInt(progress.shuffleCount, 0, 999, 0),
     thirdEyeCount: clampInt(progress.thirdEyeCount, 0, 999, 0),

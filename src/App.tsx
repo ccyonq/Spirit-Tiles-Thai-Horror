@@ -24,6 +24,7 @@ import {
   Ghost,
   Archive,
   Zap,
+  Coins,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -45,10 +46,12 @@ import {
   MAX_TRAY_SLOTS,
   applyHolySealBonus,
   calculateLevelStars,
+  calculateStageCoinReward,
   findThirdEyeTriplet,
   findTrayMatchIndices,
   generateDailyShrineLevel,
   generateSolvableLevel,
+  getBossEntryCost,
   getSortedTrayInsertIndex,
   getTodayDateKey,
   isTileCovered,
@@ -87,6 +90,7 @@ import {
   GameOverModal,
   HowToPlayModal,
   IOSInstallModal,
+  InsufficientCoinsModal,
   LeaderboardModal,
   SettingsModal,
   VictoryModal,
@@ -145,7 +149,6 @@ interface JumpscareFlash {
 }
 
 const COMBO_WINDOW_MS = 4000;
-const BOSS_FREEZE_DURATION_MS = 4000;
 const FEVER_DURATION_MS = 6000;
 const SHRINE_BACKDROP_URL = './src/assets/images/shrine_midnight_backdrop_1796308456814.jpg';
 
@@ -176,6 +179,7 @@ export default function App() {
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const [compendiumOpen, setCompendiumOpen] = useState(false);
   const [chapterMapOpen, setChapterMapOpen] = useState(false);
+  const [insufficientCoinsCost, setInsufficientCoinsCost] = useState<number | null>(null);
 
   // === Core Game State ===
   const [screen, setScreen] = useState<ScreenState>('MENU');
@@ -199,7 +203,8 @@ export default function App() {
       !howToPlayOpen &&
       !iosGuideOpen &&
       !compendiumOpen &&
-      !chapterMapOpen,
+      !chapterMapOpen &&
+      insufficientCoinsCost === null,
   });
   const firebaseReady = isFirebaseAvailable();
 
@@ -211,6 +216,7 @@ export default function App() {
   const [pocketTile, setPocketTile] = useState<TrayTile | null>(null);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
   const [rewardSummary, setRewardSummary] = useState<string>('');
+  const [coinsEarned, setCoinsEarned] = useState<number>(0);
   const [earnedStars, setEarnedStars] = useState<number>(3);
   const [clearTimeMs, setClearTimeMs] = useState<number>(0);
   const [timeRemainingMs, setTimeRemainingMs] = useState<number>(
@@ -249,8 +255,7 @@ export default function App() {
   const [stageSize, setStageSize] = useState({ width: 360, height: 420 });
 
   const comboCountRef = useRef(0);
-  const lastMatchTimeRef = useRef(0);
-  const comboExpireTimerRef = useRef<number | null>(null);
+  const comboRemainingRef = useRef(0);
   const matchTimerRef = useRef<number | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
   const boardEnterTimerRef = useRef<number | null>(null);
@@ -287,7 +292,6 @@ export default function App() {
   useEffect(() => {
     return () => {
       if (matchTimerRef.current !== null) clearTimeout(matchTimerRef.current);
-      if (comboExpireTimerRef.current !== null) clearTimeout(comboExpireTimerRef.current);
       if (bannerTimerRef.current !== null) clearTimeout(bannerTimerRef.current);
       if (boardEnterTimerRef.current !== null) clearTimeout(boardEnterTimerRef.current);
       if (jumpscareTimerRef.current !== null) clearTimeout(jumpscareTimerRef.current);
@@ -420,10 +424,6 @@ export default function App() {
       clearTimeout(matchTimerRef.current);
       matchTimerRef.current = null;
     }
-    if (comboExpireTimerRef.current !== null) {
-      clearTimeout(comboExpireTimerRef.current);
-      comboExpireTimerRef.current = null;
-    }
     if (bannerTimerRef.current !== null) {
       clearTimeout(bannerTimerRef.current);
       bannerTimerRef.current = null;
@@ -469,6 +469,7 @@ export default function App() {
     setJumpscareFlash(null);
     setEventToast(null);
     setGameOverReason('tray');
+    setCoinsEarned(0);
     setEarnedStars(3);
     setClearTimeMs(0);
     setTimeRemainingMs(generated.config.timeLimitSec * 1000);
@@ -484,7 +485,7 @@ export default function App() {
     lastWholeSecRef.current = generated.config.timeLimitSec;
     warningPlayedRef.current = false;
     comboCountRef.current = 0;
-    lastMatchTimeRef.current = 0;
+    comboRemainingRef.current = 0;
     setScreen('PLAYING');
 
     setIsEnteringBoard(true);
@@ -549,9 +550,23 @@ export default function App() {
       if (updateAvailable) return;
       const hasUpdate = await checkForUpdate();
       if (hasUpdate) return;
+
+      const bossCost = getBossEntryCost(lvl);
+      if (bossCost > 0) {
+        if (progressRef.current.spiritCoins < bossCost) {
+          audioEngine.playBlockedTap();
+          triggerHaptic('danger');
+          setInsufficientCoinsCost(bossCost);
+          return;
+        }
+        commitProgress((prev) => ({
+          ...prev,
+          spiritCoins: Math.max(0, prev.spiritCoins - bossCost),
+        }));
+      }
       startLevel(lvl);
     },
-    [checkForUpdate, startLevel, updateAvailable]
+    [checkForUpdate, commitProgress, startLevel, updateAvailable]
   );
 
   const attemptStartDailyShrine = useCallback(async () => {
@@ -562,19 +577,7 @@ export default function App() {
     startDailyShrine();
   }, [checkForUpdate, startDailyShrine, updateAvailable]);
 
-  // === Boss Defeat Penalty: Throw player back 5 levels (campaign only) ===
-  const applyBossDefeatSetback = useCallback(
-    (failedLevel: number) => {
-      const targetLevel = Math.max(1, failedLevel - 5);
-      commitProgress((prev) => ({
-        ...prev,
-        currentLevel: targetLevel,
-      }));
-    },
-    [commitProgress]
-  );
-
-  // === Ritual Timer, Boss Attacks, Krasue Roam, Fever & Cursed Tile Loop ===
+  // === Ritual Timer, Combo Freeze, Boss Attacks, Krasue Roam, Fever & Cursed Tile Loop ===
   const isTimerPaused =
     screen !== 'PLAYING' ||
     settingsOpen ||
@@ -582,7 +585,8 @@ export default function App() {
     leaderboardOpen ||
     iosGuideOpen ||
     compendiumOpen ||
-    chapterMapOpen;
+    chapterMapOpen ||
+    insufficientCoinsCost !== null;
 
   useEffect(() => {
     if (isTimerPaused) return;
@@ -593,22 +597,44 @@ export default function App() {
       const dt = Math.min(250, Math.max(0, now - lastTick));
       lastTick = now;
 
-      // 1. Overdrive Fever duration
+      // 1. Combo Streak Countdown (drives Boss Freeze cleanly)
+      let isBossFrozenByCombo = false;
+      if (comboRemainingRef.current > 0) {
+        const nextComboMs = Math.max(0, comboRemainingRef.current - dt);
+        comboRemainingRef.current = nextComboMs;
+        if (nextComboMs <= 0) {
+          comboCountRef.current = 0;
+          setActiveCombo(0);
+          if (bossFreezeRef.current > 0) {
+            bossFreezeRef.current = 0;
+            setBossFreezeRemainingMs(0);
+          }
+        } else if (levelData.config.isBoss && comboCountRef.current > 7) {
+          isBossFrozenByCombo = true;
+          bossFreezeRef.current = nextComboMs;
+          setBossFreezeRemainingMs(nextComboMs);
+          bossDrainAudioAccumRef.current = 0;
+        } else if (bossFreezeRef.current > 0) {
+          bossFreezeRef.current = 0;
+          setBossFreezeRemainingMs(0);
+        }
+      } else if (bossFreezeRef.current > 0) {
+        bossFreezeRef.current = 0;
+        setBossFreezeRemainingMs(0);
+      }
+
+      // 2. Overdrive Fever duration
       if (feverRemainingRef.current > 0) {
         const nextFever = Math.max(0, feverRemainingRef.current - dt);
         feverRemainingRef.current = nextFever;
         setFeverRemainingMs(nextFever);
       }
 
-      // 2. Boss Freeze Shield, Drain & Periodic Boss Curses
+      // 3. Boss Freeze Shield, Drain & Periodic Boss Curses
       let drainFactor = 1.0;
       if (levelData.config.isBoss) {
-        if (bossFreezeRef.current > 0) {
-          drainFactor = bossFreezeRef.current > BOSS_FREEZE_DURATION_MS - 1000 ? 0 : 1.0;
-          const nextFreeze = Math.max(0, bossFreezeRef.current - dt);
-          bossFreezeRef.current = nextFreeze;
-          setBossFreezeRemainingMs(nextFreeze);
-          bossDrainAudioAccumRef.current = 0;
+        if (isBossFrozenByCombo) {
+          drainFactor = 0;
         } else {
           drainFactor = levelData.config.bossDrainMultiplier;
           const drainCadenceMs = Math.max(
@@ -830,21 +856,13 @@ export default function App() {
       setGameOverReason('timeout');
       setScreen('GAME_OVER');
       if (levelData.config.isBoss && !levelData.config.isDaily) {
-        applyBossDefeatSetback(levelData.config.level);
         audioEngine.playBossPenalty();
       } else {
         audioEngine.playTimeout();
       }
       triggerHaptic('danger');
     }
-  }, [
-    applyBossDefeatSetback,
-    levelData.config.isBoss,
-    levelData.config.isDaily,
-    levelData.config.level,
-    screen,
-    timeRemainingMs,
-  ]);
+  }, [levelData.config.isBoss, levelData.config.isDaily, screen, timeRemainingMs]);
 
   // === Particle, Shockwave & Floating Combo Spawners ===
   const spawnMatchBurst = useCallback(
@@ -947,6 +965,9 @@ export default function App() {
       );
       setEarnedStars(stars);
 
+      const earnedCoinReward = calculateStageCoinReward(clearedLevel, isBoss, isDaily, stars);
+      setCoinsEarned(earnedCoinReward);
+
       for (let s = 1; s <= stars; s++) {
         window.setTimeout(() => {
           audioEngine.playStarChime(s);
@@ -983,6 +1004,7 @@ export default function App() {
           const updated: PlayerProgress = {
             ...prev,
             totalClears: prev.totalClears + 1,
+            spiritCoins: Math.min(1000000, prev.spiritCoins + earnedCoinReward),
             pocketCount: Math.min(999, prev.pocketCount + 1),
             thirdEyeCount: Math.min(999, prev.thirdEyeCount + 1),
             dailyBestDate: key,
@@ -1047,6 +1069,7 @@ export default function App() {
           currentLevel: Math.max(prev.currentLevel, nextLevelNum),
           highestLevel: Math.max(prev.highestLevel, nextLevelNum),
           totalClears: prev.totalClears + 1,
+          spiritCoins: Math.min(1000000, prev.spiritCoins + earnedCoinReward),
           levelStars: nextLevelStars,
           totalStars: nextTotalStars,
           rewindCount: Math.min(999, prev.rewindCount + addRewind),
@@ -1077,27 +1100,17 @@ export default function App() {
       matchingInProgressRef.current = true;
       setMatchingIds(idSet);
 
-      const now = Date.now();
-      if (now - lastMatchTimeRef.current <= COMBO_WINDOW_MS) {
+      if (comboRemainingRef.current > 0) {
         comboCountRef.current += 1;
       } else {
         comboCountRef.current = 1;
       }
-      lastMatchTimeRef.current = now;
+      comboRemainingRef.current = COMBO_WINDOW_MS;
       const comboNum = comboCountRef.current;
 
       setActiveCombo(comboNum);
       setComboAnimKey((k) => k + 1);
       setMaxCombo((prev) => Math.max(prev, comboNum));
-
-      if (comboExpireTimerRef.current !== null) {
-        clearTimeout(comboExpireTimerRef.current);
-      }
-      comboExpireTimerRef.current = window.setTimeout(() => {
-        comboExpireTimerRef.current = null;
-        comboCountRef.current = 0;
-        setActiveCombo(0);
-      }, COMBO_WINDOW_MS);
 
       audioEngine.playMatchCombo(comboNum);
       triggerHaptic('match');
@@ -1195,11 +1208,14 @@ export default function App() {
         audioEngine.playTimeGain();
 
         if (comboNum > 7) {
-          bossFreezeRef.current = BOSS_FREEZE_DURATION_MS;
-          setBossFreezeRemainingMs(BOSS_FREEZE_DURATION_MS);
-          setFreezeSnapKey((k) => k + 1);
-          audioEngine.playBossFreeze();
-          triggerHaptic('unlock');
+          const wasFrozen = bossFreezeRef.current > 0;
+          bossFreezeRef.current = COMBO_WINDOW_MS;
+          setBossFreezeRemainingMs(COMBO_WINDOW_MS);
+          if (!wasFrozen) {
+            setFreezeSnapKey((k) => k + 1);
+            audioEngine.playBossFreeze();
+            triggerHaptic('unlock');
+          }
         }
       }
 
@@ -1242,7 +1258,6 @@ export default function App() {
       setGameOverReason('tray');
       setScreen('GAME_OVER');
       if (levelData.config.isBoss && !levelData.config.isDaily) {
-        applyBossDefeatSetback(levelData.config.level);
         audioEngine.playBossPenalty();
       } else {
         audioEngine.playGameOver();
@@ -1250,7 +1265,6 @@ export default function App() {
       triggerHaptic('danger');
     }
   }, [
-    applyBossDefeatSetback,
     boardTiles.length,
     commitProgress,
     flyingTiles,
@@ -1406,22 +1420,17 @@ export default function App() {
       ...prev,
       { ...tileToReturn.originTile, revealed: true, cursed: false, mirageType: undefined },
     ]);
-    const rescuedBoss = screen === 'GAME_OVER' && levelData.config.isBoss && !levelData.config.isDaily;
     if (screen === 'GAME_OVER') {
       setScreen('PLAYING');
     }
 
     commitProgress((p) => ({
       ...p,
-      currentLevel: rescuedBoss ? levelData.config.level : p.currentLevel,
       rewindCount: Math.max(0, p.rewindCount - 1),
     }));
   }, [
     commitProgress,
     flyingTiles.length,
-    levelData.config.isBoss,
-    levelData.config.isDaily,
-    levelData.config.level,
     matchingIds.size,
     moveHistory,
     progress.rewindCount,
@@ -1484,14 +1493,12 @@ export default function App() {
     setTray((prev) => prev.filter((item) => !removedTraySet.has(item.id)));
     setMoveHistory((prev) => prev.filter((id) => !removedTraySet.has(id)));
 
-    const rescuedBoss = screen === 'GAME_OVER' && levelData.config.isBoss && !levelData.config.isDaily;
     if (screen === 'GAME_OVER') {
       setScreen('PLAYING');
     }
 
     commitProgress((p) => ({
       ...p,
-      currentLevel: rescuedBoss ? levelData.config.level : p.currentLevel,
       thirdEyeCount: Math.max(0, p.thirdEyeCount - 1),
       banishedCounts: {
         ...p.banishedCounts,
@@ -1502,9 +1509,6 @@ export default function App() {
     boardTiles,
     commitProgress,
     flyingTiles.length,
-    levelData.config.isBoss,
-    levelData.config.isDaily,
-    levelData.config.level,
     matchingIds.size,
     progress.thirdEyeCount,
     screen,
@@ -1566,6 +1570,7 @@ export default function App() {
         return {
           ...prev,
           claimedChapters: [...prev.claimedChapters, chapter].sort((a, b) => a - b),
+          spiritCoins: Math.min(1000000, prev.spiritCoins + 40),
           rewindCount: Math.min(999, prev.rewindCount + 1),
           shuffleCount: Math.min(999, prev.shuffleCount + 1),
           thirdEyeCount: Math.min(999, prev.thirdEyeCount + 1),
@@ -1888,7 +1893,14 @@ export default function App() {
                 <span aria-hidden="true" className="text-stone-600">
                   ·
                 </span>
-                <span className="truncate max-w-[150px]">
+                <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                  <Coins className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{progress.spiritCoins}</span>
+                </span>
+                <span aria-hidden="true" className="text-stone-600">
+                  ·
+                </span>
+                <span className="truncate max-w-[130px]">
                   {currentUser ? currentUser.displayName || progress.displayName : t.guestMode}
                 </span>
               </div>
@@ -1910,6 +1922,12 @@ export default function App() {
                       ? `${t.playContinue} · ${t.level} ${progress.currentLevel}`
                       : t.playStart}
                 </span>
+                {!isCheckingUpdate && getBossEntryCost(progress.currentLevel) > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/30 text-xs font-mono font-extrabold text-amber-300 tabular-nums">
+                    <Coins className="w-3.5 h-3.5" />
+                    {getBossEntryCost(progress.currentLevel)}
+                  </span>
+                )}
               </button>
 
               {/* Daily Cursed Shrine Trigger */}
@@ -2073,11 +2091,15 @@ export default function App() {
               </div>
             </header>
 
-            {/* === RITUAL CANDLE TIMER & LIVE COMBO / FEVER HUD === */}
-            <div className="relative px-3 pt-0.5 pb-1 flex items-center gap-2 shrink-0">
+            {/* === RITUAL CANDLE TIMER & LIVE COMBO / FEVER HUD (Fixed Height to Prevent Board Reflow) === */}
+            <div
+              className={`relative px-3 pt-0.5 pb-1 flex items-center gap-2 shrink-0 ${
+                levelData.config.isBoss ? 'h-[66px]' : 'h-[50px]'
+              }`}
+            >
               <div
                 key={freezeSnapKey}
-                className={`relative flex-1 flex flex-col gap-1 px-2.5 py-1.5 rounded-xl border transition-colors ${
+                className={`relative flex-1 flex flex-col justify-center gap-1 px-2.5 h-full rounded-xl border transition-colors ${
                   levelData.config.isBoss && bossFreezeRemainingMs > 0
                     ? 'bg-cyan-950/75 border-cyan-300/75 shadow-[0_0_20px_rgba(34,211,238,0.34)] animate-freeze-snap'
                     : isTimerCritical
@@ -2177,7 +2199,7 @@ export default function App() {
 
               {/* Overdrive Fever Badge */}
               {isFeverActive && (
-                <div className="shrink-0 px-2 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/80 text-amber-200 flex items-center gap-1 shadow-[0_0_16px_rgba(245,158,11,0.45)] animate-combo-pop">
+                <div className="shrink-0 h-full px-2 rounded-xl bg-amber-500/20 border border-amber-400/80 text-amber-200 flex items-center gap-1 shadow-[0_0_16px_rgba(245,158,11,0.45)] animate-combo-pop">
                   <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
                   <span className="font-display text-[11px] font-bold tracking-wide whitespace-nowrap">
                     {t.feverLabel}
@@ -2189,7 +2211,7 @@ export default function App() {
               {activeCombo >= 1 && (
                 <div
                   key={comboAnimKey}
-                  className={`shrink-0 px-2.5 py-1 rounded-xl border flex flex-col items-center justify-center min-w-[68px] animate-combo-pop ${
+                  className={`shrink-0 h-full px-2.5 py-1 rounded-xl border flex flex-col items-center justify-center min-w-[68px] animate-combo-pop ${
                     activeCombo >= 5
                       ? 'bg-amber-950/85 border-amber-300/85 shadow-[0_0_18px_rgba(251,191,36,0.45)]'
                       : activeCombo >= 4
@@ -2238,14 +2260,14 @@ export default function App() {
               )}
             </div>
 
-            {/* Boss Portrait & Phase Strip (on Boss stages) */}
+            {/* Boss Portrait & Phase Strip (on Boss stages - Fixed Height) */}
             {levelData.config.isBoss && (
-              <div className="mx-3 mb-1 px-2.5 py-1.5 rounded-xl bg-[#180c1a]/90 border border-rose-500/35 flex items-center gap-2.5 shrink-0">
+              <div className="mx-3 mb-1 px-2.5 h-[54px] rounded-xl bg-[#180c1a]/90 border border-rose-500/35 flex items-center gap-2.5 shrink-0">
                 <div className="w-8 h-8 rounded-lg bg-[#0d0814] border border-rose-400/45 p-1 shrink-0">
                   <TileIcon type={bossPortraitType} className="w-full h-full" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
                     <span className="font-bold text-rose-200 truncate">{levelName}</span>
                     {bossEnragedPhase >= 1 && (
                       <span className="font-bold text-amber-300 whitespace-nowrap">
@@ -2267,52 +2289,10 @@ export default function App() {
                       {boardTiles.length}
                     </span>
                   </div>
-                  <div className="text-[10px] text-stone-400 truncate mt-0.5">{bossSkillText}</div>
+                  <div className="text-[10px] text-stone-400 truncate mt-0.5 leading-tight">
+                    {bossSkillText}
+                  </div>
                 </div>
-              </div>
-            )}
-
-            {/* Contextual Mechanic Banner */}
-            {mechanicBanner && (
-              <div
-                className={`mx-3 mt-0.5 px-3 py-2 rounded-xl border text-xs text-stone-200 flex items-center justify-between gap-2 shrink-0 ${
-                  mechanicBanner === 'boss'
-                    ? 'bg-red-950/85 border-rose-400/55 shadow-[0_0_24px_rgba(225,29,72,0.28)] animate-boss-slam'
-                    : 'bg-[#181426]/95 border-amber-400/35 animate-fade-in'
-                }`}
-              >
-                <div>
-                  <span
-                    className={`font-bold mr-1.5 ${
-                      mechanicBanner === 'boss' ? 'text-rose-300' : 'text-amber-300'
-                    }`}
-                  >
-                    {mechanicBanner === 'boss'
-                      ? `${t.bossLevel} (${t.level} ${levelData.config.level})`
-                      : mechanicBanner === 'cursed'
-                        ? t.cursedTitle
-                        : mechanicBanner === 'saiSin'
-                          ? t.saiSinTitle
-                          : t.shadowTitle}
-                    :
-                  </span>
-                  <span className="text-stone-200">
-                    {mechanicBanner === 'boss'
-                      ? t.bossIntroTip
-                      : mechanicBanner === 'cursed'
-                        ? t.cursedDesc
-                        : mechanicBanner === 'saiSin'
-                          ? t.saiSinDesc
-                          : t.shadowDesc}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Live Event Toast (Holy Seal, Mirage Shatter, Krasue Roam, Fever, Boss Curse) */}
-            {eventToast && (
-              <div className="pointer-events-none mx-auto mt-0.5 px-3 py-1 rounded-lg bg-[#1c132b]/95 border border-amber-400/45 text-[11px] font-semibold text-amber-200 shadow-md animate-fade-in shrink-0">
-                {eventToast}
               </div>
             )}
 
@@ -2321,6 +2301,50 @@ export default function App() {
               ref={boardStageRef}
               className="relative flex-1 w-full flex items-center justify-center overflow-hidden px-2 py-1"
             >
+              {/* Floating Non-Shifting Banners & Event Toasts (Overlaid so board stage never resizes/zooms) */}
+              {(mechanicBanner || eventToast) && (
+                <div className="pointer-events-none absolute top-1.5 left-3 right-3 z-30 flex flex-col items-center gap-1.5">
+                  {mechanicBanner && (
+                    <div
+                      className={`w-full px-3 py-2 rounded-xl border text-xs text-stone-200 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.65)] ${
+                        mechanicBanner === 'boss'
+                          ? 'bg-red-950/90 border-rose-400/55 shadow-[0_0_24px_rgba(225,29,72,0.32)] animate-boss-slam'
+                          : 'bg-[#181426]/92 border-amber-400/35 animate-fade-in'
+                      }`}
+                    >
+                      <span
+                        className={`font-bold mr-1.5 ${
+                          mechanicBanner === 'boss' ? 'text-rose-300' : 'text-amber-300'
+                        }`}
+                      >
+                        {mechanicBanner === 'boss'
+                          ? `${t.bossLevel} (${t.level} ${levelData.config.level})`
+                          : mechanicBanner === 'cursed'
+                            ? t.cursedTitle
+                            : mechanicBanner === 'saiSin'
+                              ? t.saiSinTitle
+                              : t.shadowTitle}
+                        :
+                      </span>
+                      <span className="text-stone-200">
+                        {mechanicBanner === 'boss'
+                          ? t.bossIntroTip
+                          : mechanicBanner === 'cursed'
+                            ? t.cursedDesc
+                            : mechanicBanner === 'saiSin'
+                              ? t.saiSinDesc
+                              : t.shadowDesc}
+                      </span>
+                    </div>
+                  )}
+
+                  {eventToast && (
+                    <div className="px-3 py-1 rounded-lg bg-[#1c132b]/95 border border-amber-400/45 text-[11px] font-semibold text-amber-200 shadow-lg backdrop-blur-sm animate-fade-in">
+                      {eventToast}
+                    </div>
+                  )}
+                </div>
+              )}
               {/* Drifting Ambient Shrine Mist */}
               <div
                 className="pointer-events-none absolute inset-0 animate-mist-drift"
@@ -2818,6 +2842,7 @@ export default function App() {
             isBoss={levelData.config.isBoss}
             isDaily={levelData.config.isDaily}
             stars={earnedStars}
+            coinsEarned={coinsEarned}
             rewardText={rewardSummary}
             timeRemainingSec={Math.ceil(timeRemainingMs / 1000)}
             clearTimeMs={clearTimeMs}
@@ -2838,7 +2863,12 @@ export default function App() {
             level={levelData.config.level}
             isBoss={levelData.config.isBoss}
             isDaily={levelData.config.isDaily}
-            fallbackLevel={Math.max(1, levelData.config.level - 5)}
+            bossCost={
+              levelData.config.isBoss && !levelData.config.isDaily
+                ? getBossEntryCost(levelData.config.level)
+                : 0
+            }
+            spiritCoins={progress.spiritCoins}
             rewindCount={progress.rewindCount}
             thirdEyeCount={progress.thirdEyeCount}
             canThirdEye={canUseThirdEye}
@@ -2847,12 +2877,12 @@ export default function App() {
             onRetry={() =>
               levelData.config.isDaily
                 ? void attemptStartDailyShrine()
-                : void attemptStartLevel(
-                    levelData.config.isBoss
-                      ? Math.max(1, levelData.config.level - 5)
-                      : levelData.config.level
-                  )
+                : void attemptStartLevel(levelData.config.level)
             }
+            onOpenChapters={() => {
+              setScreen('MENU');
+              setChapterMapOpen(true);
+            }}
             onMenu={() => setScreen('MENU')}
           />
         )}
@@ -2890,6 +2920,25 @@ export default function App() {
             onSelectLevel={(lvl) => void attemptStartLevel(lvl)}
             onClaimChapterChest={handleClaimChapterChest}
             onClose={() => setChapterMapOpen(false)}
+          />
+        )}
+
+        {insufficientCoinsCost !== null && (
+          <InsufficientCoinsModal
+            lang={lang}
+            neededCost={insufficientCoinsCost}
+            currentCoins={progress.spiritCoins}
+            onOpenChapters={() => {
+              setInsufficientCoinsCost(null);
+              if (screen !== 'MENU') setScreen('MENU');
+              setChapterMapOpen(true);
+            }}
+            onStartDaily={() => {
+              setInsufficientCoinsCost(null);
+              setChapterMapOpen(false);
+              void attemptStartDailyShrine();
+            }}
+            onClose={() => setInsufficientCoinsCost(null)}
           />
         )}
 

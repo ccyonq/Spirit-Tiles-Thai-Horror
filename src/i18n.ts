@@ -187,9 +187,12 @@ export interface TranslationDict {
   bossFrozenLabel: string;
   bossProtectedTag: string;
   bossIntroTip: string;
-  bossPenaltyTitle: string;
-  bossPenaltyDesc: string;
-  fallBackToLevel: string;
+  spiritCoinsLabel: string;
+  bossTributeLabel: string;
+  notEnoughCoinsTitle: string;
+  notEnoughCoinsDesc: string;
+  openChapters: string;
+  coinsEarnedLabel: string;
   // Danger
   dangerWarning: string;
   // Tile names & lore
@@ -303,7 +306,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     chapterStarsReq: '15★ Chest',
     claimChest: 'Claim Offering',
     chestClaimed: 'Claimed',
-    chestRewardToast: '+1 Rewind, +1 Wind, +1 Eye, +1 Pocket!',
+    chestRewardToast: '+40 Coins, +1 Rewind, +1 Wind, +1 Eye, +1 Pocket!',
     replayLevel: 'Play',
     lockedLevel: 'Locked',
     chapterNames: [
@@ -335,8 +338,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule3: 'Pick up pulsing red Cursed tiles before their fuse expires or they erupt in mist. Tap cracked Mirage tiles once to shatter their illusion.',
     rule4: 'Use the Spirit Pocket beside the tray to temporarily hold 1 awkward tile.',
     rule5: 'Chain fast matches for x1..x5+ Combos! x5+ activates Overdrive Fever (+1s per match).',
-    rule6: 'Every 10th level is a Boss with unique curses (Blood Mist, Trickster Swirl, Mirage). Match 3 to recover time, reach x8+ to freeze drain, and beware the -5 level defeat setback!',
-    rule7: 'Clear the Daily Cursed Shrine to compete globally for the fastest daily speedrun!',
+    rule6: 'Every 10th level is a Boss requiring a Spirit Coins tribute. Match 3 to recover time, and sustain a x8+ combo streak to keep Boss drain frozen until your combo timer expires!',
+    rule7: 'Clear stages to earn Spirit Coins, and play the Daily Cursed Shrine to compete globally for the fastest daily speedrun!',
     timeLeft: 'Timer',
     timeUrgent: 'Hurry!',
     timeoutTitle: 'Midnight Toll',
@@ -350,11 +353,14 @@ export const i18n: Record<Lang, TranslationDict> = {
     comboMythic: 'OVERDRIVE!',
     bossDrainLabel: 'Drain',
     bossFrozenLabel: 'FROZEN',
-    bossProtectedTag: 'Ward Active',
-    bossIntroTip: 'Timer drains faster! Match 3 to regain time · Combo >7 (x8+) freezes drain · Defeat throws back 5 levels.',
-    bossPenaltyTitle: 'Curse Setback (-5 Levels)',
-    bossPenaltyDesc: 'Defeated by the Boss Spirit. Thrown back from Level {from} to Level {to}.',
-    fallBackToLevel: 'Fall Back to Level',
+    bossProtectedTag: 'Combo Freeze',
+    bossIntroTip: 'Timer drains faster! Match 3 to regain time · Maintain x8+ combo to freeze Boss drain until the combo timer ends.',
+    spiritCoinsLabel: 'Spirit Coins',
+    bossTributeLabel: 'Tribute',
+    notEnoughCoinsTitle: 'Need More Spirit Coins',
+    notEnoughCoinsDesc: 'This Boss stage requires {cost} Spirit Coins (you have {have}). Clear earlier stages on the Chapter Map or Daily Shrine to earn more!',
+    openChapters: 'Open Chapters',
+    coinsEarnedLabel: '+{coins} Spirit Coins',
     dangerWarning: 'Altar nearly full',
     tiles: {
       krasue: 'Krasue',
@@ -556,7 +562,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     chapterStarsReq: 'หีบ 15★',
     claimChest: 'เปิดหีบของขลัง',
     chestClaimed: 'รับแล้ว',
-    chestRewardToast: '+1 ย้อนเวลา, +1 ลมวิญญาณ, +1 ตาทิพย์, +1 ช่องเก็บ!',
+    chestRewardToast: '+40 เหรียญอาคม และของขลังอย่างละ +1!',
     replayLevel: 'เล่นด่าน',
     lockedLevel: 'ล็อก',
     chapterNames: [
@@ -588,8 +594,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule3: 'รีบเก็บไพ่ต้องสาปสีแดงก่อนเวลาจะหมด และแตะไพ่กระจกลวงตา 1 ครั้งเพื่อทำลายภาพลวงตา',
     rule4: 'ใช้ช่องเก็บวิญญาณข้างแท่นบูชาเพื่อพักไพ่ที่ไม่เข้าพวกไว้ชั่วคราว 1 ใบ',
     rule5: 'จับคู่ต่อเนื่องเพื่อสะสมคอมโบ x1..x5+! เมื่อถึง x5+ จะเข้าสู่อาคมเดือด (+1 วินาทีต่อการจับคู่)',
-    rule6: 'ทุกๆ 10 ด่านคือบอสที่มีอาถรรพ์เฉพาะตัว จับคู่ 3 เพื่อฟื้นเวลา ทำคอมโบ x8+ แช่แข็งบอส และระวังแพ้บอสถูกย้อน 5 ด่าน!',
-    rule7: 'ท้าทายด่านอาถรรพ์รายวันเพื่อชิงอันดับผู้ปราบที่เร็วที่สุดในโลก!',
+    rule6: 'ทุกๆ 10 ด่านคือบอสที่ต้องจ่ายเหรียญอาคมบูชา จับคู่ 3 เพื่อฟื้นเวลา และรักษาคอมโบ x8+ เพื่อแช่แข็งบอสจนกว่าเวลาคอมโบจะหมด!',
+    rule7: 'เคลียร์ด่านเพื่อสะสมเหรียญอาคม และท้าทายด่านอาถรรพ์รายวันเพื่อชิงอันดับโลก!',
     timeLeft: 'เวลาพิธี',
     timeUrgent: 'เร่งมือ!',
     timeoutTitle: 'หมดเวลาพิธี',
@@ -603,11 +609,14 @@ export const i18n: Record<Lang, TranslationDict> = {
     comboMythic: 'อาคมเดือด!',
     bossDrainLabel: 'ดูดเวลา',
     bossFrozenLabel: 'ผนึกแช่แข็ง',
-    bossProtectedTag: 'ป้องกันเวลา',
-    bossIntroTip: 'บอสดูดเวลาเร็วขึ้น! จับคู่ 3 ฟื้นเวลา · คอมโบเกิน 7 ครั้ง (x8+) แช่แข็งบอส · แพ้ถูกย้อนกลับ 5 ด่าน',
-    bossPenaltyTitle: 'คำสาปบอส (ย้อนกลับ 5 ด่าน)',
-    bossPenaltyDesc: 'พ่ายแพ้ต่อวิญญาณบอส ถูกสาปย้อนกลับจากด่าน {from} ไปยังด่าน {to}',
-    fallBackToLevel: 'กลับสู่ด่านที่',
+    bossProtectedTag: 'แช่แข็งคอมโบ',
+    bossIntroTip: 'บอสดูดเวลาเร็วขึ้น! จับคู่ 3 ฟื้นเวลา · รักษาคอมโบ x8+ แช่แข็งบอสจนกว่าเวลาคอมโบจะหมด',
+    spiritCoinsLabel: 'เหรียญอาคม',
+    bossTributeLabel: 'ค่าบูชา',
+    notEnoughCoinsTitle: 'เหรียญอาคมไม่เพียงพอ',
+    notEnoughCoinsDesc: 'ด่านบอสนี้ต้องใช้ {cost} เหรียญอาคม (คุณมี {have}) กลับไปเคลียร์ด่านในแผนที่หรือด่านรายวันเพื่อรับเหรียญเพิ่ม!',
+    openChapters: 'เปิดแผนที่ด่าน',
+    coinsEarnedLabel: '+{coins} เหรียญอาคม',
     dangerWarning: 'แท่นบูชาใกล้เต็ม',
     tiles: {
       krasue: 'กระสือ',

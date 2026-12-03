@@ -849,3 +849,28 @@ export function calculateLevelStars(
   }
   return 1;
 }
+
+/** Scaling Spirit Coins entry tribute required to challenge Boss levels (every 10th level) */
+export function getBossEntryCost(level: number): number {
+  if (level <= 0 || level % 10 !== 0) return 0;
+  const tier = Math.floor(level / 10);
+  return Math.min(300, tier * 30);
+}
+
+/** Spirit Coins earned upon clearing a stage */
+export function calculateStageCoinReward(
+  level: number,
+  isBoss: boolean,
+  isDaily: boolean,
+  stars: number
+): number {
+  const safeStars = Math.max(1, Math.min(3, stars));
+  if (isDaily) {
+    return 25 + safeStars * 5;
+  }
+  if (isBoss) {
+    const tier = Math.max(1, Math.floor(level / 10));
+    return 30 + tier * 10 + safeStars * 5;
+  }
+  return 10 + safeStars * 2;
+}

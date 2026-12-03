@@ -23,7 +23,9 @@ import {
   Lock,
   Gift,
   Calendar,
+  Coins,
 } from 'lucide-react';
+import { getBossEntryCost } from '../game';
 import { getChapterTitle, i18n, type Lang } from '../i18n';
 import { ALL_TILE_TYPES, GHOST_BADGES, TileIcon, type GhostBadge } from '../tileArt';
 import type { DailyLeaderboardRow, LeaderboardRow, PlayerProgress } from '../firebase';
@@ -57,6 +59,7 @@ interface VictoryModalProps {
   isBoss: boolean;
   isDaily: boolean;
   stars: number;
+  coinsEarned: number;
   rewardText: string;
   timeRemainingSec: number;
   clearTimeMs: number;
@@ -87,6 +90,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   isBoss,
   isDaily,
   stars,
+  coinsEarned,
   rewardText,
   timeRemainingSec,
   clearTimeMs,
@@ -96,6 +100,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   onMenu,
 }) => {
   const t = i18n[lang];
+  const nextBossCost = !isDaily ? getBossEntryCost(level + 1) : 0;
   return (
     <ModalBackdrop>
       <div className="p-6 text-center">
@@ -167,9 +172,18 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
         </div>
 
-        <div className="mb-5 py-3 px-4 rounded-xl bg-[#191624] border border-amber-500/20 flex items-center justify-between gap-2 text-sm">
-          <span className="text-stone-400 shrink-0">{t.rewardEarned}</span>
-          <span className="font-semibold text-amber-300 text-right">{rewardText}</span>
+        <div className="mb-5 py-3 px-4 rounded-xl bg-[#191624] border border-amber-500/20 space-y-1.5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-stone-400 shrink-0">{t.spiritCoinsLabel}</span>
+            <span className="font-mono font-bold text-amber-300 flex items-center gap-1 tabular-nums">
+              <Coins className="w-3.5 h-3.5 text-amber-300" />
+              +{coinsEarned}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-stone-400 shrink-0">{t.rewardEarned}</span>
+            <span className="font-semibold text-cyan-200 text-right">{rewardText}</span>
+          </div>
         </div>
 
         <div className="flex flex-col gap-2.5">
@@ -186,9 +200,17 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <button
               type="button"
               onClick={onNextLevel}
-              className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-base shadow-[0_6px_24px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
+              className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-base shadow-[0_6px_24px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
             >
-              {t.nextLevel} ({t.level} {level + 1})
+              <span>
+                {t.nextLevel} ({t.level} {level + 1})
+              </span>
+              {nextBossCost > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-stone-950/20 text-xs font-mono font-extrabold tabular-nums">
+                  <Coins className="w-3.5 h-3.5" />
+                  {nextBossCost}
+                </span>
+              )}
             </button>
           )}
           <button
@@ -211,36 +233,41 @@ interface GameOverModalProps {
   level: number;
   isBoss: boolean;
   isDaily: boolean;
-  fallbackLevel: number;
+  bossCost: number;
+  spiritCoins: number;
   rewindCount: number;
   thirdEyeCount: number;
   canThirdEye: boolean;
   onRescueRewind: () => void;
   onRescueThirdEye: () => void;
   onRetry: () => void;
+  onOpenChapters: () => void;
   onMenu: () => void;
 }
 
 export const GameOverModal: React.FC<GameOverModalProps> = ({
   lang,
   reason,
-  level,
   isBoss,
   isDaily,
-  fallbackLevel,
+  bossCost,
+  spiritCoins,
   rewindCount,
   thirdEyeCount,
   canThirdEye,
   onRescueRewind,
   onRescueThirdEye,
   onRetry,
+  onOpenChapters,
   onMenu,
 }) => {
   const t = i18n[lang];
   const isTimeout = reason === 'timeout';
-  const penaltyCopy = t.bossPenaltyDesc
-    .replace('{from}', String(level))
-    .replace('{to}', String(fallbackLevel));
+  const needsCoinsForRetry = isBoss && !isDaily && bossCost > 0;
+  const canAffordRetry = !needsCoinsForRetry || spiritCoins >= bossCost;
+  const shortageCopy = t.notEnoughCoinsDesc
+    .replace('{cost}', String(bossCost))
+    .replace('{have}', String(spiritCoins));
 
   return (
     <ModalBackdrop>
@@ -256,14 +283,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           {isTimeout ? t.timeoutSub : t.gameOverSub}
         </p>
 
-        {isBoss && !isDaily && (
-          <div className="mb-5 p-3.5 rounded-xl bg-red-950/55 border border-red-500/45 text-left animate-penalty-drop">
-            <div className="flex items-center gap-2 text-xs font-bold text-red-300">
-              <Crown className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>{t.bossPenaltyTitle}</span>
+        {needsCoinsForRetry && !canAffordRetry && (
+          <div className="mb-5 p-3.5 rounded-xl bg-amber-950/45 border border-amber-500/40 text-left">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+              <Coins className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>{t.notEnoughCoinsTitle}</span>
             </div>
             <p className="mt-1 text-xs text-stone-200 leading-relaxed tabular-nums">
-              {penaltyCopy}
+              {shortageCopy}
             </p>
           </div>
         )}
@@ -293,20 +320,33 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               </span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onRetry}
-            className="w-full min-h-[48px] rounded-xl bg-red-800 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>
-              {isDaily
-                ? t.retry
-                : isBoss
-                  ? `${t.fallBackToLevel} ${fallbackLevel}`
-                  : t.retry}
-            </span>
-          </button>
+
+          {canAffordRetry ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="w-full min-h-[48px] rounded-xl bg-red-800 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>{t.retry}</span>
+              {needsCoinsForRetry && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/25 text-xs font-mono text-amber-300 tabular-nums">
+                  <Coins className="w-3.5 h-3.5" />
+                  {bossCost}
+                </span>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenChapters}
+              className="w-full min-h-[48px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            >
+              <MapIcon className="w-4 h-4" />
+              <span>{t.openChapters}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onMenu}
@@ -718,8 +758,13 @@ export const ChapterMapModal: React.FC<ChapterMapModalProps> = ({
             <MapIcon className="w-5 h-5 text-amber-400 shrink-0" />
             <div>
               <h2 className="font-display text-lg font-bold text-stone-50">{t.chapterMap}</h2>
-              <p className="text-[11px] text-stone-400 tabular-nums">
-                {progress.totalStars} ★
+              <p className="text-[11px] text-stone-400 tabular-nums flex items-center gap-2">
+                <span>{progress.totalStars} ★</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                  <Coins className="w-3 h-3" />
+                  {progress.spiritCoins}
+                </span>
               </p>
             </div>
           </div>
@@ -790,6 +835,7 @@ export const ChapterMapModal: React.FC<ChapterMapModalProps> = ({
             const unlocked = lvl <= progress.highestLevel;
             const stars = progress.levelStars[String(lvl)] ?? 0;
             const isBoss = lvl % 10 === 0;
+            const bossCost = isBoss ? getBossEntryCost(lvl) : 0;
             const isCurrent = lvl === progress.currentLevel;
 
             return (
@@ -801,7 +847,7 @@ export const ChapterMapModal: React.FC<ChapterMapModalProps> = ({
                   onClose();
                   onSelectLevel(lvl);
                 }}
-                className={`min-h-[64px] rounded-xl p-1.5 flex flex-col items-center justify-center gap-1 border transition ${
+                className={`min-h-[68px] rounded-xl p-1.5 flex flex-col items-center justify-center gap-0.5 border transition ${
                   !unlocked
                     ? 'bg-stone-950/60 border-stone-800/70 text-stone-600 cursor-not-allowed'
                     : isBoss
@@ -816,6 +862,12 @@ export const ChapterMapModal: React.FC<ChapterMapModalProps> = ({
                   {!unlocked && <Lock className="w-3 h-3 text-stone-600" />}
                   <span>{lvl}</span>
                 </div>
+                {isBoss && unlocked && (
+                  <div className="flex items-center gap-0.5 text-[10px] font-mono text-amber-300 tabular-nums">
+                    <Coins className="w-2.5 h-2.5" />
+                    <span>{bossCost}</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-0.5">
                   {[1, 2, 3].map((s) => (
                     <Star
@@ -840,6 +892,73 @@ export const ChapterMapModal: React.FC<ChapterMapModalProps> = ({
         >
           {t.close}
         </button>
+      </div>
+    </ModalBackdrop>
+  );
+};
+
+/* === INSUFFICIENT SPIRIT COINS MODAL === */
+interface InsufficientCoinsModalProps {
+  lang: Lang;
+  neededCost: number;
+  currentCoins: number;
+  onOpenChapters: () => void;
+  onStartDaily: () => void;
+  onClose: () => void;
+}
+
+export const InsufficientCoinsModal: React.FC<InsufficientCoinsModalProps> = ({
+  lang,
+  neededCost,
+  currentCoins,
+  onOpenChapters,
+  onStartDaily,
+  onClose,
+}) => {
+  const t = i18n[lang];
+  const copy = t.notEnoughCoinsDesc
+    .replace('{cost}', String(neededCost))
+    .replace('{have}', String(currentCoins));
+
+  return (
+    <ModalBackdrop onClose={onClose}>
+      <div className="p-6 text-center space-y-4">
+        <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-300">
+          <Coins className="w-7 h-7" />
+        </div>
+        <h2 className="font-display text-xl font-bold text-amber-300">{t.notEnoughCoinsTitle}</h2>
+        <p className="text-sm text-stone-300 leading-relaxed tabular-nums">{copy}</p>
+        <div className="flex flex-col gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenChapters();
+            }}
+            className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <MapIcon className="w-4 h-4" />
+            <span>{t.openChapters}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onStartDaily();
+            }}
+            className="w-full min-h-[44px] rounded-xl bg-purple-950/80 hover:bg-purple-900/80 border border-purple-400/40 text-purple-200 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <Calendar className="w-4 h-4" />
+            <span>{t.dailyShrine}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer"
+          >
+            {t.close}
+          </button>
+        </div>
       </div>
     </ModalBackdrop>
   );

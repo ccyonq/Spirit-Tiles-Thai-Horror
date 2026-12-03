@@ -78,14 +78,14 @@ service cloud.firestore {
     function isValidUserProgress(data) {
       return data.keys().hasAll([
           'uid', 'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
-          'totalClears', 'totalStars', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
+          'totalClears', 'totalStars', 'spiritCoins', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
           'pocketCount', 'banishedCounts', 'levelStars', 'claimedChapters',
           'dailyBestDate', 'dailyBestTimeMs',
           'musicEnabled', 'sfxEnabled', 'lang', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'uid', 'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
-          'totalClears', 'totalStars', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
+          'totalClears', 'totalStars', 'spiritCoins', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
           'pocketCount', 'banishedCounts', 'levelStars', 'claimedChapters',
           'dailyBestDate', 'dailyBestTimeMs',
           'musicEnabled', 'sfxEnabled', 'lang', 'createdAt', 'updatedAt'
@@ -98,6 +98,7 @@ service cloud.firestore {
         && data.currentLevel is int && data.currentLevel >= 1 && data.currentLevel <= 9999
         && data.totalClears is int && data.totalClears >= 0 && data.totalClears <= 1000000
         && data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 50000
+        && data.spiritCoins is int && data.spiritCoins >= 0 && data.spiritCoins <= 1000000
         && data.rewindCount is int && data.rewindCount >= 0 && data.rewindCount <= 999
         && data.shuffleCount is int && data.shuffleCount >= 0 && data.shuffleCount <= 999
         && data.thirdEyeCount is int && data.thirdEyeCount >= 0 && data.thirdEyeCount <= 999
@@ -179,7 +180,7 @@ service cloud.firestore {
           // Action: Sync game progress, compendium, stars, daily best & power-ups
           incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
-            'totalClears', 'totalStars', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
+            'totalClears', 'totalStars', 'spiritCoins', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
             'pocketCount', 'banishedCounts', 'levelStars', 'claimedChapters',
             'dailyBestDate', 'dailyBestTimeMs',
             'musicEnabled', 'sfxEnabled', 'lang', 'updatedAt'

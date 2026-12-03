@@ -39,6 +39,10 @@
           "type": "integer",
           "description": "Total mastery stars earned across all levels."
         },
+        "spiritCoins": {
+          "type": "integer",
+          "description": "Spirit Coins currency earned by clearing stages and spent to challenge Boss stages."
+        },
         "rewindCount": {
           "type": "integer",
           "description": "Available Rewind (Undo) power-up charges."
@@ -109,6 +113,7 @@
         "currentLevel",
         "totalClears",
         "totalStars",
+        "spiritCoins",
         "rewindCount",
         "shuffleCount",
         "thirdEyeCount",

@@ -19,5 +19,5 @@
 8. **Invalid Enum Poisoning**: User A submits `avatarBadge: 'evil_script'` or `lang: 'xx'`.
 9. **Client Timestamp Forgery**: User A creates `/dailyLeaderboard/2026-12-03_userA` with `updatedAt: Timestamp(1999-01-01)`.
 10. **Immutable Field Mutation**: User A updates `/dailyLeaderboard/2026-12-03_userA` attempting to alter `dateKey`, `createdAt`, or `uid`.
-11. **Out-of-Range / Impossible Speedrun Cheating**: User A submits `clearTimeMs: 50` (50ms) or `highestLevel: 999999` or negative `pocketCount: -5`.
+11. **Out-of-Range / Impossible Value Cheating**: User A submits `clearTimeMs: 50`, `highestLevel: 999999`, `spiritCoins: 9999999`, or negative `pocketCount: -5`.
 12. **Unbounded Leaderboard Scrape**: Attacker runs `list('/dailyLeaderboard')` without `limit` or with `limit(500)`.

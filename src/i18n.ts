@@ -101,6 +101,11 @@ export interface TranslationDict {
   // PWA & Connectivity
   updateBanner: string;
   offlineBanner: string;
+  forceUpdateTitle: string;
+  forceUpdateDesc: string;
+  forceUpdateButton: string;
+  updatingLabel: string;
+  checkingUpdateLabel: string;
   // How to play
   rule1: string;
   rule2: string;
@@ -210,6 +215,11 @@ export const i18n: Record<Lang, TranslationDict> = {
     confirm: 'Reset',
     updateBanner: 'New Update Ready — Tap to Refresh',
     offlineBanner: 'Offline Mode — Playing locally',
+    forceUpdateTitle: 'Update Required',
+    forceUpdateDesc: 'A newer version of Spirit Tiles is live. Update now to continue playing.',
+    forceUpdateButton: 'Update Now',
+    updatingLabel: 'Updating...',
+    checkingUpdateLabel: 'Checking...',
     rule1: 'Tap any bright, uncovered spirit tile to move it to the 7-slot altar tray.',
     rule2: 'Match 3 identical spirit tiles in the tray to banish them and trigger combos.',
     rule3: 'From Level 6, Sai Sin threads bind tiles until an adjacent tile on the same layer is cleared.',
@@ -343,6 +353,11 @@ export const i18n: Record<Lang, TranslationDict> = {
     confirm: 'รีเซ็ต',
     updateBanner: 'มีอัปเดตใหม่พร้อมใช้งาน — แตะเพื่อรีเฟรช',
     offlineBanner: 'โหมดออฟไลน์ — กำลังเล่นบนเครื่อง',
+    forceUpdateTitle: 'จำเป็นต้องอัปเดตเกม',
+    forceUpdateDesc: 'มีไพ่ผีไทยเวอร์ชันใหม่พร้อมใช้งานแล้ว กรุณาอัปเดตตอนนี้เพื่อเล่นต่อ',
+    forceUpdateButton: 'อัปเดตทันที',
+    updatingLabel: 'กำลังอัปเดต...',
+    checkingUpdateLabel: 'กำลังตรวจสอบ...',
     rule1: 'แตะไพ่ผีที่สว่างและไม่ถูกทับเพื่อส่งลงสู่แท่นบูชา 7 ช่องด้านล่าง',
     rule2: 'เรียงไพ่ผีเหมือนกัน 3 ใบเพื่อปลดปล่อยและสะสมคอมโบ',
     rule3: 'ตั้งแต่ด่าน 6 ไพ่พันสายสิญจน์จะปลดล็อกเมื่อเคลียร์ไพ่ข้างเคียงในชั้นเดียวกัน',

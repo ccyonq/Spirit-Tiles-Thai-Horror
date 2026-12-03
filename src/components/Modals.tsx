@@ -766,3 +766,48 @@ export const IOSInstallModal: React.FC<IOSInstallModalProps> = ({ lang, onClose 
     </ModalBackdrop>
   );
 };
+
+/* === FORCE UPDATE MODAL (NON-DISMISSIBLE GATE) === */
+interface ForceUpdateModalProps {
+  lang: Lang;
+  isUpdating: boolean;
+  onUpdateNow: () => void;
+}
+
+export const ForceUpdateModal: React.FC<ForceUpdateModalProps> = ({
+  lang,
+  isUpdating,
+  onUpdateNow,
+}) => {
+  const t = i18n[lang];
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-md p-4 animate-fade-in"
+      role="alertdialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-[380px] rounded-2xl bg-[#120e1b] border border-amber-500/45 shadow-[0_24px_72px_rgba(0,0,0,0.95),0_0_40px_rgba(245,158,11,0.2)] p-6 text-center text-stone-100">
+        <div className="mx-auto mb-4 w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow-[0_0_28px_rgba(245,158,11,0.28)]">
+          <RefreshCw className={`w-8 h-8 ${isUpdating ? 'animate-spin' : ''}`} />
+        </div>
+
+        <h2 className="font-display text-2xl font-bold text-amber-300 mb-2 text-balance">
+          {t.forceUpdateTitle}
+        </h2>
+        <p className="text-sm text-stone-300 leading-relaxed mb-6">
+          {t.forceUpdateDesc}
+        </p>
+
+        <button
+          type="button"
+          onClick={onUpdateNow}
+          disabled={isUpdating}
+          className="w-full min-h-[50px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 disabled:opacity-70 text-stone-950 font-bold text-base shadow-[0_8px_28px_rgba(245,158,11,0.4)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2"
+        >
+          <RefreshCw className={`w-4 h-4 ${isUpdating ? 'animate-spin' : ''}`} />
+          <span>{isUpdating ? t.updatingLabel : t.forceUpdateButton}</span>
+        </button>
+      </div>
+    </div>
+  );
+};

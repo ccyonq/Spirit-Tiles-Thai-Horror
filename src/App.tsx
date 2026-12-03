@@ -67,6 +67,7 @@ import {
 } from './firebase';
 import { useAutoUpdater, useOnlineStatus, usePWAInstall } from './pwa';
 import {
+  ForceUpdateModal,
   GameOverModal,
   HowToPlayModal,
   IOSInstallModal,
@@ -156,8 +157,15 @@ export default function App() {
   // === PWA Hooks ===
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const isOnline = useOnlineStatus();
-  const { updateAvailable, applyUpdate } = useAutoUpdater({
-    canAutoReload: screen === 'MENU' && !settingsOpen && !leaderboardOpen && !howToPlayOpen,
+  const {
+    updateAvailable,
+    isCheckingUpdate,
+    isApplyingUpdate,
+    checkForUpdate,
+    applyUpdate,
+  } = useAutoUpdater({
+    canAutoReload:
+      screen === 'MENU' && !settingsOpen && !leaderboardOpen && !howToPlayOpen && !iosGuideOpen,
   });
   const firebaseReady = isFirebaseAvailable();
   const [levelData, setLevelData] = useState<GeneratedLevel>(() =>
@@ -406,6 +414,25 @@ export default function App() {
       setMechanicBanner(null);
     }
   }, []);
+
+  // Check for a newer build immediately after finishing any level (Victory or Game Over)
+  useEffect(() => {
+    if (screen === 'VICTORY' || screen === 'GAME_OVER') {
+      void checkForUpdate();
+    }
+  }, [checkForUpdate, screen]);
+
+  // Verify no update is pending before letting the player start or continue a level
+  const attemptStartLevel = useCallback(
+    async (lvl: number) => {
+      audioEngine.unlock();
+      if (updateAvailable) return;
+      const hasUpdate = await checkForUpdate();
+      if (hasUpdate) return;
+      startLevel(lvl);
+    },
+    [checkForUpdate, startLevel, updateAvailable]
+  );
 
   // === Boss Defeat Penalty: Throw player back 5 levels ===
   const applyBossDefeatSetback = useCallback(
@@ -1052,9 +1079,9 @@ export default function App() {
     audioEngine.setMusicEnabled(fresh.musicEnabled);
     audioEngine.setSfxEnabled(fresh.sfxEnabled);
     if (screen !== 'MENU') {
-      startLevel(1);
+      void attemptStartLevel(1);
     }
-  }, [lang, screen, startLevel]);
+  }, [attemptStartLevel, lang, screen]);
 
   // === Compute Board Geometry & Tile Cover States ===
   const unitSize = useMemo(() => {
@@ -1270,14 +1297,17 @@ export default function App() {
             <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={() => startLevel(progress.currentLevel)}
-                className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-red-900 via-red-800 to-amber-700 border border-amber-400/40 text-stone-50 font-display font-bold text-lg tracking-wide shadow-[0_10px_32px_rgba(185,28,28,0.45)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2"
+                onClick={() => void attemptStartLevel(progress.currentLevel)}
+                disabled={isCheckingUpdate}
+                className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-red-900 via-red-800 to-amber-700 disabled:opacity-80 border border-amber-400/40 text-stone-50 font-display font-bold text-lg tracking-wide shadow-[0_10px_32px_rgba(185,28,28,0.45)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2"
               >
                 <Sparkles className="w-5 h-5 text-amber-300" />
                 <span>
-                  {progress.currentLevel > 1
-                    ? `${t.playContinue} · ${t.level} ${progress.currentLevel}`
-                    : t.playStart}
+                  {isCheckingUpdate
+                    ? t.checkingUpdateLabel
+                    : progress.currentLevel > 1
+                      ? `${t.playContinue} · ${t.level} ${progress.currentLevel}`
+                      : t.playStart}
                 </span>
               </button>
 
@@ -1970,7 +2000,7 @@ export default function App() {
           </div>
         )}
 
-        {updateAvailable && (
+        {updateAvailable && screen === 'PLAYING' && (
           <button
             type="button"
             onClick={() => void applyUpdate()}
@@ -1997,7 +2027,7 @@ export default function App() {
             rewardText={rewardSummary}
             timeRemainingSec={Math.ceil(timeRemainingMs / 1000)}
             maxCombo={maxCombo}
-            onNextLevel={() => startLevel(levelData.config.level + 1)}
+            onNextLevel={() => void attemptStartLevel(levelData.config.level + 1)}
             onMenu={() => setScreen('MENU')}
           />
         )}
@@ -2015,7 +2045,7 @@ export default function App() {
             onRescueRewind={handleRewind}
             onRescueThirdEye={handleThirdEye}
             onRetry={() =>
-              startLevel(
+              void attemptStartLevel(
                 levelData.config.isBoss
                   ? Math.max(1, levelData.config.level - 5)
                   : levelData.config.level
@@ -2070,6 +2100,14 @@ export default function App() {
 
         {iosGuideOpen && (
           <IOSInstallModal lang={lang} onClose={() => setIosGuideOpen(false)} />
+        )}
+
+        {updateAvailable && screen !== 'PLAYING' && (
+          <ForceUpdateModal
+            lang={lang}
+            isUpdating={isApplyingUpdate}
+            onUpdateNow={() => void applyUpdate()}
+          />
         )}
       </div>
     </div>

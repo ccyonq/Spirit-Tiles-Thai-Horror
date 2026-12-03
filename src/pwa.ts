@@ -4,6 +4,7 @@ const VERSION_STORAGE_KEY = 'spirit_tiles_cached_version';
 const RELOAD_GUARD_KEY = 'spirit_tiles_reloaded_build';
 const SW_UPDATE_EVENT = 'spirit-tiles-sw-update';
 const UPDATE_POLL_INTERVAL_MS = 5 * 60 * 1000;
+const VERSION_CHECK_TIMEOUT_MS = 2500;
 
 export const CURRENT_APP_VERSION =
   typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
@@ -157,17 +158,21 @@ interface UseAutoUpdaterOptions {
 }
 
 /**
- * Built-in auto-updater:
+ * Mandatory auto-updater:
  * - Compares embedded __APP_BUILD_ID__ against fresh ./version.json?t=Date.now()
  * - Listens to Service Worker controllerchange / updatefound events
- * - Auto-applies updates on idle screens (guarded against reload loops) and
- *   surfaces a one-tap refresh banner when mid-game so gameplay is never interrupted.
+ * - Exposes checkForUpdate() for post-level and pre-level update verification
+ * - Auto-applies on idle Menu launch (with loop guard) and enables blocking ForceUpdateModal otherwise
  */
 export function useAutoUpdater(options: UseAutoUpdaterOptions = {}) {
   const { canAutoReload = false } = options;
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
   const [remoteVersion, setRemoteVersion] = useState<string | null>(null);
   const reloadingRef = useRef(false);
+  const updateAvailableRef = useRef(false);
+  const inFlightCheckRef = useRef<Promise<boolean> | null>(null);
   const canAutoReloadRef = useRef(canAutoReload);
   canAutoReloadRef.current = canAutoReload;
 
@@ -175,6 +180,7 @@ export function useAutoUpdater(options: UseAutoUpdaterOptions = {}) {
     async (targetVersion?: string) => {
       if (reloadingRef.current) return;
       reloadingRef.current = true;
+      setIsApplyingUpdate(true);
 
       const versionToRecord = targetVersion ?? remoteVersion;
       try {
@@ -205,56 +211,80 @@ export function useAutoUpdater(options: UseAutoUpdaterOptions = {}) {
     [remoteVersion]
   );
 
-  const checkForUpdate = useCallback(async () => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    if (reloadingRef.current) return;
+  const checkForUpdate = useCallback(async (): Promise<boolean> => {
+    if (updateAvailableRef.current) return true;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+    if (reloadingRef.current) return true;
+    if (inFlightCheckRef.current) return inFlightCheckRef.current;
 
-    try {
-      const res = await fetch(`./version.json?t=${Date.now()}`, {
-        cache: 'no-store',
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { version?: string; buildId?: string };
-      const remoteBuild = data.buildId || data.version;
-      if (!remoteBuild) return;
+    const runCheck = async (): Promise<boolean> => {
+      setIsCheckingUpdate(true);
+      const controller =
+        typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId =
+        controller !== null
+          ? window.setTimeout(() => controller.abort(), VERSION_CHECK_TIMEOUT_MS)
+          : null;
 
-      // Sync latest version marker when running up-to-date build
-      if (CURRENT_BUILD_ID === 'dev' || remoteBuild === CURRENT_BUILD_ID) {
+      try {
+        const res = await fetch(`./version.json?t=${Date.now()}`, {
+          cache: 'no-store',
+          signal: controller?.signal,
+        });
+        if (!res.ok) return false;
+        const data = (await res.json()) as { version?: string; buildId?: string };
+        const remoteBuild = data.buildId || data.version;
+        if (!remoteBuild) return false;
+
+        // Sync latest version marker when running up-to-date build
+        if (CURRENT_BUILD_ID === 'dev' || remoteBuild === CURRENT_BUILD_ID) {
+          try {
+            localStorage.setItem(VERSION_STORAGE_KEY, remoteBuild);
+          } catch {
+            // ignore
+          }
+          return false;
+        }
+
+        // Trigger SW update check in parallel
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker
+            .getRegistrations()
+            .then((regs) => Promise.all(regs.map((r) => r.update().catch(() => {}))))
+            .catch(() => {});
+        }
+
+        setRemoteVersion(remoteBuild);
+        updateAvailableRef.current = true;
+        setUpdateAvailable(true);
+
+        let alreadyReloadedForBuild = false;
         try {
-          localStorage.setItem(VERSION_STORAGE_KEY, remoteBuild);
+          alreadyReloadedForBuild =
+            sessionStorage.getItem(RELOAD_GUARD_KEY) === remoteBuild;
         } catch {
           // ignore
         }
-        return;
-      }
 
-      // Trigger SW update check in parallel
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker
-          .getRegistrations()
-          .then((regs) => Promise.all(regs.map((r) => r.update().catch(() => {}))))
-          .catch(() => {});
-      }
+        if (canAutoReloadRef.current && !alreadyReloadedForBuild) {
+          void applyUpdate(remoteBuild);
+        }
 
-      setRemoteVersion(remoteBuild);
-
-      let alreadyReloadedForBuild = false;
-      try {
-        alreadyReloadedForBuild =
-          sessionStorage.getItem(RELOAD_GUARD_KEY) === remoteBuild;
+        return true;
       } catch {
-        // ignore
+        // Offline, timeout, or unavailable; allow local play
+        return updateAvailableRef.current;
+      } finally {
+        if (timeoutId !== null) {
+          window.clearTimeout(timeoutId);
+        }
+        setIsCheckingUpdate(false);
+        inFlightCheckRef.current = null;
       }
+    };
 
-      if (canAutoReloadRef.current && !alreadyReloadedForBuild) {
-        await applyUpdate(remoteBuild);
-        return;
-      }
-
-      setUpdateAvailable(true);
-    } catch {
-      // Offline or unavailable; fail silently
-    }
+    inFlightCheckRef.current = runCheck();
+    return inFlightCheckRef.current;
   }, [applyUpdate]);
 
   useEffect(() => {
@@ -270,7 +300,10 @@ export function useAutoUpdater(options: UseAutoUpdaterOptions = {}) {
     };
     const handleSwUpdate = () => {
       if (CURRENT_BUILD_ID === 'dev') return;
-      void checkForUpdate().then(() => {
+      void checkForUpdate().then((foundRemote) => {
+        if (foundRemote) return;
+        updateAvailableRef.current = true;
+        setUpdateAvailable(true);
         if (canAutoReloadRef.current && !reloadingRef.current) {
           let guard: string | null = null;
           try {
@@ -286,8 +319,6 @@ export function useAutoUpdater(options: UseAutoUpdaterOptions = {}) {
             }
             void applyUpdate();
           }
-        } else {
-          setUpdateAvailable(true);
         }
       });
     };
@@ -324,5 +355,11 @@ export function useAutoUpdater(options: UseAutoUpdaterOptions = {}) {
     }
   }, [applyUpdate, canAutoReload, remoteVersion, updateAvailable]);
 
-  return { updateAvailable, applyUpdate };
+  return {
+    updateAvailable,
+    isCheckingUpdate,
+    isApplyingUpdate,
+    checkForUpdate,
+    applyUpdate,
+  };
 }

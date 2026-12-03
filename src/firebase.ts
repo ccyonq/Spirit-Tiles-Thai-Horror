@@ -687,6 +687,56 @@ export async function writeCloudProgress(
 }
 
 /**
+ * Sync updated displayName and avatarBadge from Settings to today's Daily Leaderboard entry (if it exists).
+ */
+export async function updateDailyLeaderboardProfile(
+  user: User,
+  progress: PlayerProgress,
+  dateKey: string
+): Promise<void> {
+  if (!db) return;
+  const cleanDate = sanitizeDateKey(dateKey);
+  if (!cleanDate) return;
+
+  const entryId = `${cleanDate}_${user.uid}`;
+  const path = `dailyLeaderboard/${entryId}`;
+  const ref = doc(db, 'dailyLeaderboard', entryId);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    const prev = snap.data();
+
+    await setDoc(ref, {
+      uid: user.uid,
+      dateKey: cleanDate,
+      displayName: sanitizeDisplayName(progress.displayName, user.displayName || 'Spirit Hunter'),
+      avatarBadge: sanitizeBadge(progress.avatarBadge),
+      photoURL: sanitizePhotoURL(user.photoURL || ''),
+      clearTimeMs: clampInt(prev.clearTimeMs, 1000, 3600000, 60000),
+      maxCombo: clampInt(prev.maxCombo, 1, 999, 1),
+      stars: clampInt(prev.stars, 1, 3, 1),
+      createdAt: prev.createdAt || serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+/**
+ * Persist Settings profile changes (name & Spirit Badge icon) immediately to /users, /leaderboard, and /dailyLeaderboard.
+ */
+export async function syncProfileToCloud(
+  user: User,
+  progress: PlayerProgress,
+  dateKey: string
+): Promise<void> {
+  await writeCloudProgress(user, progress);
+  await updateDailyLeaderboardProfile(user, progress, dateKey);
+}
+
+/**
  * Submit or improve a Daily Cursed Shrine speedrun score on /dailyLeaderboard/{dateKey_uid}.
  */
 export async function submitDailyLeaderboardRun(

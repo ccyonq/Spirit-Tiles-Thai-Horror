@@ -89,6 +89,7 @@ import {
   signOutUser,
   submitDailyLeaderboardRun,
   subscribeToAuth,
+  syncProfileToCloud,
   writeCloudProgress,
   type DailyLeaderboardRow,
   type LeaderboardRow,
@@ -106,15 +107,15 @@ import {
   InsufficientCoinsModal,
   InventoryModal,
   LeaderboardModal,
-  MarketModal,
   OutOfHeartsModal,
   SettingsModal,
   VictoryModal,
   formatDurationMs,
   formatRecoveryCountdown,
 } from './components/Modals';
+import { SpiritMarket } from './components/SpiritMarket';
 
-type ScreenState = 'MENU' | 'PLAYING' | 'VICTORY' | 'GAME_OVER';
+type ScreenState = 'MENU' | 'MARKET' | 'PLAYING' | 'VICTORY' | 'GAME_OVER';
 
 interface FlyingTileAnim {
   id: string;
@@ -197,10 +198,10 @@ export default function App() {
   const [compendiumOpen, setCompendiumOpen] = useState(false);
   const [chapterMapOpen, setChapterMapOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
-  const [marketOpen, setMarketOpen] = useState(false);
   const [outOfHeartsOpen, setOutOfHeartsOpen] = useState(false);
   const [insufficientCoinsCost, setInsufficientCoinsCost] = useState<number | null>(null);
   const [heartNowMs, setHeartNowMs] = useState<number>(() => Date.now());
+  const marketReturnScreenRef = useRef<ScreenState>('MENU');
 
   const [marketListings, setMarketListings] = useState<MarketListing[]>([]);
   const [marketSortDir, setMarketSortDir] = useState<'asc' | 'desc'>('asc');
@@ -232,7 +233,6 @@ export default function App() {
       !compendiumOpen &&
       !chapterMapOpen &&
       !inventoryOpen &&
-      !marketOpen &&
       !outOfHeartsOpen &&
       insufficientCoinsCost === null,
   });
@@ -466,22 +466,6 @@ export default function App() {
         ...prev,
         hearts: nextHearts,
         heartsUpdatedAtMs: nextUpdatedAtMs,
-      };
-    });
-  }, [commitProgress]);
-
-  const refundHeartOnRescue = useCallback(() => {
-    if (!heartLostThisAttemptRef.current) return;
-    heartLostThisAttemptRef.current = false;
-    const now = Date.now();
-    setHeartNowMs(now);
-    commitProgress((prev) => {
-      const current = computeHeartState(prev.hearts, prev.heartsUpdatedAtMs, now);
-      const restored = Math.min(MAX_HEARTS, current.hearts + 1);
-      return {
-        ...prev,
-        hearts: restored,
-        heartsUpdatedAtMs: restored >= MAX_HEARTS ? 0 : current.heartsUpdatedAtMs,
       };
     });
   }, [commitProgress]);
@@ -733,7 +717,6 @@ export default function App() {
     compendiumOpen ||
     chapterMapOpen ||
     inventoryOpen ||
-    marketOpen ||
     outOfHeartsOpen ||
     insufficientCoinsCost !== null;
 
@@ -1528,9 +1511,10 @@ export default function App() {
     [boardTiles, screen, showEventToast, t.mirageShatterToast, tray]
   );
 
-  // === Power-Up 1: Rewind (Undo) ===
+  // === Power-Up 1: Rewind (Undo) — Usable Only While Playing ===
   const handleRewind = useCallback(() => {
     if (
+      screen !== 'PLAYING' ||
       progress.rewindCount <= 0 ||
       tray.length === 0 ||
       matchingIds.size > 0 ||
@@ -1562,10 +1546,6 @@ export default function App() {
       ...prev,
       { ...tileToReturn.originTile, revealed: true, cursed: false, mirageType: undefined },
     ]);
-    if (screen === 'GAME_OVER') {
-      refundHeartOnRescue();
-      setScreen('PLAYING');
-    }
 
     commitProgress((p) => ({
       ...p,
@@ -1577,7 +1557,6 @@ export default function App() {
     matchingIds.size,
     moveHistory,
     progress.rewindCount,
-    refundHeartOnRescue,
     screen,
     tray,
   ]);
@@ -1606,14 +1585,21 @@ export default function App() {
     commitProgress((p) => ({ ...p, shuffleCount: Math.max(0, p.shuffleCount - 1) }));
   }, [boardTiles.length, commitProgress, matchingIds.size, progress.shuffleCount, screen]);
 
-  // === Power-Up 3: Third Eye (Auto-Match) ===
+  // === Power-Up 3: Third Eye (Auto-Match) — Usable Only While Playing ===
   const canUseThirdEye = useMemo(
     () => Boolean(findThirdEyeTriplet(boardTiles, tray)),
     [boardTiles, tray]
   );
 
   const handleThirdEye = useCallback(() => {
-    if (progress.thirdEyeCount <= 0 || matchingIds.size > 0 || flyingTiles.length > 0) return;
+    if (
+      screen !== 'PLAYING' ||
+      progress.thirdEyeCount <= 0 ||
+      matchingIds.size > 0 ||
+      flyingTiles.length > 0
+    ) {
+      return;
+    }
     const plan = findThirdEyeTriplet(boardTiles, tray);
     if (!plan) return;
 
@@ -1637,11 +1623,6 @@ export default function App() {
     setTray((prev) => prev.filter((item) => !removedTraySet.has(item.id)));
     setMoveHistory((prev) => prev.filter((id) => !removedTraySet.has(id)));
 
-    if (screen === 'GAME_OVER') {
-      refundHeartOnRescue();
-      setScreen('PLAYING');
-    }
-
     commitProgress((p) => ({
       ...p,
       thirdEyeCount: Math.max(0, p.thirdEyeCount - 1),
@@ -1656,7 +1637,6 @@ export default function App() {
     flyingTiles.length,
     matchingIds.size,
     progress.thirdEyeCount,
-    refundHeartOnRescue,
     screen,
     spawnMatchBurst,
     tray,
@@ -1792,13 +1772,36 @@ export default function App() {
   const handleSaveProfile = useCallback(
     async (displayName: string, avatarBadge: GhostBadge) => {
       const cleaned = displayName.trim().slice(0, 40) || progressRef.current.displayName;
-      commitProgress((p) => ({
-        ...p,
+      const nextProgress: PlayerProgress = {
+        ...progressRef.current,
         displayName: cleaned,
         avatarBadge,
-      }));
+      };
+      setProgress(nextProgress);
+      saveLocalProgress(nextProgress);
+
+      const u = userRef.current;
+      if (u) {
+        setLeaderboardRows((prev) =>
+          prev.map((row) =>
+            row.uid === u.uid ? { ...row, displayName: cleaned, avatarBadge } : row
+          )
+        );
+        setDailyRows((prev) =>
+          prev.map((row) =>
+            row.uid === u.uid ? { ...row, displayName: cleaned, avatarBadge } : row
+          )
+        );
+        if (isFirebaseAvailable() && navigator.onLine) {
+          try {
+            await syncProfileToCloud(u, nextProgress, getTodayDateKey());
+          } catch (err) {
+            console.warn('Leaderboard profile sync failed:', err);
+          }
+        }
+      }
     },
-    [commitProgress]
+    []
   );
 
   const handleResetDemo = useCallback(() => {
@@ -1877,7 +1880,14 @@ export default function App() {
   const handleOpenMarket = useCallback(() => {
     audioEngine.unlock();
     setMarketError(null);
-    setMarketOpen(true);
+    setInventoryOpen(false);
+    setOutOfHeartsOpen(false);
+    setScreen((curr) => {
+      if (curr !== 'MARKET') {
+        marketReturnScreenRef.current = curr;
+      }
+      return 'MARKET';
+    });
     void loadMarketListings(marketSortDir);
 
     const u = userRef.current;
@@ -2225,7 +2235,7 @@ export default function App() {
                     ·
                   </span>
                   <span className="truncate max-w-[130px]">
-                    {currentUser ? currentUser.displayName || progress.displayName : t.guestMode}
+                    {currentUser ? progress.displayName || currentUser.displayName : t.guestMode}
                   </span>
                 </div>
 
@@ -2364,8 +2374,30 @@ export default function App() {
           </div>
         )}
 
+        {/* === PORTRAIT SPIRIT MARKET SCREEN === */}
+        {screen === 'MARKET' && (
+          <SpiritMarket
+            lang={lang}
+            progress={progress}
+            listings={marketListings}
+            sortDir={marketSortDir}
+            loading={marketLoading}
+            actionPendingId={marketActionPendingId}
+            error={marketError}
+            isOnline={isOnline}
+            currentUser={currentUser}
+            onChangeSort={handleChangeMarketSort}
+            onRefresh={() => void loadMarketListings(marketSortDir)}
+            onSignIn={() => void handleGoogleSignIn()}
+            onBuyListing={handleBuyMarketListing}
+            onCreateListing={handleCreateMarketListing}
+            onCancelListing={handleCancelMarketListing}
+            onBack={() => setScreen(marketReturnScreenRef.current)}
+          />
+        )}
+
         {/* === IN-GAME HUD & BOARD === */}
-        {screen !== 'MENU' && (
+        {screen !== 'MENU' && screen !== 'MARKET' && (
           <div className="relative z-10 flex-1 flex flex-col justify-between pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {/* Compact Top HUD Bar */}
             <header className="px-3 h-12 flex items-center justify-between gap-2 shrink-0">
@@ -3248,13 +3280,8 @@ export default function App() {
             nextHeartInMs={heartStatus.nextHeartInMs}
             potionCount={progress.potionCount}
             highPotionCount={progress.highPotionCount}
-            rewindCount={progress.rewindCount}
-            thirdEyeCount={progress.thirdEyeCount}
-            canThirdEye={canUseThirdEye}
             onUsePotion={handleUsePotion}
             onOpenInventory={() => setInventoryOpen(true)}
-            onRescueRewind={handleRewind}
-            onRescueThirdEye={handleThirdEye}
             onRetry={() =>
               levelData.config.isDaily
                 ? void attemptStartDailyShrine()
@@ -3280,27 +3307,6 @@ export default function App() {
             onUsePotion={handleUsePotion}
             onOpenMarket={handleOpenMarket}
             onClose={() => setInventoryOpen(false)}
-          />
-        )}
-
-        {marketOpen && (
-          <MarketModal
-            lang={lang}
-            progress={progress}
-            listings={marketListings}
-            sortDir={marketSortDir}
-            loading={marketLoading}
-            actionPendingId={marketActionPendingId}
-            error={marketError}
-            isOnline={isOnline}
-            currentUser={currentUser}
-            onChangeSort={handleChangeMarketSort}
-            onRefresh={() => void loadMarketListings(marketSortDir)}
-            onSignIn={() => void handleGoogleSignIn()}
-            onBuyListing={handleBuyMarketListing}
-            onCreateListing={handleCreateMarketListing}
-            onCancelListing={handleCancelMarketListing}
-            onClose={() => setMarketOpen(false)}
           />
         )}
 

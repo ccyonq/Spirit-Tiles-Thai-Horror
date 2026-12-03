@@ -42,6 +42,7 @@ import {
   ALL_TILE_TYPES,
   GHOST_BADGES,
   ItemIcon,
+  SKULL_CANDLE_IMG,
   TileIcon,
   type GhostBadge,
 } from '../tileArt';
@@ -408,8 +409,13 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center">
-          <div className="mx-auto mb-3.5 w-14 h-14 rounded-2xl bg-red-950/70 border border-red-500/40 flex items-center justify-center text-red-400 shadow-[0_0_28px_rgba(220,38,38,0.3)] shrink-0">
-            {isTimeout ? <Clock className="w-7 h-7" /> : <AlertTriangle className="w-7 h-7" />}
+          <div className="mx-auto mb-3.5 w-18 h-18 rounded-2xl bg-black border border-red-600/55 overflow-hidden flex items-center justify-center shadow-[0_0_32px_rgba(185,28,28,0.45)] shrink-0">
+            <img
+              src={SKULL_CANDLE_IMG}
+              alt={isTimeout ? t.timeoutTitle : t.gameOverTitle}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
           </div>
 
           <h2 className="font-display text-2xl font-bold text-red-400 mb-1.5 text-balance">
@@ -709,8 +715,8 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
                       <span className={`text-sm tabular-nums ${rankColor}`}>{rank}</span>
 
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-[#1b1727] border border-stone-700/70 p-1 shrink-0 overflow-hidden flex items-center justify-center">
-                          <TileIcon type={row.avatarBadge} className="w-full h-full" />
+                        <div className="w-9 h-9 rounded-xl bg-black border border-stone-700/75 p-[1.5px] shrink-0 overflow-hidden flex items-center justify-center">
+                          <TileIcon type={row.avatarBadge} className="w-full h-full rounded-[9px]" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-sm font-medium text-stone-100 truncate">
@@ -770,8 +776,8 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
                     <span className={`text-sm tabular-nums ${rankColor}`}>{rank}</span>
 
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[#1b1727] border border-stone-700/70 p-1 shrink-0 overflow-hidden flex items-center justify-center">
-                        <TileIcon type={row.avatarBadge} className="w-full h-full" />
+                      <div className="w-9 h-9 rounded-xl bg-black border border-stone-700/75 p-[1.5px] shrink-0 overflow-hidden flex items-center justify-center">
+                        <TileIcon type={row.avatarBadge} className="w-full h-full rounded-[9px]" />
                       </div>
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-stone-100 truncate">
@@ -851,11 +857,11 @@ export const CompendiumView: React.FC<CompendiumScreenProps> = ({
                 }`}
               >
                 <div
-                  className={`w-13 h-13 rounded-xl bg-[#0a0811] border border-stone-800 p-1.5 shrink-0 flex items-center justify-center ${
-                    unlocked ? '' : 'brightness-0 opacity-40'
+                  className={`w-14 h-14 rounded-xl bg-black border border-stone-800 p-[2px] overflow-hidden shrink-0 flex items-center justify-center ${
+                    unlocked ? '' : 'brightness-0 opacity-35'
                   }`}
                 >
-                  <TileIcon type={type} className="w-full h-full" />
+                  <TileIcon type={type} className="w-full h-full rounded-[9px]" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
@@ -1301,14 +1307,14 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
                   key={badge}
                   type="button"
                   onClick={() => setBadgeInput(badge)}
-                  className={`h-12 rounded-xl p-1.5 flex items-center justify-center border transition cursor-pointer ${
+                  className={`aspect-square rounded-xl p-[2px] overflow-hidden flex items-center justify-center border transition cursor-pointer ${
                     badgeInput === badge
-                      ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
-                      : 'bg-[#171422] border-stone-800 hover:border-stone-600'
+                      ? 'bg-red-950/40 border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.35)]'
+                      : 'bg-black border-stone-800 hover:border-stone-600'
                   }`}
                   aria-label={t.tiles[badge]}
                 >
-                  <TileIcon type={badge} className="w-8 h-8" />
+                  <TileIcon type={badge} className="w-full h-full rounded-[9px]" />
                 </button>
               ))}
             </div>
@@ -1987,50 +1993,65 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
           <button
             type="button"
             onClick={() => onSetLang(lang === 'th' ? 'en' : 'th')}
-            className="min-h-[40px] px-3 rounded-xl bg-stone-950/75 border border-stone-700/70 text-xs font-bold text-amber-300 hover:border-amber-400/60 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] px-3 rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 text-xs font-bold text-amber-200/90 hover:border-red-800/80 transition cursor-pointer whitespace-nowrap"
           >
             {lang === 'th' ? 'ไทย · EN' : 'EN · ไทย'}
           </button>
         </header>
 
         <div className="my-auto py-4 flex flex-col items-center text-center">
-          <div className="flex items-end justify-center gap-2.5 mb-4">
-            <div className="w-13 h-14 rounded-xl bg-gradient-to-b from-[#231d32] to-[#110e1b] border border-purple-400/40 border-b-4 border-b-[#07050c] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.8)] -rotate-6">
-              <TileIcon type="phitakhon" />
+          <div className="relative flex items-end justify-center gap-2.5 mb-4">
+            <div
+              className="pointer-events-none absolute -inset-x-10 -inset-y-6 rounded-full opacity-80"
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 55%, rgba(153, 27, 27, 0.34), rgba(12, 8, 14, 0) 68%)',
+                filter: 'blur(16px)',
+              }}
+            />
+            <div className="relative w-14 h-16 rounded-xl bg-[#070509] border border-stone-700/80 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.95)] -rotate-8">
+              <TileIcon type="phitakhon" className="w-full h-full rounded-[9px]" />
             </div>
-            <div className="w-16 h-[70px] rounded-2xl bg-gradient-to-b from-[#2a213b] to-[#120e1e] border border-cyan-300/60 border-b-4 border-b-[#07050c] p-2 shadow-[0_0_32px_rgba(34,211,238,0.28),0_14px_32px_rgba(0,0,0,0.9)] -translate-y-2">
-              <TileIcon type="lantern" />
+            <div className="relative w-[74px] h-[84px] rounded-2xl bg-[#070408] border border-red-600/65 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_0_38px_rgba(185,28,28,0.45),0_18px_36px_rgba(0,0,0,0.98)] animate-ghost-hover">
+              <TileIcon type="krasue" className="w-full h-full rounded-[13px]" />
             </div>
-            <div className="w-13 h-14 rounded-xl bg-gradient-to-b from-[#231d32] to-[#110e1b] border border-rose-400/40 border-b-4 border-b-[#07050c] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.8)] rotate-6">
-              <TileIcon type="krasue" />
+            <div className="relative w-14 h-16 rounded-xl bg-[#070509] border border-amber-700/65 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.95)] rotate-8">
+              <TileIcon type="incense" className="w-full h-full rounded-[9px]" />
             </div>
           </div>
 
-          <h1 className="font-display text-4xl font-bold tracking-wide text-stone-50 drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)] text-balance">
+          <h1
+            className="font-display text-4xl font-bold tracking-wider text-stone-100 text-balance"
+            style={{
+              textShadow: '0 4px 24px rgba(0,0,0,0.98), 0 0 28px rgba(153,27,27,0.42)',
+            }}
+          >
             {t.appTitle}
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-amber-200/85 tracking-wide">
+          <p className="mt-1.5 text-sm font-medium text-red-200/80 tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
             {t.appSubtitle}
           </p>
 
+          <div className="mt-3.5 h-px w-32 bg-gradient-to-r from-transparent via-red-700/85 to-transparent" />
+
           {!authReady ? (
             <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-300">
-              <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" />
+              <RefreshCw className="w-6 h-6 text-red-400 animate-spin" />
               <span>{t.authChecking}</span>
             </div>
           ) : currentUser && cloudSyncing ? (
             <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-300">
-              <RefreshCw className="w-6 h-6 text-cyan-300 animate-spin" />
+              <RefreshCw className="w-6 h-6 text-amber-400 animate-spin" />
               <span>{t.authSyncing}</span>
             </div>
           ) : currentUser && cloudSyncError ? (
-            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-red-950/45 border border-red-500/40 space-y-3 text-center">
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-red-950/55 backdrop-blur-md border border-red-600/45 space-y-3 text-center">
               <div className="text-sm font-bold text-red-300">{t.authSyncFailedTitle}</div>
               <p className="text-xs text-stone-300 leading-relaxed">{t.authSyncFailedDesc}</p>
             </div>
           ) : (
-            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#14111e]/90 border border-amber-500/25 space-y-2 text-center">
-              <div className="text-sm font-bold text-amber-300">{t.authGateTitle}</div>
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#09060d]/85 backdrop-blur-md border border-red-900/50 space-y-2 text-center shadow-[0_12px_32px_rgba(0,0,0,0.85)]">
+              <div className="text-sm font-bold text-amber-200">{t.authGateTitle}</div>
               <p className="text-xs text-stone-300 leading-relaxed">{t.authGateDesc}</p>
               {authError && (
                 <p className="pt-1 text-xs text-red-300 break-words">{authError}</p>
@@ -2046,7 +2067,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
                 type="button"
                 onClick={onRetrySync}
                 disabled={!isOnline}
-                className="w-full min-h-[52px] rounded-2xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-[#45070c] via-[#7c0e17] to-[#34060a] hover:brightness-115 disabled:opacity-50 border border-red-500/45 text-stone-100 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
                 <span>{t.retrySync}</span>
@@ -2054,7 +2075,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="w-full min-h-[44px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 text-sm font-medium flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full min-h-[44px] rounded-xl bg-black/75 hover:bg-stone-900 border border-stone-800 text-stone-300 text-sm font-medium flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t.signOut}</span>
@@ -2065,12 +2086,12 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
               type="button"
               onClick={onSignIn}
               disabled={!firebaseReady || !isOnline || authActionPending}
-              className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 disabled:opacity-55 text-stone-950 font-display font-bold text-base tracking-wide shadow-[0_10px_32px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+              className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-[#3f070c] via-[#7c0e17] to-[#320509] disabled:opacity-55 border border-red-500/45 text-stone-50 font-display font-bold text-base tracking-wider shadow-[0_12px_36px_rgba(127,29,29,0.55),inset_0_1px_0_rgba(254,202,202,0.18)] hover:brightness-115 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
             >
               {authActionPending ? (
-                <RefreshCw className="w-5 h-5 animate-spin shrink-0" />
+                <RefreshCw className="w-5 h-5 animate-spin shrink-0 text-amber-300" />
               ) : (
-                <LogIn className="w-5 h-5 shrink-0" />
+                <LogIn className="w-5 h-5 shrink-0 text-amber-400" />
               )}
               <span>{t.signInGoogle}</span>
             </button>

@@ -32,6 +32,7 @@ import {
 import type { User } from 'firebase/auth';
 import {
   RitualCandle,
+  SHADOW_HAND_IMG,
   TILE_ACCENT_COLORS,
   TileIcon,
   type GhostBadge,
@@ -121,6 +122,7 @@ import {
   formatRecoveryCountdown,
 } from './components/PortraitScreens';
 import { SpiritMarket } from './components/SpiritMarket';
+import { HorrorMistAtmosphere } from './components/HorrorMistAtmosphere';
 
 type ScreenState =
   | 'MENU'
@@ -190,7 +192,6 @@ interface JumpscareFlash {
 
 const COMBO_WINDOW_MS = 4000;
 const FEVER_DURATION_MS = 6000;
-const SHRINE_BACKDROP_URL = './src/assets/images/shrine_midnight_backdrop_1796308456814.jpg';
 
 export default function App() {
   // === Language & User Progress (Cloud-Only Per Authenticated Account) ===
@@ -2446,67 +2447,29 @@ export default function App() {
       : 0;
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-[#05050a] flex items-center justify-center">
-      {/* Desktop atmospheric surround */}
+    <div className="fixed inset-0 overflow-hidden bg-[#020204] flex items-center justify-center">
+      {/* Desktop atmospheric late-night surround */}
       <div
-        className="pointer-events-none fixed inset-0 opacity-30 hidden sm:block"
+        className="pointer-events-none fixed inset-0 opacity-45 hidden sm:block"
         style={{
           background:
-            'radial-gradient(circle at 50% 35%, rgba(68, 28, 92, 0.35), rgba(10, 8, 18, 0.95) 68%)',
+            'radial-gradient(circle at 50% 32%, rgba(127, 29, 29, 0.22), rgba(15, 10, 18, 0.85) 48%, rgba(2, 2, 4, 1) 78%)',
         }}
       />
 
       {/* Centered Mobile-First Portrait Frame */}
       <div
-        className={`relative w-full max-w-[480px] h-full sm:h-[min(100%,920px)] sm:rounded-[28px] sm:border sm:border-stone-800/80 sm:shadow-[0_0_90px_rgba(0,0,0,0.95)] bg-[#09080f] overflow-hidden flex flex-col ${
+        className={`relative w-full max-w-[480px] h-full sm:h-[min(100%,920px)] sm:rounded-[28px] sm:border sm:border-stone-800/75 sm:shadow-[0_0_110px_rgba(0,0,0,0.98)] bg-[#040307] overflow-hidden flex flex-col ${
           jumpscareFlash ? 'animate-jumpscare-shake' : ''
         }`}
       >
-        {/* Dark shrine backdrop & atmospheric overlays */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <img
-            src={SHRINE_BACKDROP_URL}
-            alt=""
-            referrerPolicy="no-referrer"
-            className={`w-full h-full object-cover transition-opacity duration-500 ${
-              screen === 'MENU' ? 'opacity-55 scale-105' : 'opacity-18'
-            }`}
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = 'none';
-            }}
-          />
-          <div
-            className={`absolute inset-0 ${
-              screen === 'MENU'
-                ? 'bg-gradient-to-b from-[#07060d]/70 via-[#090713]/55 to-[#07060d]/95'
-                : 'bg-gradient-to-b from-[#08070f]/92 via-[#0e0b19]/88 to-[#07060c]/98'
-            }`}
-          />
-          {isTimerCritical && (
-            <div
-              className="absolute inset-0 animate-timer-vignette"
-              style={{
-                boxShadow: 'inset 0 0 72px rgba(220, 38, 38, 0.55)',
-              }}
-            />
-          )}
-          {screen === 'PLAYING' && levelData.config.isBoss && bossFreezeRemainingMs > 0 && (
-            <div
-              className="absolute inset-0 pointer-events-none transition-opacity duration-200"
-              style={{
-                boxShadow: 'inset 0 0 58px rgba(34, 211, 238, 0.34)',
-              }}
-            />
-          )}
-          {isFeverActive && (
-            <div
-              className="absolute inset-0 pointer-events-none transition-opacity duration-200"
-              style={{
-                boxShadow: 'inset 0 0 54px rgba(245, 158, 11, 0.25)',
-              }}
-            />
-          )}
-        </div>
+        {/* Dark haunted shrine backdrop, creeping volumetric smoke/mist & candlelight */}
+        <HorrorMistAtmosphere
+          variant={!isAuthenticatedAndSynced || screen === 'MENU' ? 'menu' : 'game'}
+          isTimerCritical={isTimerCritical}
+          isBossFrozen={screen === 'PLAYING' && levelData.config.isBoss && bossFreezeRemainingMs > 0}
+          isFeverActive={isFeverActive}
+        />
 
         {/* === MANDATORY GOOGLE AUTH & CLOUD SYNC GATE === */}
         {!isAuthenticatedAndSynced && !updateAvailable && (
@@ -2529,7 +2492,7 @@ export default function App() {
           />
         )}
 
-        {/* === MAIN MENU SCREEN === */}
+        {/* === MAIN MENU SCREEN (DARK LATE-NIGHT HORROR WITH VOLUMETRIC MIST) === */}
         {isAuthenticatedAndSynced && screen === 'MENU' && (
           <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))]">
             <div className="min-h-full flex flex-col justify-between gap-3">
@@ -2538,32 +2501,32 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleSetLang(lang === 'th' ? 'en' : 'th')}
-                  className="min-h-[40px] px-3 rounded-xl bg-stone-950/75 border border-stone-700/70 text-xs font-bold text-amber-300 hover:border-amber-400/60 transition cursor-pointer whitespace-nowrap"
+                  className="min-h-[40px] px-3 rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 text-xs font-bold text-amber-200/90 hover:border-red-800/80 transition cursor-pointer whitespace-nowrap"
                 >
                   {lang === 'th' ? 'ไทย · EN' : 'EN · ไทย'}
                 </button>
                 <button
                   type="button"
                   onClick={handleToggleMusic}
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-stone-950/75 border border-stone-700/70 flex items-center justify-center text-stone-200 hover:border-amber-400/50 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 flex items-center justify-center text-stone-300 hover:border-red-800/75 transition cursor-pointer"
                   aria-label={t.music}
                 >
                   <Music
                     className={`w-4 h-4 ${
-                      progress.musicEnabled ? 'text-cyan-300' : 'text-stone-500'
+                      progress.musicEnabled ? 'text-red-400' : 'text-stone-600'
                     }`}
                   />
                 </button>
                 <button
                   type="button"
                   onClick={handleToggleSfx}
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-stone-950/75 border border-stone-700/70 flex items-center justify-center text-stone-200 hover:border-amber-400/50 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 flex items-center justify-center text-stone-300 hover:border-red-800/75 transition cursor-pointer"
                   aria-label={t.sfx}
                 >
                   {progress.sfxEnabled ? (
-                    <Volume2 className="w-4 h-4 text-amber-300" />
+                    <Volume2 className="w-4 h-4 text-amber-400/90" />
                   ) : (
-                    <VolumeX className="w-4 h-4 text-stone-500" />
+                    <VolumeX className="w-4 h-4 text-stone-600" />
                   )}
                 </button>
               </div>
@@ -2573,9 +2536,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => void install()}
-                    className="min-h-[40px] px-3 rounded-xl bg-cyan-950/85 border border-cyan-400/45 text-xs font-semibold text-cyan-200 flex items-center gap-1.5 hover:bg-cyan-900/80 transition cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] px-3 rounded-xl bg-black/75 backdrop-blur-md border border-stone-700/80 text-xs font-semibold text-stone-200 flex items-center gap-1.5 hover:border-amber-500/50 transition cursor-pointer whitespace-nowrap"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5 text-amber-400" />
                     <span>{t.installApp}</span>
                   </button>
                 )}
@@ -2583,16 +2546,16 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => pushScreen('IOS_INSTALL')}
-                    className="min-h-[40px] px-3 rounded-xl bg-cyan-950/85 border border-cyan-400/45 text-xs font-semibold text-cyan-200 flex items-center gap-1.5 hover:bg-cyan-900/80 transition cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] px-3 rounded-xl bg-black/75 backdrop-blur-md border border-stone-700/80 text-xs font-semibold text-stone-200 flex items-center gap-1.5 hover:border-amber-500/50 transition cursor-pointer whitespace-nowrap"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5 text-amber-400" />
                     <span>{t.installIOS}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => pushScreen('HOW_TO_PLAY')}
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-stone-950/75 border border-stone-700/70 flex items-center justify-center text-stone-200 hover:border-amber-400/50 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 flex items-center justify-center text-stone-300 hover:border-red-800/75 transition cursor-pointer"
                   aria-label={t.howToPlay}
                 >
                   <BookOpen className="w-4 h-4" />
@@ -2600,30 +2563,48 @@ export default function App() {
               </div>
             </header>
 
-            {/* Hero Emblem & Title */}
+            {/* Hero Cursed Relic Trio & Haunted Title */}
             <div className="my-auto py-3 flex flex-col items-center text-center">
-              <div className="flex items-end justify-center gap-2.5 mb-4">
-                <div className="w-13 h-14 rounded-xl bg-gradient-to-b from-[#231d32] to-[#110e1b] border border-purple-400/40 border-b-4 border-b-[#07050c] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.8)] -rotate-6">
-                  <TileIcon type="phitakhon" />
+              <div className="relative flex items-end justify-center gap-2.5 mb-4">
+                {/* Eerie crimson-ash back-aura behind the hero ghost tiles */}
+                <div
+                  className="pointer-events-none absolute -inset-x-10 -inset-y-6 rounded-full opacity-80"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 50% 55%, rgba(153, 27, 27, 0.34), rgba(12, 8, 14, 0) 68%)',
+                    filter: 'blur(16px)',
+                  }}
+                />
+                <div className="relative w-14 h-16 rounded-xl bg-[#070509] border border-stone-700/80 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.95)] -rotate-8">
+                  <TileIcon type="phitakhon" className="w-full h-full rounded-[9px]" />
                 </div>
-                <div className="w-16 h-[70px] rounded-2xl bg-gradient-to-b from-[#2a213b] to-[#120e1e] border border-cyan-300/60 border-b-4 border-b-[#07050c] p-2 shadow-[0_0_32px_rgba(34,211,238,0.28),0_14px_32px_rgba(0,0,0,0.9)] -translate-y-2">
-                  <TileIcon type="lantern" />
+                <div className="relative w-[74px] h-[84px] rounded-2xl bg-[#070408] border border-red-600/65 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_0_38px_rgba(185,28,28,0.45),0_18px_36px_rgba(0,0,0,0.98)] animate-ghost-hover">
+                  <TileIcon type="krasue" className="w-full h-full rounded-[13px]" />
                 </div>
-                <div className="w-13 h-14 rounded-xl bg-gradient-to-b from-[#231d32] to-[#110e1b] border border-rose-400/40 border-b-4 border-b-[#07050c] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.8)] rotate-6">
-                  <TileIcon type="krasue" />
+                <div className="relative w-14 h-16 rounded-xl bg-[#070509] border border-amber-700/65 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.95)] rotate-8">
+                  <TileIcon type="incense" className="w-full h-full rounded-[9px]" />
                 </div>
               </div>
 
-              <h1 className="font-display text-4xl font-bold tracking-wide text-stone-50 drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)] text-balance">
+              <h1
+                className="font-display text-4xl font-bold tracking-wider text-stone-100 text-balance"
+                style={{
+                  textShadow:
+                    '0 4px 24px rgba(0,0,0,0.98), 0 0 28px rgba(153,27,27,0.42)',
+                }}
+              >
                 {t.appTitle}
               </h1>
-              <p className="mt-1.5 text-sm font-medium text-amber-200/85 tracking-wide">
+              <p className="mt-1.5 text-sm font-medium text-red-200/80 tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
                 {t.appSubtitle}
               </p>
 
+              {/* Flickering Candle-Ember Divider */}
+              <div className="mt-3.5 h-px w-32 bg-gradient-to-r from-transparent via-red-700/85 to-transparent" />
+
               {/* Clean unboxed player metadata + 3 Hearts Bar */}
-              <div className="mt-4 flex flex-col items-center gap-2">
-                <div className="flex items-center justify-center gap-2 text-xs text-stone-300 tabular-nums flex-wrap">
+              <div className="mt-3.5 flex flex-col items-center gap-2">
+                <div className="flex items-center justify-center gap-2 text-xs text-stone-300 tabular-nums flex-wrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
                   <span>
                     {t.bestLevel} {progress.highestLevel}
                   </span>
@@ -2655,7 +2636,9 @@ export default function App() {
                         <Heart
                           key={idx}
                           className={`w-4 h-4 transition-transform ${
-                            filled ? 'text-rose-500 fill-rose-500' : 'text-stone-700'
+                            filled
+                              ? 'text-red-600 fill-red-600 drop-shadow-[0_0_8px_rgba(220,38,38,0.65)]'
+                              : 'text-stone-800'
                           }`}
                         />
                       );
@@ -2665,7 +2648,7 @@ export default function App() {
                     {heartStatus.hearts}/{MAX_HEARTS}
                   </span>
                   {heartStatus.hearts < MAX_HEARTS && heartStatus.nextHeartInMs > 0 && (
-                    <span className="font-mono text-[11px] text-rose-300/90">
+                    <span className="font-mono text-[11px] text-red-300/90">
                       · {formatRecoveryCountdown(heartStatus.nextHeartInMs)}
                     </span>
                   )}
@@ -2673,15 +2656,15 @@ export default function App() {
               </div>
             </div>
 
-            {/* Bottom Thumb-Zone Actions */}
+            {/* Bottom Thumb-Zone Actions (Smoked Obsidian & Dried-Blood Crimson) */}
             <div className="space-y-2">
               <button
                 type="button"
                 onClick={() => void attemptStartLevel(progress.currentLevel)}
                 disabled={isCheckingUpdate}
-                className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-red-900 via-red-800 to-amber-700 disabled:opacity-80 border border-amber-400/40 text-stone-50 font-display font-bold text-lg tracking-wide shadow-[0_10px_32px_rgba(185,28,28,0.45)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-[#3f070c] via-[#7c0e17] to-[#320509] disabled:opacity-80 border border-red-500/45 text-stone-50 font-display font-bold text-lg tracking-wider shadow-[0_12px_36px_rgba(127,29,29,0.55),inset_0_1px_0_rgba(254,202,202,0.18)] hover:brightness-115 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
               >
-                <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
+                <Flame className="w-5 h-5 text-amber-400 shrink-0 drop-shadow-[0_0_8px_rgba(245,158,11,0.75)]" />
                 <span>
                   {isCheckingUpdate
                     ? t.checkingUpdateLabel
@@ -2690,7 +2673,7 @@ export default function App() {
                       : t.playStart}
                 </span>
                 {!isCheckingUpdate && getBossEntryCost(progress.currentLevel) > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/30 text-xs font-mono font-extrabold text-amber-300 tabular-nums">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/45 text-xs font-mono font-extrabold text-amber-300 tabular-nums">
                     <Coins className="w-3.5 h-3.5" />
                     {getBossEntryCost(progress.currentLevel)}
                   </span>
@@ -2702,13 +2685,13 @@ export default function App() {
                 type="button"
                 onClick={() => void attemptStartDailyShrine()}
                 disabled={isCheckingUpdate}
-                className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-purple-950/90 via-[#1d1431] to-indigo-950/90 hover:brightness-110 border border-purple-400/40 px-4 text-stone-100 flex items-center justify-between gap-2 transition active:scale-[0.98] cursor-pointer"
+                className="w-full min-h-[46px] rounded-xl bg-[#0a0710]/85 backdrop-blur-md hover:bg-[#130d1d]/90 border border-stone-700/70 hover:border-red-800/70 px-4 text-stone-100 flex items-center justify-between gap-2 transition active:scale-[0.98] cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Calendar className="w-4 h-4 text-purple-300 shrink-0" />
+                  <Calendar className="w-4 h-4 text-red-400/90 shrink-0" />
                   <span className="font-semibold text-sm truncate">{t.dailyShrine}</span>
                 </div>
-                <span className="text-xs font-mono text-purple-200/90 tabular-nums whitespace-nowrap">
+                <span className="text-xs font-mono text-stone-400 tabular-nums whitespace-nowrap">
                   {progress.dailyBestDate === todayDateKey && progress.dailyBestTimeMs > 0
                     ? `${t.dailyBestLabel}: ${formatDurationMs(progress.dailyBestTimeMs)}`
                     : t.dailyShrineSub}
@@ -2720,17 +2703,17 @@ export default function App() {
                 type="button"
                 onClick={() => void attemptStartEndlessMode()}
                 disabled={isCheckingUpdate}
-                className={`w-full min-h-[46px] rounded-xl bg-gradient-to-r from-amber-950/90 via-[#221712] to-stone-950/95 hover:brightness-110 px-4 text-stone-100 flex items-center justify-between gap-2 transition active:scale-[0.98] cursor-pointer ${
+                className={`w-full min-h-[46px] rounded-xl bg-[#0b0708]/85 backdrop-blur-md hover:bg-[#170e0d]/90 px-4 text-stone-100 flex items-center justify-between gap-2 transition active:scale-[0.98] cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.65)] ${
                   heartStatus.hearts <= 0
-                    ? 'border-2 border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.35)]'
-                    : 'border border-amber-500/40'
+                    ? 'border-2 border-amber-500/90 shadow-[0_0_24px_rgba(217,119,6,0.35)]'
+                    : 'border border-amber-900/55 hover:border-amber-600/60'
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
+                  <InfinityIcon className="w-4 h-4 text-amber-400/90 shrink-0" />
                   <span className="font-semibold text-sm truncate">{t.endlessMode}</span>
                 </div>
-                <span className="text-xs font-mono text-amber-200/95 tabular-nums whitespace-nowrap">
+                <span className="text-xs font-mono text-amber-200/80 tabular-nums whitespace-nowrap">
                   {t.endlessModeSub}
                 </span>
               </button>
@@ -2740,49 +2723,49 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => pushScreen('CHAPTER_MAP')}
-                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-stone-600/80 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <MapIcon className="w-4 h-4 text-stone-400 shrink-0" />
                   <span className="truncate">{t.chapterMap}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => pushScreen('COMPENDIUM')}
-                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-red-900/75 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <Ghost className="w-4 h-4 text-rose-300 shrink-0" />
+                  <Ghost className="w-4 h-4 text-red-400/90 shrink-0" />
                   <span className="truncate">{t.compendium}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => pushScreen('INVENTORY')}
-                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-stone-600/80 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <Package className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <Package className="w-4 h-4 text-emerald-400/85 shrink-0" />
                   <span className="truncate">{t.inventory}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleOpenMarket}
-                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-amber-800/75 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <Store className="w-4 h-4 text-amber-300 shrink-0" />
+                  <Store className="w-4 h-4 text-amber-400/85 shrink-0" />
                   <span className="truncate">{t.market}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleOpenLeaderboard('allTime')}
-                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-amber-800/75 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
+                  <Trophy className="w-4 h-4 text-amber-400/85 shrink-0" />
                   <span className="truncate">{t.leaderboard}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => pushScreen('SETTINGS')}
-                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-stone-600/80 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <Settings className="w-4 h-4 text-cyan-300 shrink-0" />
+                  <Settings className="w-4 h-4 text-stone-400 shrink-0" />
                   <span className="truncate">{t.settings}</span>
                 </button>
               </div>
@@ -3092,9 +3075,9 @@ export default function App() {
 
             {/* Boss Portrait & Phase Strip (on Boss stages - Fixed Height) */}
             {levelData.config.isBoss && (
-              <div className="mx-3 mb-1 px-2.5 h-[54px] rounded-xl bg-[#180c1a]/90 border border-rose-500/35 flex items-center gap-2.5 shrink-0">
-                <div className="w-8 h-8 rounded-lg bg-[#0d0814] border border-rose-400/45 p-1 shrink-0">
-                  <TileIcon type={bossPortraitType} className="w-full h-full" />
+              <div className="mx-3 mb-1 px-2.5 h-[54px] rounded-xl bg-[#14070d]/92 border border-red-700/45 flex items-center gap-2.5 shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-black border border-red-500/55 p-[1.5px] overflow-hidden shrink-0">
+                  <TileIcon type={bossPortraitType} className="w-full h-full rounded-[6px]" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
@@ -3180,7 +3163,7 @@ export default function App() {
                 className="pointer-events-none absolute inset-0 animate-mist-drift"
                 style={{
                   background:
-                    'radial-gradient(ellipse at 30% 40%, rgba(139, 92, 246, 0.08), transparent 60%), radial-gradient(ellipse at 70% 65%, rgba(34, 211, 238, 0.06), transparent 60%)',
+                    'radial-gradient(ellipse at 26% 74%, rgba(148, 163, 184, 0.12), transparent 60%), radial-gradient(ellipse at 74% 32%, rgba(153, 27, 27, 0.09), transparent 58%)',
                 }}
               />
 
@@ -3229,58 +3212,58 @@ export default function App() {
                         top: `${tile.row * unitSize - tile.layer * 3}px`,
                         zIndex: tile.layer * 100 + tile.row,
                         background: isHiddenShadow
-                          ? 'linear-gradient(180deg, #1b132b 0%, #0f0a1a 100%)'
+                          ? 'linear-gradient(180deg, #100b14 0%, #050307 100%)'
                           : isCursedActive
-                            ? 'linear-gradient(180deg, #3a1420 0%, #200b14 58%, #14060d 100%)'
-                            : 'linear-gradient(180deg, #272038 0%, #171324 58%, #100c18 100%)',
+                            ? 'linear-gradient(180deg, #320c14 0%, #16050a 60%, #090205 100%)'
+                            : 'linear-gradient(180deg, #17131c 0%, #0b090f 62%, #050408 100%)',
                         borderTop: isCursedActive
                           ? '1.5px solid rgba(248,113,113,0.95)'
                           : isMirageActive && playable
                             ? '1.5px solid rgba(192,132,252,0.9)'
                             : playable
-                              ? `1.5px solid ${accent.rim}aa`
+                              ? `1.5px solid ${accent.rim}cc`
                               : '1px solid rgba(120,113,108,0.22)',
                         borderLeft: playable
-                          ? '1px solid rgba(255,255,255,0.16)'
-                          : '1px solid rgba(87,83,78,0.18)',
-                        borderRight: playable
                           ? '1px solid rgba(255,255,255,0.14)'
-                          : '1px solid rgba(87,83,78,0.18)',
+                          : '1px solid rgba(87,83,78,0.16)',
+                        borderRight: playable
+                          ? '1px solid rgba(255,255,255,0.12)'
+                          : '1px solid rgba(87,83,78,0.16)',
                         borderBottom: playable
-                          ? '4px solid #06040b'
-                          : '4px solid #040308',
+                          ? '4px solid #020104'
+                          : '4px solid #010103',
                         boxShadow: playable
-                          ? `0 7px 14px rgba(0,0,0,0.82), 0 0 12px ${accent.glow}`
-                          : '0 4px 10px rgba(0,0,0,0.75)',
+                          ? `0 8px 16px rgba(0,0,0,0.92), 0 0 11px ${accent.glow}`
+                          : '0 4px 10px rgba(0,0,0,0.85)',
                         filter: covered
-                          ? 'brightness(0.42) saturate(0.45)'
+                          ? 'brightness(0.36) saturate(0.45)'
                           : tile.bound
-                            ? 'brightness(0.76)'
+                            ? 'brightness(0.72)'
                             : 'none',
                       }}
                     >
-                      <div className="w-full h-full p-1.5 flex items-center justify-center relative overflow-hidden rounded-[10px]">
+                      <div className="w-full h-full p-[2px] flex items-center justify-center relative overflow-hidden rounded-[10px]">
                         {isHiddenShadow ? (
-                          <div className="w-full h-full flex items-center justify-center relative">
-                            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(139,92,246,0.25),transparent_70%)]" />
-                            <svg
-                              viewBox="0 0 40 40"
-                              className="w-6 h-6 text-purple-400/65"
-                              fill="none"
-                              aria-hidden="true"
-                            >
-                              <path
-                                d="M5 20 C11 11, 29 11, 35 20 C29 29, 11 29, 5 20 Z"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                              />
-                              <circle cx="20" cy="20" r="4" fill="currentColor" />
-                            </svg>
+                          <div className="w-full h-full relative overflow-hidden rounded-[8px] bg-[#06040a]">
+                            <img
+                              src={SHADOW_HAND_IMG}
+                              alt={t.shadowTitle}
+                              referrerPolicy="no-referrer"
+                              draggable={false}
+                              className="w-full h-full object-cover opacity-80 brightness-[0.82] contrast-115 pointer-events-none select-none"
+                            />
+                            <div
+                              className="pointer-events-none absolute inset-0"
+                              style={{
+                                background:
+                                  'radial-gradient(circle at center, rgba(88, 28, 135, 0.14), rgba(4, 2, 8, 0.65) 85%)',
+                              }}
+                            />
                           </div>
                         ) : (
                           <TileIcon
                             type={displayType}
-                            className="w-full h-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]"
+                            className="w-full h-full rounded-[8px]"
                           />
                         )}
 
@@ -3401,22 +3384,22 @@ export default function App() {
                           }}
                         >
                           <div
-                            className={`w-full h-full rounded-lg p-1 flex items-center justify-center ${
+                            className={`w-full h-full rounded-lg p-[1.5px] overflow-hidden flex items-center justify-center ${
                               isMatching ? 'animate-match-flash' : ''
                             }`}
                             style={{
                               background:
-                                'linear-gradient(180deg, #272038 0%, #171324 62%, #100c18 100%)',
-                              borderTop: `1.5px solid ${accent.rim}bb`,
-                              borderLeft: '1px solid rgba(255,255,255,0.14)',
-                              borderRight: '1px solid rgba(255,255,255,0.14)',
-                              borderBottom: '3px solid #06040b',
+                                'linear-gradient(180deg, #17131c 0%, #0b090f 62%, #050408 100%)',
+                              borderTop: `1.5px solid ${accent.rim}cc`,
+                              borderLeft: '1px solid rgba(255,255,255,0.12)',
+                              borderRight: '1px solid rgba(255,255,255,0.12)',
+                              borderBottom: '3px solid #020104',
                               boxShadow: isMatching
-                                ? `0 0 20px ${accent.rim}, 0 0 12px #22d3ee`
-                                : `0 4px 10px rgba(0,0,0,0.7), 0 0 8px ${accent.glow}`,
+                                ? `0 0 22px ${accent.rim}, 0 0 14px #f87171`
+                                : `0 4px 10px rgba(0,0,0,0.85), 0 0 8px ${accent.glow}`,
                             }}
                           >
-                            <TileIcon type={item.type} className="w-full h-full" />
+                            <TileIcon type={item.type} className="w-full h-full rounded-[6px]" />
                           </div>
                         </div>
                       );
@@ -3497,7 +3480,7 @@ export default function App() {
                 >
                   {pocketTile !== null ? (
                     <>
-                      <div className="w-5 h-5 flex items-center justify-center">
+                      <div className="w-6 h-6 rounded-md overflow-hidden border border-emerald-400/50 flex items-center justify-center">
                         <TileIcon type={pocketTile.type} className="w-full h-full" />
                       </div>
                       <span className="text-[10px] font-bold text-emerald-200 whitespace-nowrap truncate max-w-full">
@@ -3530,13 +3513,13 @@ export default function App() {
             className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center animate-jumpscare-overlay"
             style={{
               background:
-                'radial-gradient(circle at center, rgba(185,28,28,0.45) 0%, rgba(10,4,14,0.86) 72%)',
+                'radial-gradient(circle at center, rgba(153,27,27,0.52) 0%, rgba(4,2,6,0.94) 68%)',
             }}
           >
-            <div className="w-44 h-44 flex items-center justify-center">
+            <div className="w-56 h-56 rounded-full overflow-hidden flex items-center justify-center shadow-[0_0_80px_rgba(220,38,38,0.85)] border border-red-600/45">
               <TileIcon
                 type={jumpscareFlash.kind}
-                className="w-full h-full drop-shadow-[0_0_40px_rgba(239,68,68,0.95)]"
+                className="w-full h-full scale-105 contrast-125"
               />
             </div>
           </div>
@@ -3549,24 +3532,24 @@ export default function App() {
             return (
               <div
                 key={f.id}
-                className="fixed rounded-xl p-1.5 flex items-center justify-center animate-tile-fly"
+                className="fixed rounded-xl p-[2px] overflow-hidden flex items-center justify-center animate-tile-fly"
                 style={
                   {
                     left: `${f.startX}px`,
                     top: `${f.startY}px`,
                     width: `${f.width}px`,
                     height: `${f.height}px`,
-                    background: 'linear-gradient(180deg, #2d2542 0%, #171324 100%)',
+                    background: 'linear-gradient(180deg, #1b1622 0%, #07050a 100%)',
                     borderTop: `1.5px solid ${accent.rim}`,
-                    borderBottom: '3px solid #06040b',
-                    boxShadow: `0 12px 24px rgba(0,0,0,0.85), 0 0 18px ${accent.glow}`,
+                    borderBottom: '3px solid #020104',
+                    boxShadow: `0 12px 24px rgba(0,0,0,0.92), 0 0 18px ${accent.glow}`,
                     '--dx': `${f.dx}px`,
                     '--dy': `${f.dy}px`,
                     '--scale-end': f.scaleEnd,
                   } as React.CSSProperties
                 }
               >
-                <TileIcon type={f.type} className="w-full h-full" />
+                <TileIcon type={f.type} className="w-full h-full rounded-[9px]" />
               </div>
             );
           })}

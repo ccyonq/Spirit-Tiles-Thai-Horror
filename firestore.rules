@@ -8,7 +8,7 @@ service cloud.firestore {
 
     // === Global Hardened Primitives ===
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function incoming() {
@@ -47,16 +47,47 @@ service cloud.firestore {
       return url is string && url.size() <= 300 && (url == '' || url.matches('^https://.+'));
     }
 
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidOptionalDateKey(dateKey) {
+      return dateKey is string && dateKey.size() <= 16 && (dateKey == '' || isValidDateKey(dateKey));
+    }
+
+    function isValidBanishedCounts(counts) {
+      return counts is map
+        && counts.size() <= 12
+        && counts.keys().hasOnly([
+          'krasue', 'phitakhon', 'kuman', 'sanphraphum', 'yant', 'lotus',
+          'incense', 'lantern', 'mirror', 'kris', 'betel', 'crow'
+        ]);
+    }
+
+    function isValidLevelStars(starsMap) {
+      return starsMap is map && starsMap.size() <= 500;
+    }
+
+    function isValidClaimedChapters(chapters) {
+      return chapters is list
+        && chapters.size() <= 50
+        && (chapters.size() == 0 || chapters[0] is int);
+    }
+
     // === Validation Blueprints ===
     function isValidUserProgress(data) {
       return data.keys().hasAll([
           'uid', 'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
-          'totalClears', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
+          'totalClears', 'totalStars', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
+          'pocketCount', 'banishedCounts', 'levelStars', 'claimedChapters',
+          'dailyBestDate', 'dailyBestTimeMs',
           'musicEnabled', 'sfxEnabled', 'lang', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'uid', 'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
-          'totalClears', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
+          'totalClears', 'totalStars', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
+          'pocketCount', 'banishedCounts', 'levelStars', 'claimedChapters',
+          'dailyBestDate', 'dailyBestTimeMs',
           'musicEnabled', 'sfxEnabled', 'lang', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
@@ -66,9 +97,16 @@ service cloud.firestore {
         && data.highestLevel is int && data.highestLevel >= 1 && data.highestLevel <= 9999
         && data.currentLevel is int && data.currentLevel >= 1 && data.currentLevel <= 9999
         && data.totalClears is int && data.totalClears >= 0 && data.totalClears <= 1000000
+        && data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 50000
         && data.rewindCount is int && data.rewindCount >= 0 && data.rewindCount <= 999
         && data.shuffleCount is int && data.shuffleCount >= 0 && data.shuffleCount <= 999
         && data.thirdEyeCount is int && data.thirdEyeCount >= 0 && data.thirdEyeCount <= 999
+        && data.pocketCount is int && data.pocketCount >= 0 && data.pocketCount <= 999
+        && isValidBanishedCounts(data.banishedCounts)
+        && isValidLevelStars(data.levelStars)
+        && isValidClaimedChapters(data.claimedChapters)
+        && isValidOptionalDateKey(data.dailyBestDate)
+        && data.dailyBestTimeMs is int && data.dailyBestTimeMs >= 0 && data.dailyBestTimeMs <= 3600000
         && data.musicEnabled is bool
         && data.sfxEnabled is bool
         && isValidLang(data.lang)
@@ -96,6 +134,28 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidDailyEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'dateKey', 'displayName', 'avatarBadge', 'photoURL',
+          'clearTimeMs', 'maxCombo', 'stars', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'dateKey', 'displayName', 'avatarBadge', 'photoURL',
+          'clearTimeMs', 'maxCombo', 'stars', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidDateKey(data.dateKey)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && isValidBadge(data.avatarBadge)
+        && isValidPhotoUrl(data.photoURL)
+        && data.clearTimeMs is int && data.clearTimeMs >= 1000 && data.clearTimeMs <= 3600000
+        && data.maxCombo is int && data.maxCombo >= 1 && data.maxCombo <= 999
+        && data.stars is int && data.stars >= 1 && data.stars <= 3
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // === Collection: /users/{userId} (Owner-Private Progress) ===
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -116,10 +176,12 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().highestLevel >= existing().highestLevel
         && (
-          // Action: Sync game progress & power-ups
+          // Action: Sync game progress, compendium, stars, daily best & power-ups
           incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
-            'totalClears', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
+            'totalClears', 'totalStars', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
+            'pocketCount', 'banishedCounts', 'levelStars', 'claimedChapters',
+            'dailyBestDate', 'dailyBestTimeMs',
             'musicEnabled', 'sfxEnabled', 'lang', 'updatedAt'
           ])
         );
@@ -129,7 +191,7 @@ service cloud.firestore {
 
     // === Collection: /leaderboard/{userId} (Public Non-PII Leaderboard) ===
     match /leaderboard/{userId} {
-      allow get: if isValidId(userId) && existing().highestLevel >= 1;
+      allow get: if isValidId(userId) && (resource == null || existing().highestLevel >= 1);
       allow list: if request.query.limit != null && request.query.limit <= 60 && existing().highestLevel >= 1;
 
       allow create: if isVerifiedOwner(userId)
@@ -156,6 +218,38 @@ service cloud.firestore {
         );
 
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+    }
+
+    // === Collection: /dailyLeaderboard/{entryId} (Public Daily Cursed Shrine Rankings) ===
+    match /dailyLeaderboard/{entryId} {
+      allow get: if isValidId(entryId) && (resource == null || existing().clearTimeMs >= 1000);
+      allow list: if request.query.limit != null && request.query.limit <= 60 && existing().dateKey is string;
+
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidDailyEntry(incoming())
+        && entryId == incoming().dateKey + '_' + request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidDailyEntry(incoming())
+        && entryId == existing().dateKey + '_' + request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().clearTimeMs <= existing().clearTimeMs
+        && (
+          // Action: Improve daily speedrun clear time / display profile
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'avatarBadge', 'photoURL',
+            'clearTimeMs', 'maxCombo', 'stars', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(entryId) && isVerifiedUser() && existing().uid == request.auth.uid;
     }
   }
 }

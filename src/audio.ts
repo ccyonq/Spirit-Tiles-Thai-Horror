@@ -1,5 +1,5 @@
 // Procedural Web Audio API Synthesizer Engine for Spirit Tiles: Thai Horror
-// Zero external audio files — 100% synthesized dark Thai horror ambience & SFX
+// Zero external audio files — 100% synthesized dark Thai horror ambience, jumpscares & tactile SFX
 
 const MUSIC_KEY = 'spirit_tiles_music';
 const SFX_KEY = 'spirit_tiles_sfx';
@@ -8,13 +8,14 @@ const SFX_KEY = 'spirit_tiles_sfx';
 const EERIE_SCALE = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99, 880.0];
 const COMBO_SCALE = [440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5];
 
-export function triggerHaptic(type: 'tap' | 'match' | 'danger' | 'unlock'): void {
+export function triggerHaptic(type: 'tap' | 'match' | 'danger' | 'unlock' | 'jumpscare'): void {
   try {
     if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
     if (type === 'tap') navigator.vibrate(12);
     else if (type === 'match') navigator.vibrate([15, 30, 20]);
     else if (type === 'danger') navigator.vibrate([40, 30, 60]);
     else if (type === 'unlock') navigator.vibrate([10, 20, 10]);
+    else if (type === 'jumpscare') navigator.vibrate([70, 25, 90, 25, 50]);
   } catch {
     // Safely ignore unsupported devices
   }
@@ -79,7 +80,7 @@ class SpiritAudioEngine {
       // ignore
     }
     if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setTargetAtTime(enabled ? 0.65 : 0.0001, this.ctx.currentTime, 0.05);
+      this.sfxGain.gain.setTargetAtTime(enabled ? 0.68 : 0.0001, this.ctx.currentTime, 0.05);
     }
   }
 
@@ -100,7 +101,7 @@ class SpiritAudioEngine {
       this.musicGain.connect(this.masterGain);
 
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = this.sfxEnabled ? 0.65 : 0.0001;
+      this.sfxGain.gain.value = this.sfxEnabled ? 0.68 : 0.0001;
       this.sfxGain.connect(this.masterGain);
     }
 
@@ -113,7 +114,7 @@ class SpiritAudioEngine {
     }
   }
 
-  private createNoiseBuffer(durationSec: number): AudioBuffer | null {
+  private createNoiseBuffer(durationSec: number, whiteMode = false): AudioBuffer | null {
     if (!this.ctx) return null;
     const sampleRate = this.ctx.sampleRate;
     const length = Math.floor(sampleRate * durationSec);
@@ -122,10 +123,13 @@ class SpiritAudioEngine {
     let lastOut = 0;
     for (let i = 0; i < length; i++) {
       const white = Math.random() * 2 - 1;
-      // Pink/brownian weighted noise for eerie distant temple wind
-      data[i] = (lastOut + 0.03 * white) / 1.03;
-      lastOut = data[i];
-      data[i] *= 2.8;
+      if (whiteMode) {
+        data[i] = white * 0.85;
+      } else {
+        data[i] = (lastOut + 0.03 * white) / 1.03;
+        lastOut = data[i];
+        data[i] *= 2.8;
+      }
     }
     return buffer;
   }
@@ -148,17 +152,16 @@ class SpiritAudioEngine {
 
     const osc1 = this.ctx.createOscillator();
     osc1.type = 'sawtooth';
-    osc1.frequency.value = 55.0; // A1
+    osc1.frequency.value = 55.0;
 
     const osc2 = this.ctx.createOscillator();
     osc2.type = 'triangle';
-    osc2.frequency.value = 55.45; // Eerie slow beating detune
+    osc2.frequency.value = 55.45;
 
     const osc3 = this.ctx.createOscillator();
     osc3.type = 'sine';
-    osc3.frequency.value = 82.41; // E2 eerie fifth
+    osc3.frequency.value = 82.41;
 
-    // Slow LFO modulating drone cutoff
     const lfo = this.ctx.createOscillator();
     const lfoGain = this.ctx.createGain();
     lfo.type = 'sine';
@@ -235,7 +238,6 @@ class SpiritAudioEngine {
     const now = this.ctx.currentTime;
     const freq = EERIE_SCALE[Math.floor(Math.random() * EERIE_SCALE.length)];
 
-    // Saw/Ranat eerie resonant pluck with slight vibrato & overtone
     const carrier = this.ctx.createOscillator();
     const overtone = this.ctx.createOscillator();
     const env = this.ctx.createGain();
@@ -243,11 +245,13 @@ class SpiritAudioEngine {
 
     carrier.type = 'triangle';
     carrier.frequency.setValueAtTime(freq, now);
-    // Subtle ghostly pitch bend (Thai Saw bow slide feel)
-    carrier.frequency.exponentialRampToValueAtTime(freq * (Math.random() > 0.5 ? 1.006 : 0.994), now + 1.4);
+    carrier.frequency.exponentialRampToValueAtTime(
+      freq * (Math.random() > 0.5 ? 1.006 : 0.994),
+      now + 1.4
+    );
 
     overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(freq * 2.756, now); // Inharmonic metallic temple bell partial
+    overtone.frequency.setValueAtTime(freq * 2.756, now);
 
     filter.type = 'bandpass';
     filter.frequency.value = freq * 1.6;
@@ -301,7 +305,7 @@ class SpiritAudioEngine {
     src.stop(now + 3.8);
   }
 
-  // === SFX ===
+  // === TACTILE & HORROR SFX ===
 
   /** Crisp hollow wooden / bone clack when tapping a free tile */
   public playTileTap(): void {
@@ -309,7 +313,6 @@ class SpiritAudioEngine {
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
-    // Resonant teakwood / bone knock
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
     osc.type = 'triangle';
@@ -326,7 +329,6 @@ class SpiritAudioEngine {
     osc.start(now);
     osc.stop(now + 0.08);
 
-    // Crisp transient click
     const clickOsc = this.ctx.createOscillator();
     const clickEnv = this.ctx.createGain();
     clickOsc.type = 'sine';
@@ -390,7 +392,6 @@ class SpiritAudioEngine {
     const idx = Math.min(Math.max(0, comboLevel - 1), COMBO_SCALE.length - 1);
     const freq = COMBO_SCALE[idx];
 
-    // 1. Tactile sub-thump for satisfying match impact
     const sub = this.ctx.createOscillator();
     const subEnv = this.ctx.createGain();
     sub.type = 'sine';
@@ -404,7 +405,6 @@ class SpiritAudioEngine {
     sub.start(now);
     sub.stop(now + 0.17);
 
-    // 2. Fundamental ghostly temple bell + shimmering partials
     const osc1 = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
     const osc3 = this.ctx.createOscillator();
@@ -442,7 +442,6 @@ class SpiritAudioEngine {
     osc2.stop(now + 0.9);
     osc3.stop(now + 0.9);
 
-    // 3. Escalating combo sparkle arpeggio for x2, x3, x4+
     if (comboLevel >= 2) {
       const extraNotes =
         comboLevel >= 5
@@ -469,6 +468,312 @@ class SpiritAudioEngine {
         chime.stop(startAt + 0.48);
       });
     }
+  }
+
+  /** Spine-tingling Thai Horror Jumpscare Screech + Chest-Thumping Sub Impact */
+  public playJumpscare(intensity: 'medium' | 'high' = 'high'): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const vol = intensity === 'high' ? 1.0 : 0.72;
+
+    // 1. Sudden 110Hz -> 32Hz sub-bass shock slam
+    const sub = this.ctx.createOscillator();
+    const subEnv = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(125, now);
+    sub.frequency.exponentialRampToValueAtTime(32, now + 0.42);
+    subEnv.gain.setValueAtTime(0.001, now);
+    subEnv.gain.linearRampToValueAtTime(0.58 * vol, now + 0.008);
+    subEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+    sub.connect(subEnv);
+    subEnv.connect(this.sfxGain);
+    sub.start(now);
+    sub.stop(now + 0.55);
+
+    // 2. Dissonant bowed-saw shriek cluster (tritone + minor second sting)
+    const shriekFreqs = intensity === 'high' ? [622.25, 659.25, 880.0, 1318.5] : [587.33, 622.25, 830.61];
+    shriekFreqs.forEach((f, idx) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const env = this.ctx.createGain();
+
+      osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(f * 1.08, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.74, now + 0.46);
+
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2200, now);
+      filter.frequency.exponentialRampToValueAtTime(680, now + 0.46);
+      filter.Q.value = 3.6;
+
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime((idx === 0 ? 0.22 : 0.14) * vol, now + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+
+      osc.connect(filter);
+      filter.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.54);
+    });
+
+    // 3. Piercing spectral hiss / banshee breath burst
+    const buf = this.createNoiseBuffer(0.65, true);
+    if (buf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2800, now);
+      bp.frequency.exponentialRampToValueAtTime(950, now + 0.58);
+      bp.Q.value = 2.4;
+
+      const nEnv = this.ctx.createGain();
+      nEnv.gain.setValueAtTime(0.001, now);
+      nEnv.gain.linearRampToValueAtTime(0.42 * vol, now + 0.01);
+      nEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+
+      src.connect(bp);
+      bp.connect(nEnv);
+      nEnv.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.65);
+    }
+  }
+
+  /** Eerie spectral whisper breath when Krasue roams or Phi Ta Khon swaps tiles */
+  public playSpiritWhisper(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    const buf = this.createNoiseBuffer(0.55, false);
+    if (buf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1400, now);
+      bp.frequency.exponentialRampToValueAtTime(620, now + 0.45);
+      bp.Q.value = 5.5;
+
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.26, now + 0.06);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+
+      src.connect(bp);
+      bp.connect(env);
+      env.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.52);
+    }
+
+    // Hollow ghostly sigh tone
+    const osc = this.ctx.createOscillator();
+    const oEnv = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.36);
+    oEnv.gain.setValueAtTime(0.001, now);
+    oEnv.gain.linearRampToValueAtTime(0.11, now + 0.05);
+    oEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+    osc.connect(oEnv);
+    oEnv.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+
+  /** Sharp mirror-shatter burst when tapping a Cursed Mirror Mirage tile */
+  public playMirageShatter(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    [1950, 2480, 3120, 3980].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.018;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.65, t + 0.14);
+      env.gain.setValueAtTime(0.18, t);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.17);
+    });
+
+    const buf = this.createNoiseBuffer(0.18, true);
+    if (buf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(3200, now);
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.28, now);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      src.connect(hp);
+      hp.connect(env);
+      env.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.18);
+    }
+  }
+
+  /** Sacred water splash + singing bowl chime on Lotus / Yant Holy Seal wave */
+  public playHolyBlessing(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    [587.33, 880.0, 1174.66, 1760.0].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.04;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.2, t + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.68);
+    });
+  }
+
+  /** Molten gold fanfare when entering Combo Overdrive Fever (x5+) */
+  public playFeverStart(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    [440, 587.33, 659.25, 880, 1174.66].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.038;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.24, t + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.48);
+    });
+  }
+
+  /** Tactile talisman pocket store & recall */
+  public playPocketStore(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(480, now);
+    osc.frequency.exponentialRampToValueAtTime(290, now + 0.12);
+    env.gain.setValueAtTime(0.26, now);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  public playPocketRecall(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.13);
+    env.gain.setValueAtTime(0.26, now);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  /** Deep rhythmic horror lub-dub heartbeat during danger tray or final seconds */
+  public playHeartbeatPulse(urgent: boolean = false): void {
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const vol = urgent ? 0.34 : 0.22;
+
+    [0, 0.16].forEach((offset, idx) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + offset;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(idx === 0 ? 74 : 62, t);
+      osc.frequency.exponentialRampToValueAtTime(36, t + 0.12);
+
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(idx === 0 ? vol : vol * 0.78, t + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    });
+  }
+
+  /** Ascending golden star chime on Victory modal & chest claims */
+  public playStarChime(starIndex: number): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const freqs = [587.33, 783.99, 1046.5];
+    const freq = freqs[Math.min(2, Math.max(0, starIndex - 1))];
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.linearRampToValueAtTime(0.28, now + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
+
+  public playChestClaim(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.055;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.28, t + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.74);
+    });
   }
 
   /** Crystalline snap when a Sai Sin sacred thread releases */
@@ -507,13 +812,12 @@ class SpiritAudioEngine {
     osc.stop(now + 0.2);
   }
 
-  /** Crisp ritual clock tick in final 10 seconds (double-pulse heartbeat on last 3s) */
+  /** Crisp ritual clock tick in final 10 seconds */
   public playTimerTick(secondsLeft: number): void {
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const isFinalThree = secondsLeft <= 3;
 
-    // Woodblock tick
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
     osc.type = 'triangle';
@@ -529,23 +833,8 @@ class SpiritAudioEngine {
     osc.start(now);
     osc.stop(now + 0.06);
 
-    // Urgent low heartbeat double-pulse in final 3 seconds
     if (isFinalThree) {
-      [0, 0.14].forEach((offset, i) => {
-        if (!this.ctx || !this.sfxGain) return;
-        const pulse = this.ctx.createOscillator();
-        const pEnv = this.ctx.createGain();
-        pulse.type = 'sine';
-        pulse.frequency.setValueAtTime(i === 0 ? 78 : 66, now + offset);
-        pulse.frequency.exponentialRampToValueAtTime(42, now + offset + 0.11);
-        pEnv.gain.setValueAtTime(0.001, now + offset);
-        pEnv.gain.linearRampToValueAtTime(0.28, now + offset + 0.01);
-        pEnv.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.12);
-        pulse.connect(pEnv);
-        pEnv.connect(this.sfxGain);
-        pulse.start(now + offset);
-        pulse.stop(now + offset + 0.13);
-      });
+      this.playHeartbeatPulse(true);
     }
   }
 
@@ -610,7 +899,6 @@ class SpiritAudioEngine {
         src.stop(now + 0.45);
       }
     } else {
-      // Third Eye resonant mystic chord
       [392.0, 587.33, 783.99].forEach((freq, i) => {
         if (!this.ctx || !this.sfxGain) return;
         const osc = this.ctx.createOscillator();
@@ -653,7 +941,6 @@ class SpiritAudioEngine {
     });
 
     if (isBoss) {
-      // Deep triumphant temple gong under the fanfare
       const gong = this.ctx.createOscillator();
       const gEnv = this.ctx.createGain();
       gong.type = 'sine';
@@ -675,7 +962,6 @@ class SpiritAudioEngine {
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
-    // Deep taiko / cursed gong strike
     const sub = this.ctx.createOscillator();
     const subEnv = this.ctx.createGain();
     sub.type = 'sawtooth';
@@ -697,7 +983,6 @@ class SpiritAudioEngine {
     sub.start(now);
     sub.stop(now + 1.15);
 
-    // Eerie minor second / fifth warning bells
     [293.66, 440.0, 466.16].forEach((freq, i) => {
       if (!this.ctx || !this.sfxGain) return;
       const t = now + i * 0.12;
@@ -715,7 +1000,7 @@ class SpiritAudioEngine {
     });
   }
 
-  /** Uplifting golden crystal chime when matching 3 tiles restores time on a Boss stage */
+  /** Uplifting golden crystal chime when matching 3 tiles restores time */
   public playTimeGain(): void {
     this.unlock();
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
@@ -743,7 +1028,6 @@ class SpiritAudioEngine {
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
-    // Shimmering high ice chimes
     [1318.5, 1760.0, 2093.0, 2637.0].forEach((freq, i) => {
       if (!this.ctx || !this.sfxGain) return;
       const t = now + i * 0.032;
@@ -761,7 +1045,6 @@ class SpiritAudioEngine {
       osc.stop(t + 0.45);
     });
 
-    // Crisp filtered frost hiss
     const buf = this.createNoiseBuffer(0.32);
     if (buf) {
       const src = this.ctx.createBufferSource();
@@ -787,7 +1070,6 @@ class SpiritAudioEngine {
     const now = this.ctx.currentTime;
     const intensity = Math.min(1.25, Math.max(0.85, drainMultiplier / 1.45));
 
-    // 1. Downward cursed siphon sweep
     const siphon = this.ctx.createOscillator();
     const siphonFilter = this.ctx.createBiquadFilter();
     const siphonEnv = this.ctx.createGain();
@@ -811,7 +1093,6 @@ class SpiritAudioEngine {
     siphon.start(now);
     siphon.stop(now + 0.27);
 
-    // 2. Deep ominous sub-pulse
     const sub = this.ctx.createOscillator();
     const subEnv = this.ctx.createGain();
     sub.type = 'sine';
@@ -826,35 +1107,13 @@ class SpiritAudioEngine {
     subEnv.connect(this.sfxGain);
     sub.start(now);
     sub.stop(now + 0.21);
-
-    // 3. Spectral air-draw whisper
-    const buf = this.createNoiseBuffer(0.22);
-    if (buf) {
-      const src = this.ctx.createBufferSource();
-      src.buffer = buf;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(880, now);
-      bp.frequency.exponentialRampToValueAtTime(310, now + 0.21);
-      bp.Q.value = 3.0;
-
-      const nEnv = this.ctx.createGain();
-      nEnv.gain.setValueAtTime(0.0001, now);
-      nEnv.gain.linearRampToValueAtTime(0.075, now + 0.03);
-      nEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-
-      src.connect(bp);
-      bp.connect(nEnv);
-      nEnv.connect(this.sfxGain);
-      src.start(now);
-      src.stop(now + 0.23);
-    }
   }
 
   /** Heavy cursed slam when failing a Boss stage throws the player back 5 levels */
   public playBossPenalty(): void {
     this.unlock();
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    this.playJumpscare('high');
     const now = this.ctx.currentTime;
     [220.0, 164.81, 110.0, 73.42].forEach((freq, i) => {
       if (!this.ctx || !this.sfxGain) return;
@@ -881,10 +1140,11 @@ class SpiritAudioEngine {
     });
   }
 
-  /** Game Over deep temple gong toll */
+  /** Game Over deep temple gong toll + sudden scare sting */
   public playGameOver(): void {
     this.unlock();
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    this.playJumpscare('medium');
     const now = this.ctx.currentTime;
     [98.0, 146.83, 155.56].forEach((freq, i) => {
       if (!this.ctx || !this.sfxGain) return;
@@ -910,13 +1170,13 @@ class SpiritAudioEngine {
     });
   }
 
-  /** Timeout Game Over: midnight candle snuff + deep descending toll */
+  /** Timeout Game Over: midnight candle snuff + jumpscare shriek */
   public playTimeout(): void {
     this.unlock();
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    this.playJumpscare('high');
     const now = this.ctx.currentTime;
 
-    // Descending dissonant bell toll
     [196.0, 185.0, 92.5].forEach((freq, i) => {
       if (!this.ctx || !this.sfxGain) return;
       const t = now + i * 0.14;

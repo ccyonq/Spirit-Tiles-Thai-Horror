@@ -88,8 +88,8 @@ export const TileIcon: React.FC<TileIconProps> = ({ type, className = 'w-full h-
           {/* Glowing hollow eyes */}
           <ellipse cx="27.5" cy="25.5" rx="2.5" ry="1.8" fill="#09090b" />
           <ellipse cx="36.5" cy="25.5" rx="2.5" ry="1.8" fill="#09090b" />
-          <circle cx="27.5" cy="25.5" r="1" fill="#22d3ee" />
-          <circle cx="36.5" cy="25.5" r="1" fill="#22d3ee" />
+          <circle cx="27.5" cy="25.5" r="1.1" fill="#22d3ee" className="animate-spirit-glint" />
+          <circle cx="36.5" cy="25.5" r="1.1" fill="#22d3ee" className="animate-spirit-glint" />
           {/* Crimson lips */}
           <path d="M28.5 33 Q32 35.5 35.5 33" stroke="#e11d48" strokeWidth="2" strokeLinecap="round" />
         </svg>
@@ -331,8 +331,8 @@ export const TileIcon: React.FC<TileIconProps> = ({ type, className = 'w-full h-
           {/* Wing feathers */}
           <path d="M21 31 Q26 40 24 49 M43 31 Q38 40 40 49" stroke="#475569" strokeWidth="2" strokeLinecap="round" />
           {/* Piercing glowing red eyes */}
-          <circle cx="26.5" cy="26" r="3.4" fill="#ef4444" />
-          <circle cx="37.5" cy="26" r="3.4" fill="#ef4444" />
+          <circle cx="26.5" cy="26" r="3.4" fill="#ef4444" className="animate-spirit-glint" />
+          <circle cx="37.5" cy="26" r="3.4" fill="#ef4444" className="animate-spirit-glint" />
           <circle cx="26.5" cy="26" r="1.4" fill="#fef08a" />
           <circle cx="37.5" cy="26" r="1.4" fill="#fef08a" />
           {/* Sharp hooked beak */}
@@ -341,3 +341,52 @@ export const TileIcon: React.FC<TileIconProps> = ({ type, className = 'w-full h-
       );
   }
 };
+
+interface RitualCandleProps {
+  ratio: number;
+  urgent: boolean;
+  frozen: boolean;
+}
+
+export const RitualCandle: React.FC<RitualCandleProps> = ({ ratio, urgent, frozen }) => {
+  const clamped = Math.max(0.08, Math.min(1, ratio));
+  const waxHeight = Math.round(16 * clamped);
+  const waxY = 30 - waxHeight;
+  const flameY = waxY - 2;
+
+  return (
+    <svg viewBox="0 0 24 34" className="w-5 h-7 shrink-0" fill="none" aria-hidden="true">
+      {/* Candle flame */}
+      {!frozen ? (
+        <g className={urgent ? 'animate-timer-critical' : 'animate-candle-flicker'} style={{ transformOrigin: `12px ${flameY}px` }}>
+          <path
+            d={`M12 ${Math.max(1, flameY - 10)} C15.5 ${flameY - 5}, 15.5 ${flameY}, 12 ${flameY} C8.5 ${flameY}, 8.5 ${flameY - 5}, 12 ${Math.max(1, flameY - 10)} Z`}
+            fill={urgent ? '#ef4444' : '#f59e0b'}
+          />
+          <path
+            d={`M12 ${Math.max(3, flameY - 6)} C13.7 ${flameY - 3}, 13.7 ${flameY - 0.5}, 12 ${flameY - 0.5} C10.3 ${flameY - 0.5}, 10.3 ${flameY - 3}, 12 ${Math.max(3, flameY - 6)} Z`}
+            fill="#fef08a"
+          />
+        </g>
+      ) : (
+        <circle cx="12" cy={flameY - 4} r="3.5" fill="#67e8f9" opacity="0.9" />
+      )}
+      {/* Wick */}
+      <line x1="12" y1={waxY} x2="12" y2={waxY - 2.5} stroke="#78716c" strokeWidth="1.2" />
+      {/* Wax body that burns down as ratio drops */}
+      <rect
+        x="8"
+        y={waxY}
+        width="8"
+        height={waxHeight}
+        rx="1.5"
+        fill={frozen ? '#bae6fd' : urgent ? '#fecaca' : '#fef3c7'}
+        stroke={frozen ? '#22d3ee' : urgent ? '#ef4444' : '#d97706'}
+        strokeWidth="1"
+      />
+      {/* Brass candle holder */}
+      <path d="M5 30 H19 L17 33 H7 Z" fill="#b45309" stroke="#fde047" strokeWidth="0.9" />
+    </svg>
+  );
+};
+

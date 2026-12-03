@@ -16,14 +16,18 @@ import {
   Crown,
   WifiOff,
   Sparkles,
-  Clock,
   Flame,
   Snowflake,
   Shield,
-  Skull,
+  Calendar,
+  Map as MapIcon,
+  Ghost,
+  Archive,
+  Zap,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
+  RitualCandle,
   TILE_ACCENT_COLORS,
   TileIcon,
   type GhostBadge,
@@ -39,19 +43,27 @@ import {
 } from './i18n';
 import {
   MAX_TRAY_SLOTS,
+  applyHolySealBonus,
+  calculateLevelStars,
   findThirdEyeTriplet,
   findTrayMatchIndices,
+  generateDailyShrineLevel,
   generateSolvableLevel,
   getSortedTrayInsertIndex,
+  getTodayDateKey,
   isTileCovered,
   isTilePlayable,
+  shroudUncoveredTiles,
   shuffleBoardTiles,
+  swapUncoveredTiles,
   updateBoardAfterRemoval,
   type BoardTile,
   type GeneratedLevel,
   type TrayTile,
 } from './game';
 import {
+  computeTotalStars,
+  fetchDailyLeaderboard,
   fetchTop50Leaderboard,
   getDefaultProgress,
   isFirebaseAvailable,
@@ -60,13 +72,17 @@ import {
   saveLocalProgress,
   signInWithGoogle,
   signOutUser,
+  submitDailyLeaderboardRun,
   subscribeToAuth,
   writeCloudProgress,
+  type DailyLeaderboardRow,
   type LeaderboardRow,
   type PlayerProgress,
 } from './firebase';
 import { useAutoUpdater, useOnlineStatus, usePWAInstall } from './pwa';
 import {
+  ChapterMapModal,
+  CompendiumModal,
   ForceUpdateModal,
   GameOverModal,
   HowToPlayModal,
@@ -74,6 +90,7 @@ import {
   LeaderboardModal,
   SettingsModal,
   VictoryModal,
+  formatDurationMs,
 } from './components/Modals';
 
 type ScreenState = 'MENU' | 'PLAYING' | 'VICTORY' | 'GAME_OVER';
@@ -122,8 +139,14 @@ interface TimeGainPopup {
   text: string;
 }
 
+interface JumpscareFlash {
+  kind: TileType;
+  key: number;
+}
+
 const COMBO_WINDOW_MS = 4000;
 const BOSS_FREEZE_DURATION_MS = 4000;
+const FEVER_DURATION_MS = 6000;
 const SHRINE_BACKDROP_URL = './src/assets/images/shrine_midnight_backdrop_1796308456814.jpg';
 
 export default function App() {
@@ -137,11 +160,13 @@ export default function App() {
   });
   const t = i18n[lang];
 
-  // === Auth & Leaderboard ===
+  // === Auth & Leaderboards ===
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authToast, setAuthToast] = useState<string | null>(null);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [leaderboardTab, setLeaderboardTab] = useState<'allTime' | 'daily'>('allTime');
   const [leaderboardRows, setLeaderboardRows] = useState<LeaderboardRow[]>([]);
+  const [dailyRows, setDailyRows] = useState<DailyLeaderboardRow[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
 
@@ -149,10 +174,13 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [compendiumOpen, setCompendiumOpen] = useState(false);
+  const [chapterMapOpen, setChapterMapOpen] = useState(false);
 
   // === Core Game State ===
   const [screen, setScreen] = useState<ScreenState>('MENU');
   const [gameOverReason, setGameOverReason] = useState<'tray' | 'timeout'>('tray');
+  const todayDateKey = getTodayDateKey();
 
   // === PWA Hooks ===
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -165,40 +193,56 @@ export default function App() {
     applyUpdate,
   } = useAutoUpdater({
     canAutoReload:
-      screen === 'MENU' && !settingsOpen && !leaderboardOpen && !howToPlayOpen && !iosGuideOpen,
+      screen === 'MENU' &&
+      !settingsOpen &&
+      !leaderboardOpen &&
+      !howToPlayOpen &&
+      !iosGuideOpen &&
+      !compendiumOpen &&
+      !chapterMapOpen,
   });
   const firebaseReady = isFirebaseAvailable();
+
   const [levelData, setLevelData] = useState<GeneratedLevel>(() =>
     generateSolvableLevel(progress.currentLevel)
   );
   const [boardTiles, setBoardTiles] = useState<BoardTile[]>(() => levelData.tiles);
   const [tray, setTray] = useState<TrayTile[]>([]);
+  const [pocketTile, setPocketTile] = useState<TrayTile | null>(null);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
   const [rewardSummary, setRewardSummary] = useState<string>('');
+  const [earnedStars, setEarnedStars] = useState<number>(3);
+  const [clearTimeMs, setClearTimeMs] = useState<number>(0);
   const [timeRemainingMs, setTimeRemainingMs] = useState<number>(
     () => levelData.config.timeLimitSec * 1000
   );
 
-  // === Juice & Visual Feedback State ===
+  // === Juice, Horror & Visual Feedback State ===
   const [flyingTiles, setFlyingTiles] = useState<FlyingTileAnim[]>([]);
   const [matchingIds, setMatchingIds] = useState<Set<string>>(new Set());
   const [unboundFlashIds, setUnboundFlashIds] = useState<Set<string>>(new Set());
   const [revealedFlashIds, setRevealedFlashIds] = useState<Set<string>>(new Set());
+  const [shroudedFlashIds, setShroudedFlashIds] = useState<Set<string>>(new Set());
+  const [swappedFlashIds, setSwappedFlashIds] = useState<Set<string>>(new Set());
   const [particles, setParticles] = useState<Particle[]>([]);
   const [shockwaves, setShockwaves] = useState<ShockwaveRing[]>([]);
   const [combos, setCombos] = useState<FloatingCombo[]>([]);
   const [activeCombo, setActiveCombo] = useState<number>(0);
   const [comboAnimKey, setComboAnimKey] = useState<number>(0);
   const [maxCombo, setMaxCombo] = useState<number>(1);
+  const [feverRemainingMs, setFeverRemainingMs] = useState<number>(0);
   const [isShaking, setIsShaking] = useState(false);
+  const [jumpscareFlash, setJumpscareFlash] = useState<JumpscareFlash | null>(null);
+  const [eventToast, setEventToast] = useState<string | null>(null);
   const [isSwirling, setIsSwirling] = useState(false);
   const [isEnteringBoard, setIsEnteringBoard] = useState(false);
-  const [mechanicBanner, setMechanicBanner] = useState<'saiSin' | 'shadow' | 'boss' | null>(null);
+  const [mechanicBanner, setMechanicBanner] = useState<'saiSin' | 'shadow' | 'cursed' | 'boss' | null>(null);
   const [bossFreezeRemainingMs, setBossFreezeRemainingMs] = useState<number>(0);
+  const [bossEnragedPhase, setBossEnragedPhase] = useState<number>(0);
   const [freezeSnapKey, setFreezeSnapKey] = useState<number>(0);
   const [timeGainPopups, setTimeGainPopups] = useState<TimeGainPopup[]>([]);
 
-  // Refs for accurate flight geometry, combo timer & board responsive sizing
+  // Refs for geometry, timers & race-free interval access
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const tileDomRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const traySlotRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -210,35 +254,44 @@ export default function App() {
   const matchTimerRef = useRef<number | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
   const boardEnterTimerRef = useRef<number | null>(null);
+  const jumpscareTimerRef = useRef<number | null>(null);
+  const eventToastTimerRef = useRef<number | null>(null);
+
   const bossFreezeRef = useRef<number>(0);
   const bossDrainAudioAccumRef = useRef<number>(0);
+  const bossAttackAccumRef = useRef<number>(0);
+  const krasueRoamAccumRef = useRef<number>(0);
+  const heartbeatAccumRef = useRef<number>(0);
+  const feverRemainingRef = useRef<number>(0);
+  const bossEnragedPhaseRef = useRef<number>(0);
+
+  const initialTileCountRef = useRef<number>(levelData.tiles.length);
+  const levelStartTimeMsRef = useRef<number>(Date.now());
+  const powerUpsUsedRef = useRef<number>(0);
   const matchingInProgressRef = useRef(false);
   const lastWholeSecRef = useRef<number>(levelData.config.timeLimitSec);
   const warningPlayedRef = useRef<boolean>(false);
+
+  const boardTilesRef = useRef(boardTiles);
+  boardTilesRef.current = boardTiles;
+  const trayRef = useRef(tray);
+  trayRef.current = tray;
+  const timeRemainingRef = useRef(timeRemainingMs);
+  timeRemainingRef.current = timeRemainingMs;
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const userRef = useRef(currentUser);
   userRef.current = currentUser;
 
-  // Clean up any pending timers on unmount
+  // Clean up pending timers on unmount
   useEffect(() => {
     return () => {
-      if (matchTimerRef.current !== null) {
-        clearTimeout(matchTimerRef.current);
-        matchTimerRef.current = null;
-      }
-      if (comboExpireTimerRef.current !== null) {
-        clearTimeout(comboExpireTimerRef.current);
-        comboExpireTimerRef.current = null;
-      }
-      if (bannerTimerRef.current !== null) {
-        clearTimeout(bannerTimerRef.current);
-        bannerTimerRef.current = null;
-      }
-      if (boardEnterTimerRef.current !== null) {
-        clearTimeout(boardEnterTimerRef.current);
-        boardEnterTimerRef.current = null;
-      }
+      if (matchTimerRef.current !== null) clearTimeout(matchTimerRef.current);
+      if (comboExpireTimerRef.current !== null) clearTimeout(comboExpireTimerRef.current);
+      if (bannerTimerRef.current !== null) clearTimeout(bannerTimerRef.current);
+      if (boardEnterTimerRef.current !== null) clearTimeout(boardEnterTimerRef.current);
+      if (jumpscareTimerRef.current !== null) clearTimeout(jumpscareTimerRef.current);
+      if (eventToastTimerRef.current !== null) clearTimeout(eventToastTimerRef.current);
       matchingInProgressRef.current = false;
     };
   }, []);
@@ -258,7 +311,7 @@ export default function App() {
     };
   }, []);
 
-  // Measure board stage dynamically so 12x14 grid fits cleanly on any 9:16 phone or desktop portrait container
+  // Measure board stage dynamically so grid fits cleanly on any screen
   useEffect(() => {
     const el = boardStageRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -310,6 +363,31 @@ export default function App() {
     });
   }, []);
 
+  // === Helper Effects: Toasts, Jumpscare Flash, Board Highlights ===
+  const showEventToast = useCallback((message: string, durationMs = 2400) => {
+    setEventToast(message);
+    if (eventToastTimerRef.current !== null) {
+      clearTimeout(eventToastTimerRef.current);
+    }
+    eventToastTimerRef.current = window.setTimeout(() => {
+      eventToastTimerRef.current = null;
+      setEventToast(null);
+    }, durationMs);
+  }, []);
+
+  const triggerJumpscare = useCallback((kind: TileType, intensity: 'medium' | 'high' = 'high') => {
+    audioEngine.playJumpscare(intensity);
+    triggerHaptic('jumpscare');
+    setJumpscareFlash({ kind, key: Date.now() });
+    if (jumpscareTimerRef.current !== null) {
+      clearTimeout(jumpscareTimerRef.current);
+    }
+    jumpscareTimerRef.current = window.setTimeout(() => {
+      jumpscareTimerRef.current = null;
+      setJumpscareFlash(null);
+    }, 460);
+  }, []);
+
   // === Audio & Language Controls ===
   const handleToggleMusic = useCallback(() => {
     audioEngine.unlock();
@@ -335,8 +413,8 @@ export default function App() {
     [commitProgress]
   );
 
-  // === Start / Load Level ===
-  const startLevel = useCallback((lvl: number) => {
+  // === Initialize Level (Campaign or Daily Shrine) ===
+  const initGeneratedLevel = useCallback((generated: GeneratedLevel) => {
     audioEngine.unlock();
     if (matchTimerRef.current !== null) {
       clearTimeout(matchTimerRef.current);
@@ -354,16 +432,31 @@ export default function App() {
       clearTimeout(boardEnterTimerRef.current);
       boardEnterTimerRef.current = null;
     }
+    if (jumpscareTimerRef.current !== null) {
+      clearTimeout(jumpscareTimerRef.current);
+      jumpscareTimerRef.current = null;
+    }
+    if (eventToastTimerRef.current !== null) {
+      clearTimeout(eventToastTimerRef.current);
+      eventToastTimerRef.current = null;
+    }
+
     matchingInProgressRef.current = false;
-    const generated = generateSolvableLevel(lvl);
+    initialTileCountRef.current = generated.tiles.length;
+    levelStartTimeMsRef.current = Date.now();
+    powerUpsUsedRef.current = 0;
+
     setLevelData(generated);
     setBoardTiles(generated.tiles);
     setTray([]);
+    setPocketTile(null);
     setMoveHistory([]);
     setFlyingTiles([]);
     setMatchingIds(new Set());
     setUnboundFlashIds(new Set());
     setRevealedFlashIds(new Set());
+    setShroudedFlashIds(new Set());
+    setSwappedFlashIds(new Set());
     setParticles([]);
     setShockwaves([]);
     setCombos([]);
@@ -371,11 +464,22 @@ export default function App() {
     setActiveCombo(0);
     setComboAnimKey(0);
     setMaxCombo(1);
+    setFeverRemainingMs(0);
+    feverRemainingRef.current = 0;
+    setJumpscareFlash(null);
+    setEventToast(null);
     setGameOverReason('tray');
+    setEarnedStars(3);
+    setClearTimeMs(0);
     setTimeRemainingMs(generated.config.timeLimitSec * 1000);
     bossFreezeRef.current = 0;
     bossDrainAudioAccumRef.current = generated.config.isBoss ? -1100 : 0;
+    bossAttackAccumRef.current = 0;
+    krasueRoamAccumRef.current = 0;
+    heartbeatAccumRef.current = 0;
+    bossEnragedPhaseRef.current = 0;
     setBossFreezeRemainingMs(0);
+    setBossEnragedPhase(0);
     setFreezeSnapKey(0);
     lastWholeSecRef.current = generated.config.timeLimitSec;
     warningPlayedRef.current = false;
@@ -389,7 +493,7 @@ export default function App() {
       setIsEnteringBoard(false);
     }, 450);
 
-    // Contextual mechanic / Boss intro banner
+    const lvl = generated.config.level;
     if (generated.config.isBoss) {
       audioEngine.playBossIntro();
       triggerHaptic('danger');
@@ -398,13 +502,19 @@ export default function App() {
         bannerTimerRef.current = null;
         setMechanicBanner(null);
       }, 5400);
-    } else if (lvl === 6) {
+    } else if (!generated.config.isDaily && lvl === 4) {
+      setMechanicBanner('cursed');
+      bannerTimerRef.current = window.setTimeout(() => {
+        bannerTimerRef.current = null;
+        setMechanicBanner(null);
+      }, 4600);
+    } else if (!generated.config.isDaily && lvl === 6) {
       setMechanicBanner('saiSin');
       bannerTimerRef.current = window.setTimeout(() => {
         bannerTimerRef.current = null;
         setMechanicBanner(null);
       }, 4600);
-    } else if (lvl === 11) {
+    } else if (!generated.config.isDaily && lvl === 11) {
       setMechanicBanner('shadow');
       bannerTimerRef.current = window.setTimeout(() => {
         bannerTimerRef.current = null;
@@ -415,14 +525,24 @@ export default function App() {
     }
   }, []);
 
-  // Check for a newer build immediately after finishing any level (Victory or Game Over)
+  const startLevel = useCallback(
+    (lvl: number) => {
+      initGeneratedLevel(generateSolvableLevel(lvl));
+    },
+    [initGeneratedLevel]
+  );
+
+  const startDailyShrine = useCallback(() => {
+    initGeneratedLevel(generateDailyShrineLevel(getTodayDateKey()));
+  }, [initGeneratedLevel]);
+
+  // Check for a newer build immediately after finishing any level
   useEffect(() => {
     if (screen === 'VICTORY' || screen === 'GAME_OVER') {
       void checkForUpdate();
     }
   }, [checkForUpdate, screen]);
 
-  // Verify no update is pending before letting the player start or continue a level
   const attemptStartLevel = useCallback(
     async (lvl: number) => {
       audioEngine.unlock();
@@ -434,7 +554,15 @@ export default function App() {
     [checkForUpdate, startLevel, updateAvailable]
   );
 
-  // === Boss Defeat Penalty: Throw player back 5 levels ===
+  const attemptStartDailyShrine = useCallback(async () => {
+    audioEngine.unlock();
+    if (updateAvailable) return;
+    const hasUpdate = await checkForUpdate();
+    if (hasUpdate) return;
+    startDailyShrine();
+  }, [checkForUpdate, startDailyShrine, updateAvailable]);
+
+  // === Boss Defeat Penalty: Throw player back 5 levels (campaign only) ===
   const applyBossDefeatSetback = useCallback(
     (failedLevel: number) => {
       const targetLevel = Math.max(1, failedLevel - 5);
@@ -446,9 +574,15 @@ export default function App() {
     [commitProgress]
   );
 
-  // === Ritual Countdown Timer Loop (with Boss Drain & Combo Freeze Shield) ===
+  // === Ritual Timer, Boss Attacks, Krasue Roam, Fever & Cursed Tile Loop ===
   const isTimerPaused =
-    screen !== 'PLAYING' || settingsOpen || howToPlayOpen || leaderboardOpen || iosGuideOpen;
+    screen !== 'PLAYING' ||
+    settingsOpen ||
+    howToPlayOpen ||
+    leaderboardOpen ||
+    iosGuideOpen ||
+    compendiumOpen ||
+    chapterMapOpen;
 
   useEffect(() => {
     if (isTimerPaused) return;
@@ -459,10 +593,17 @@ export default function App() {
       const dt = Math.min(250, Math.max(0, now - lastTick));
       lastTick = now;
 
+      // 1. Overdrive Fever duration
+      if (feverRemainingRef.current > 0) {
+        const nextFever = Math.max(0, feverRemainingRef.current - dt);
+        feverRemainingRef.current = nextFever;
+        setFeverRemainingMs(nextFever);
+      }
+
+      // 2. Boss Freeze Shield, Drain & Periodic Boss Curses
       let drainFactor = 1.0;
       if (levelData.config.isBoss) {
         if (bossFreezeRef.current > 0) {
-          // First 1.0s of combo freeze halts the clock completely; remaining 3.0s blocks Boss drain
           drainFactor = bossFreezeRef.current > BOSS_FREEZE_DURATION_MS - 1000 ? 0 : 1.0;
           const nextFreeze = Math.max(0, bossFreezeRef.current - dt);
           bossFreezeRef.current = nextFreeze;
@@ -479,11 +620,124 @@ export default function App() {
             bossDrainAudioAccumRef.current = 0;
             audioEngine.playBossDrainPulse(levelData.config.bossDrainMultiplier);
           }
+
+          // Boss Unique Attack Cadence
+          const bossKind = levelData.config.bossKind ?? 'krasue';
+          const attackInterval =
+            bossKind === 'krasue' ? 12000 : bossKind === 'phitakhon' ? 13000 : 14000;
+          bossAttackAccumRef.current += dt;
+          if (bossAttackAccumRef.current >= attackInterval) {
+            bossAttackAccumRef.current = 0;
+            const currentTiles = boardTilesRef.current;
+            const dict = i18n[lang];
+
+            if (bossKind === 'krasue') {
+              // Countered when player is holding a x4+ combo!
+              if (comboCountRef.current < 4) {
+                const { tiles: nextBoard, shroudedIds } = shroudUncoveredTiles(currentTiles, 2);
+                if (shroudedIds.length > 0) {
+                  setBoardTiles(nextBoard);
+                  setShroudedFlashIds(new Set(shroudedIds));
+                  window.setTimeout(() => setShroudedFlashIds(new Set()), 480);
+                  triggerJumpscare('krasue', 'medium');
+                  showEventToast(dict.bossAttackKrasue);
+                }
+              }
+            } else if (bossKind === 'phitakhon') {
+              const { tiles: nextBoard, swappedIds } = swapUncoveredTiles(currentTiles, 2);
+              if (swappedIds.length > 0) {
+                setBoardTiles(nextBoard);
+                setSwappedFlashIds(new Set(swappedIds));
+                setIsSwirling(true);
+                window.setTimeout(() => {
+                  setSwappedFlashIds(new Set());
+                  setIsSwirling(false);
+                }, 400);
+                audioEngine.playSpiritWhisper();
+                showEventToast(dict.bossAttackPhiTaKhon);
+              }
+            } else {
+              // Cursed Mirror: turn 1 uncovered normal tile into a Mirage decoy
+              const candidates = currentTiles.filter(
+                (t) =>
+                  !t.bound &&
+                  !t.shadow &&
+                  !t.cursed &&
+                  !t.mirageType &&
+                  !isTileCovered(t, currentTiles)
+              );
+              if (candidates.length > 0) {
+                const target = candidates[Math.floor(Math.random() * candidates.length)];
+                const otherTypes = Array.from(
+                  new Set(currentTiles.map((c) => c.type).filter((tp) => tp !== target.type))
+                );
+                if (otherTypes.length > 0) {
+                  const disguise = otherTypes[Math.floor(Math.random() * otherTypes.length)];
+                  setBoardTiles((prev) =>
+                    prev.map((tile) =>
+                      tile.id === target.id ? { ...tile, mirageType: disguise } : tile
+                    )
+                  );
+                  audioEngine.playMirageShatter();
+                  triggerJumpscare('mirror', 'medium');
+                  showEventToast(dict.bossAttackMirror);
+                }
+              }
+            }
+          }
         }
       }
 
-      const effectiveDt = dt * drainFactor;
+      // 3. Krasue Night Roam (Lv 8+ & Krasue Boss)
+      if (levelData.config.krasueRoam) {
+        krasueRoamAccumRef.current += dt;
+        if (krasueRoamAccumRef.current >= 9500) {
+          krasueRoamAccumRef.current = 0;
+          const { tiles: roamed, swappedIds } = swapUncoveredTiles(
+            boardTilesRef.current,
+            1,
+            'krasue'
+          );
+          if (swappedIds.length > 0) {
+            setBoardTiles(roamed);
+            setSwappedFlashIds(new Set(swappedIds));
+            window.setTimeout(() => setSwappedFlashIds(new Set()), 420);
+            audioEngine.playSpiritWhisper();
+            showEventToast(i18n[lang].krasueRoamToast, 2000);
+          }
+        }
+      }
 
+      // 4. Tick uncovered Cursed Haunting tiles
+      const snapshot = boardTilesRef.current;
+      if (snapshot.some((tile) => tile.cursed && tile.cursedMs > 0 && isTilePlayable(tile, snapshot))) {
+        setBoardTiles((prev) =>
+          prev.map((tile) => {
+            if (tile.cursed && tile.cursedMs > 0 && isTilePlayable(tile, prev)) {
+              return { ...tile, cursedMs: Math.max(0, tile.cursedMs - dt) };
+            }
+            return tile;
+          })
+        );
+      }
+
+      // 5. Dynamic Horror Heartbeat Pulse when Altar is tense or Candle low
+      const secLeft = Math.ceil(timeRemainingRef.current / 1000);
+      const effectiveTray = trayRef.current.length;
+      if (effectiveTray >= 5 || (secLeft <= 15 && secLeft > 3)) {
+        const urgentBeat = effectiveTray >= 6 || secLeft <= 8;
+        const beatCadence = urgentBeat ? 820 : 1180;
+        heartbeatAccumRef.current += dt;
+        if (heartbeatAccumRef.current >= beatCadence) {
+          heartbeatAccumRef.current = 0;
+          audioEngine.playHeartbeatPulse(urgentBeat);
+        }
+      } else {
+        heartbeatAccumRef.current = 0;
+      }
+
+      // 6. Countdown Timer Tick
+      const effectiveDt = dt * drainFactor;
       setTimeRemainingMs((prev) => {
         if (prev <= 0) return 0;
         const next = Math.max(0, prev - effectiveDt);
@@ -514,10 +768,60 @@ export default function App() {
     return () => window.clearInterval(intervalId);
   }, [
     isTimerPaused,
+    lang,
     levelData.config.bossDrainMultiplier,
+    levelData.config.bossKind,
     levelData.config.isBoss,
+    levelData.config.krasueRoam,
     levelData.config.timeLimitSec,
+    showEventToast,
+    triggerJumpscare,
   ]);
+
+  // Trigger Cursed Tile Eruption cleanly when any cursedMs hits 0
+  useEffect(() => {
+    if (screen !== 'PLAYING') return;
+    const expired = boardTiles.find((tile) => tile.cursed && tile.cursedMs <= 0);
+    if (!expired) return;
+
+    const disarmed = boardTiles.map((tile) =>
+      tile.cursed && tile.cursedMs <= 0 ? { ...tile, cursed: false, cursedMs: 0 } : tile
+    );
+    const { tiles: shrouded, shroudedIds } = shroudUncoveredTiles(disarmed, 2, expired.id);
+    setBoardTiles(shrouded);
+    if (shroudedIds.length > 0) {
+      setShroudedFlashIds(new Set(shroudedIds));
+      window.setTimeout(() => setShroudedFlashIds(new Set()), 480);
+    }
+    triggerJumpscare('crow', 'high');
+    showEventToast(t.cursedEruptToast);
+  }, [boardTiles, screen, showEventToast, t.cursedEruptToast, triggerJumpscare]);
+
+  // Trigger Boss Enrage Phases (<50% and <20% tiles remaining)
+  useEffect(() => {
+    if (screen !== 'PLAYING' || !levelData.config.isBoss || initialTileCountRef.current <= 0) {
+      return;
+    }
+    if (boardTiles.length === 0) return;
+
+    const ratio = boardTiles.length / initialTileCountRef.current;
+    const bossTileType: TileType =
+      levelData.config.bossKind === 'mirror'
+        ? 'mirror'
+        : levelData.config.bossKind === 'phitakhon'
+          ? 'phitakhon'
+          : 'krasue';
+
+    if (ratio <= 0.2 && bossEnragedPhaseRef.current < 2) {
+      bossEnragedPhaseRef.current = 2;
+      setBossEnragedPhase(2);
+      triggerJumpscare(bossTileType, 'high');
+    } else if (ratio <= 0.5 && bossEnragedPhaseRef.current < 1) {
+      bossEnragedPhaseRef.current = 1;
+      setBossEnragedPhase(1);
+      triggerJumpscare(bossTileType, 'medium');
+    }
+  }, [boardTiles.length, levelData.config.bossKind, levelData.config.isBoss, screen, triggerJumpscare]);
 
   // Trigger Timeout Game Over immediately when countdown reaches 0
   useEffect(() => {
@@ -525,7 +829,7 @@ export default function App() {
     if (timeRemainingMs <= 0) {
       setGameOverReason('timeout');
       setScreen('GAME_OVER');
-      if (levelData.config.isBoss) {
+      if (levelData.config.isBoss && !levelData.config.isDaily) {
         applyBossDefeatSetback(levelData.config.level);
         audioEngine.playBossPenalty();
       } else {
@@ -536,6 +840,7 @@ export default function App() {
   }, [
     applyBossDefeatSetback,
     levelData.config.isBoss,
+    levelData.config.isDaily,
     levelData.config.level,
     screen,
     timeRemainingMs,
@@ -570,15 +875,16 @@ export default function App() {
         setParticles((prev) => prev.filter((p) => !idSet.has(p.id)));
       }, 560);
 
-      // Shockwave ring expanding from the match point
       const ringColor =
-        comboNum >= 4
-          ? '#f43f5e'
-          : comboNum === 3
-            ? '#fb923c'
-            : comboNum === 2
-              ? '#fbbf24'
-              : '#22d3ee';
+        comboNum >= 5
+          ? '#fbbf24'
+          : comboNum === 4
+            ? '#f43f5e'
+            : comboNum === 3
+              ? '#fb923c'
+              : comboNum === 2
+                ? '#fbbf24'
+                : '#22d3ee';
       const ringObj: ShockwaveRing = {
         id: `${burstId}_r`,
         x,
@@ -590,7 +896,6 @@ export default function App() {
         setShockwaves((prev) => prev.filter((r) => r.id !== ringObj.id));
       }, 460);
 
-      // Floating combo x1, x2, x3... callout with tier label
       const dict = i18n[lang];
       let subtext: string | undefined;
       if (comboNum === 2) subtext = dict.comboFast;
@@ -605,13 +910,15 @@ export default function App() {
         text: `x${comboNum}`,
         subtext,
         color:
-          comboNum >= 4
-            ? '#fb7185'
-            : comboNum === 3
-              ? '#fb923c'
-              : comboNum === 2
-                ? '#fbbf24'
-                : '#22d3ee',
+          comboNum >= 5
+            ? '#fde047'
+            : comboNum >= 4
+              ? '#fb7185'
+              : comboNum === 3
+                ? '#fb923c'
+                : comboNum === 2
+                  ? '#fbbf24'
+                  : '#22d3ee',
         comboNum,
       };
       setCombos((prev) => [...prev, comboObj]);
@@ -619,19 +926,32 @@ export default function App() {
         setCombos((prev) => prev.filter((c) => c.id !== comboObj.id));
       }, 940);
 
-      // Micro screen-shake on match
       setIsShaking(true);
       window.setTimeout(() => setIsShaking(false), 160);
     },
     [lang]
   );
 
-  // === Handle Level Clear ===
+  // === Handle Level Clear (Campaign + Daily Cursed Shrine + 3 Stars) ===
   const triggerVictory = useCallback(
-    (clearedLevel: number, isBoss: boolean) => {
+    (clearedLevel: number, isBoss: boolean, isDaily: boolean, dailyKey?: string) => {
       setScreen('VICTORY');
-      audioEngine.playVictory(isBoss);
+      audioEngine.playVictory(isBoss || isDaily);
       triggerHaptic('match');
+
+      const stars = calculateLevelStars(
+        timeRemainingMs,
+        levelData.config.timeLimitSec,
+        maxCombo,
+        powerUpsUsedRef.current
+      );
+      setEarnedStars(stars);
+
+      for (let s = 1; s <= stars; s++) {
+        window.setTimeout(() => {
+          audioEngine.playStarChime(s);
+        }, 220 + s * 160);
+      }
 
       if (boardStageRef.current) {
         const rect = boardStageRef.current.getBoundingClientRect();
@@ -644,45 +964,102 @@ export default function App() {
       }
 
       const dict = i18n[lang];
-      const nextLevelNum = clearedLevel + 1;
 
-      // Grant rewards: Boss clears give +1 of ALL power-ups; normal clears rotate +1 power-up
+      if (isDaily) {
+        const elapsedMs = Math.max(1000, Date.now() - levelStartTimeMsRef.current);
+        setClearTimeMs(elapsedMs);
+        const key = dailyKey || getTodayDateKey();
+        const rewardLabel = `+1 ${dict.spiritPocket}, +1 ${dict.thirdEye}`;
+        setRewardSummary(rewardLabel);
+
+        let nextSnapshot: PlayerProgress | null = null;
+        commitProgress((prev) => {
+          const isSameDay = prev.dailyBestDate === key;
+          const nextBestTime =
+            !isSameDay || prev.dailyBestTimeMs === 0
+              ? elapsedMs
+              : Math.min(prev.dailyBestTimeMs, elapsedMs);
+
+          const updated: PlayerProgress = {
+            ...prev,
+            totalClears: prev.totalClears + 1,
+            pocketCount: Math.min(999, prev.pocketCount + 1),
+            thirdEyeCount: Math.min(999, prev.thirdEyeCount + 1),
+            dailyBestDate: key,
+            dailyBestTimeMs: nextBestTime,
+          };
+          nextSnapshot = updated;
+          return updated;
+        });
+
+        const u = userRef.current;
+        if (u && isFirebaseAvailable() && navigator.onLine && nextSnapshot) {
+          submitDailyLeaderboardRun(u, nextSnapshot, key, elapsedMs, maxCombo, stars).catch(
+            (err) => {
+              console.warn('Daily speedrun upload failed:', err);
+            }
+          );
+        }
+        return;
+      }
+
+      const nextLevelNum = clearedLevel + 1;
       let addRewind = 0;
       let addShuffle = 0;
       let addThirdEye = 0;
+      let addPocket = 0;
       let rewardLabel = '';
 
       if (isBoss) {
         addRewind = 1;
         addShuffle = 1;
         addThirdEye = 1;
-        rewardLabel = `+1 ${dict.rewind}, +1 ${dict.spiritWind}, +1 ${dict.thirdEye}`;
-      } else if (clearedLevel % 3 === 1) {
-        addRewind = 1;
-        rewardLabel = `+1 ${dict.rewind}`;
-      } else if (clearedLevel % 3 === 2) {
-        addShuffle = 1;
-        rewardLabel = `+1 ${dict.spiritWind}`;
+        addPocket = 1;
+        rewardLabel = `+1 ${dict.rewind}, +1 ${dict.spiritWind}, +1 ${dict.thirdEye}, +1 ${dict.spiritPocket}`;
       } else {
-        addThirdEye = 1;
-        rewardLabel = `+1 ${dict.thirdEye}`;
+        if (clearedLevel % 3 === 1) {
+          addRewind = 1;
+          rewardLabel = `+1 ${dict.rewind}`;
+        } else if (clearedLevel % 3 === 2) {
+          addShuffle = 1;
+          rewardLabel = `+1 ${dict.spiritWind}`;
+        } else {
+          addThirdEye = 1;
+          rewardLabel = `+1 ${dict.thirdEye}`;
+        }
+        if (clearedLevel % 5 === 0) {
+          addPocket = 1;
+          rewardLabel = `${rewardLabel}, +1 ${dict.spiritPocket}`;
+        }
       }
 
       setRewardSummary(rewardLabel);
-      commitProgress((prev) => ({
-        ...prev,
-        currentLevel: nextLevelNum,
-        highestLevel: Math.max(prev.highestLevel, nextLevelNum),
-        totalClears: prev.totalClears + 1,
-        rewindCount: Math.min(999, prev.rewindCount + addRewind),
-        shuffleCount: Math.min(999, prev.shuffleCount + addShuffle),
-        thirdEyeCount: Math.min(999, prev.thirdEyeCount + addThirdEye),
-      }));
+      commitProgress((prev) => {
+        const levelKey = String(clearedLevel);
+        const nextLevelStars = {
+          ...prev.levelStars,
+          [levelKey]: Math.max(prev.levelStars[levelKey] ?? 0, stars),
+        };
+        const nextTotalStars = Math.max(prev.totalStars, computeTotalStars(nextLevelStars));
+
+        return {
+          ...prev,
+          currentLevel: Math.max(prev.currentLevel, nextLevelNum),
+          highestLevel: Math.max(prev.highestLevel, nextLevelNum),
+          totalClears: prev.totalClears + 1,
+          levelStars: nextLevelStars,
+          totalStars: nextTotalStars,
+          rewindCount: Math.min(999, prev.rewindCount + addRewind),
+          shuffleCount: Math.min(999, prev.shuffleCount + addShuffle),
+          thirdEyeCount: Math.min(999, prev.thirdEyeCount + addThirdEye),
+          pocketCount: Math.min(999, prev.pocketCount + addPocket),
+        };
+      });
     },
-    [commitProgress, lang, spawnMatchBurst]
+    [commitProgress, lang, levelData.config.timeLimitSec, maxCombo, spawnMatchBurst, timeRemainingMs]
   );
 
-  // === Reactive Match-3 & Loss Evaluator (Race-condition free even on rapid multi-taps!) ===
+  // === Reactive Match-3 & Loss Evaluator ===
   useEffect(() => {
     if (screen !== 'PLAYING') return;
     if (matchingInProgressRef.current) return;
@@ -692,7 +1069,6 @@ export default function App() {
 
     if (match) {
       const matchedTiles = match.indices.map((i) => tray[i]);
-      // Wait until all 3 matched tiles have landed in the tray
       if (matchedTiles.some((mt) => flyingIdSet.has(mt.id))) {
         return;
       }
@@ -701,7 +1077,6 @@ export default function App() {
       matchingInProgressRef.current = true;
       setMatchingIds(idSet);
 
-      // Update fast-match combo chain (within COMBO_WINDOW_MS)
       const now = Date.now();
       if (now - lastMatchTimeRef.current <= COMBO_WINDOW_MS) {
         comboCountRef.current += 1;
@@ -727,7 +1102,79 @@ export default function App() {
       audioEngine.playMatchCombo(comboNum);
       triggerHaptic('match');
 
-      // Boss Stage Counter-Mechanics: restore time on Match-3, freeze Boss drain when combo > 7 (x8+)
+      // Record banished spirit count in Compendium
+      const matchedType = match.type;
+      commitProgress((prev) => ({
+        ...prev,
+        banishedCounts: {
+          ...prev.banishedCounts,
+          [matchedType]: Math.min(1000000, (prev.banishedCounts[matchedType] ?? 0) + 1),
+        },
+      }));
+
+      // Holy Water / Monastic Seal Bonus when matching White Lotus or Sacred Yant
+      if (matchedType === 'lotus' || matchedType === 'yant') {
+        const { tiles: blessedBoard, unboundIds, revealedIds } = applyHolySealBonus(
+          boardTilesRef.current,
+          1,
+          2
+        );
+        audioEngine.playHolyBlessing();
+        if (unboundIds.length > 0 || revealedIds.length > 0) {
+          setBoardTiles(blessedBoard);
+          if (unboundIds.length > 0) {
+            setUnboundFlashIds(new Set(unboundIds));
+            window.setTimeout(() => setUnboundFlashIds(new Set()), 360);
+          }
+          if (revealedIds.length > 0) {
+            setRevealedFlashIds(new Set(revealedIds));
+            window.setTimeout(() => setRevealedFlashIds(new Set()), 360);
+          }
+          showEventToast(i18n[lang].holySealToast);
+        }
+      }
+
+      // Overdrive Fever (x5+ combo)
+      if (comboNum >= 5) {
+        const wasFever = feverRemainingRef.current > 0;
+        feverRemainingRef.current = FEVER_DURATION_MS;
+        setFeverRemainingMs(FEVER_DURATION_MS);
+        if (!wasFever) {
+          audioEngine.playFeverStart();
+          triggerHaptic('unlock');
+          showEventToast(i18n[lang].feverToast);
+        }
+
+        if (!levelData.config.isBoss) {
+          const maxMs = levelData.config.timeLimitSec * 1000;
+          setTimeRemainingMs((prev) => {
+            const updated = Math.min(maxMs, prev + 1000);
+            lastWholeSecRef.current = Math.ceil(updated / 1000);
+            if (lastWholeSecRef.current > 15) warningPlayedRef.current = false;
+            return updated;
+          });
+          const popupId = `tg_f_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+          setTimeGainPopups((prev) => [...prev, { id: popupId, text: '+1.0s' }]);
+          window.setTimeout(() => {
+            setTimeGainPopups((prev) => prev.filter((p) => p.id !== popupId));
+          }, 1050);
+          audioEngine.playTimeGain();
+
+          // Fever also snaps 1 bound thread
+          const { tiles: feverBoard, unboundIds: feverUnbound } = applyHolySealBonus(
+            boardTilesRef.current,
+            1,
+            0
+          );
+          if (feverUnbound.length > 0) {
+            setBoardTiles(feverBoard);
+            setUnboundFlashIds(new Set(feverUnbound));
+            window.setTimeout(() => setUnboundFlashIds(new Set()), 360);
+          }
+        }
+      }
+
+      // Boss Stage Counter-Mechanics: restore time on Match-3, freeze Boss drain at x8+
       if (levelData.config.isBoss && levelData.config.matchTimeBonusSec > 0) {
         const bonusSec = levelData.config.matchTimeBonusSec;
         const maxMs = levelData.config.timeLimitSec * 1000;
@@ -756,7 +1203,6 @@ export default function App() {
         }
       }
 
-      // Locate center of middle matched tray slot for burst particles
       const midSlotIdx = match.indices[1];
       const slotEl = traySlotRefs.current[midSlotIdx];
       if (slotEl) {
@@ -764,7 +1210,6 @@ export default function App() {
         spawnMatchBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, match.type, comboNum);
       }
 
-      // Managed via ref (not effect cleanup) so re-renders never cancel tile removal!
       matchTimerRef.current = window.setTimeout(() => {
         matchTimerRef.current = null;
         matchingInProgressRef.current = false;
@@ -776,17 +1221,27 @@ export default function App() {
       return;
     }
 
-    // Victory check: board empty AND tray empty AND nothing flying
-    if (boardTiles.length === 0 && tray.length === 0 && flyingTiles.length === 0) {
-      triggerVictory(levelData.config.level, levelData.config.isBoss);
+    // Victory check: board, tray, pocket, and flying animations all clear
+    if (
+      boardTiles.length === 0 &&
+      tray.length === 0 &&
+      pocketTile === null &&
+      flyingTiles.length === 0
+    ) {
+      triggerVictory(
+        levelData.config.level,
+        levelData.config.isBoss,
+        levelData.config.isDaily,
+        levelData.config.dailyDateKey
+      );
       return;
     }
 
-    // Loss check: all 7 slots filled, nothing flying, and no match
+    // Loss check: all 7 tray slots filled, nothing flying, and no match
     if (tray.length >= MAX_TRAY_SLOTS && flyingTiles.length === 0) {
       setGameOverReason('tray');
       setScreen('GAME_OVER');
-      if (levelData.config.isBoss) {
+      if (levelData.config.isBoss && !levelData.config.isDaily) {
         applyBossDefeatSetback(levelData.config.level);
         audioEngine.playBossPenalty();
       } else {
@@ -797,13 +1252,19 @@ export default function App() {
   }, [
     applyBossDefeatSetback,
     boardTiles.length,
+    commitProgress,
     flyingTiles,
+    lang,
+    levelData.config.dailyDateKey,
     levelData.config.isBoss,
+    levelData.config.isDaily,
     levelData.config.level,
     levelData.config.matchTimeBonusSec,
     levelData.config.timeLimitSec,
     matchingIds.size,
+    pocketTile,
     screen,
+    showEventToast,
     spawnMatchBurst,
     tray,
     triggerVictory,
@@ -820,6 +1281,19 @@ export default function App() {
         return;
       }
 
+      // First tap on a Mirage decoy shatters the mirror illusion without entering tray!
+      if (tile.mirageType && !(tile.shadow && !tile.revealed)) {
+        audioEngine.playMirageShatter();
+        triggerHaptic('unlock');
+        setBoardTiles((prev) =>
+          prev.map((b) => (b.id === tile.id ? { ...b, mirageType: undefined } : b))
+        );
+        setRevealedFlashIds(new Set([tile.id]));
+        window.setTimeout(() => setRevealedFlashIds(new Set()), 320);
+        showEventToast(t.mirageShatterToast, 1800);
+        return;
+      }
+
       if (tray.length >= MAX_TRAY_SLOTS) {
         audioEngine.playBlockedTap();
         return;
@@ -832,7 +1306,6 @@ export default function App() {
       audioEngine.playTileTap();
       triggerHaptic('tap');
 
-      // Launch 160ms parabolic arc flight animation
       if (fromEl && toEl) {
         const fromRect = fromEl.getBoundingClientRect();
         const toRect = toEl.getBoundingClientRect();
@@ -854,7 +1327,6 @@ export default function App() {
         }, 160);
       }
 
-      // Remove from board, release adjacent Sai Sin threads, unveil newly exposed Shadow tiles
       const remaining = boardTiles.filter((b) => b.id !== tile.id);
       const { tiles: updatedBoard, unboundIds, revealedIds } = updateBoardAfterRemoval(
         remaining,
@@ -876,33 +1348,42 @@ export default function App() {
 
       setBoardTiles(updatedBoard);
 
-      // Insert into sorted tray slot so existing tray tiles smoothly slide aside
+      // Disarm curse cleanly upon picking up the tile
+      const safeOrigin: BoardTile = {
+        ...tile,
+        cursed: false,
+        cursedMs: 13000,
+        mirageType: undefined,
+      };
       const newTrayTile: TrayTile = {
         id: tile.id,
         type: tile.type,
-        originTile: tile,
+        originTile: safeOrigin,
       };
       const nextTray = [...tray];
       nextTray.splice(insertIdx, 0, newTrayTile);
       setTray(nextTray);
       setMoveHistory((prev) => [...prev, tile.id]);
 
-      // Danger haptic warning on hitting 6 slots without an immediate match
       if (nextTray.length === 6 && !findTrayMatchIndices(nextTray)) {
         triggerHaptic('danger');
       }
     },
-    [boardTiles, screen, tray]
+    [boardTiles, screen, showEventToast, t.mirageShatterToast, tray]
   );
 
   // === Power-Up 1: Rewind (Undo) ===
   const handleRewind = useCallback(() => {
-    if (progress.rewindCount <= 0 || tray.length === 0 || matchingIds.size > 0 || flyingTiles.length > 0) {
+    if (
+      progress.rewindCount <= 0 ||
+      tray.length === 0 ||
+      matchingIds.size > 0 ||
+      flyingTiles.length > 0
+    ) {
       return;
     }
     audioEngine.unlock();
 
-    // Return the most recently placed tile still present in the tray
     let targetId: string | undefined;
     for (let i = moveHistory.length - 1; i >= 0; i--) {
       if (tray.some((item) => item.id === moveHistory[i])) {
@@ -915,13 +1396,17 @@ export default function App() {
       : tray[tray.length - 1];
     if (!tileToReturn) return;
 
+    powerUpsUsedRef.current += 1;
     audioEngine.playPowerUp('rewind');
     triggerHaptic('tap');
 
     setTray((prev) => prev.filter((item) => item.id !== tileToReturn.id));
     setMoveHistory((prev) => prev.filter((id) => id !== tileToReturn.id));
-    setBoardTiles((prev) => [...prev, { ...tileToReturn.originTile, revealed: true }]);
-    const rescuedBoss = screen === 'GAME_OVER' && levelData.config.isBoss;
+    setBoardTiles((prev) => [
+      ...prev,
+      { ...tileToReturn.originTile, revealed: true, cursed: false, mirageType: undefined },
+    ]);
+    const rescuedBoss = screen === 'GAME_OVER' && levelData.config.isBoss && !levelData.config.isDaily;
     if (screen === 'GAME_OVER') {
       setScreen('PLAYING');
     }
@@ -935,6 +1420,7 @@ export default function App() {
     commitProgress,
     flyingTiles.length,
     levelData.config.isBoss,
+    levelData.config.isDaily,
     levelData.config.level,
     matchingIds.size,
     moveHistory,
@@ -953,6 +1439,7 @@ export default function App() {
     ) {
       return;
     }
+    powerUpsUsedRef.current += 1;
     audioEngine.unlock();
     audioEngine.playPowerUp('shuffle');
     triggerHaptic('unlock');
@@ -977,11 +1464,11 @@ export default function App() {
     const plan = findThirdEyeTriplet(boardTiles, tray);
     if (!plan) return;
 
+    powerUpsUsedRef.current += 1;
     audioEngine.unlock();
     audioEngine.playPowerUp('thirdEye');
     triggerHaptic('match');
 
-    // Burst center of board stage
     if (boardStageRef.current) {
       const rect = boardStageRef.current.getBoundingClientRect();
       spawnMatchBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, plan.type, 2);
@@ -996,7 +1483,8 @@ export default function App() {
     setBoardTiles(updatedBoard);
     setTray((prev) => prev.filter((item) => !removedTraySet.has(item.id)));
     setMoveHistory((prev) => prev.filter((id) => !removedTraySet.has(id)));
-    const rescuedBoss = screen === 'GAME_OVER' && levelData.config.isBoss;
+
+    const rescuedBoss = screen === 'GAME_OVER' && levelData.config.isBoss && !levelData.config.isDaily;
     if (screen === 'GAME_OVER') {
       setScreen('PLAYING');
     }
@@ -1005,12 +1493,17 @@ export default function App() {
       ...p,
       currentLevel: rescuedBoss ? levelData.config.level : p.currentLevel,
       thirdEyeCount: Math.max(0, p.thirdEyeCount - 1),
+      banishedCounts: {
+        ...p.banishedCounts,
+        [plan.type]: Math.min(1000000, (p.banishedCounts[plan.type] ?? 0) + 1),
+      },
     }));
   }, [
     boardTiles,
     commitProgress,
     flyingTiles.length,
     levelData.config.isBoss,
+    levelData.config.isDaily,
     levelData.config.level,
     matchingIds.size,
     progress.thirdEyeCount,
@@ -1019,29 +1512,114 @@ export default function App() {
     tray,
   ]);
 
-  // === Leaderboard Loader ===
-  const loadLeaderboard = useCallback(async () => {
-    if (!isOnline || !firebaseReady) {
-      setLeaderboardRows([]);
-      return;
-    }
-    setLeaderboardLoading(true);
-    setLeaderboardError(null);
-    try {
-      const rows = await fetchTop50Leaderboard();
-      setLeaderboardRows(rows);
-    } catch (err) {
-      setLeaderboardError(err instanceof Error ? err.message : 'Failed to load rankings.');
-    } finally {
-      setLeaderboardLoading(false);
-    }
-  }, [firebaseReady, isOnline]);
-
-  const handleOpenLeaderboard = useCallback(() => {
+  // === Power-Up 4: 8th Spirit Pocket (Stow / Recall) ===
+  const handlePocketToggle = useCallback(() => {
+    if (screen !== 'PLAYING' || matchingIds.size > 0 || flyingTiles.length > 0) return;
     audioEngine.unlock();
-    setLeaderboardOpen(true);
-    void loadLeaderboard();
-  }, [loadLeaderboard]);
+
+    if (pocketTile === null) {
+      if (progress.pocketCount <= 0 || tray.length === 0) return;
+      const targetTile = tray[tray.length - 1];
+      powerUpsUsedRef.current += 1;
+      audioEngine.playPocketStore();
+      triggerHaptic('tap');
+
+      setPocketTile(targetTile);
+      setTray((prev) => prev.filter((item) => item.id !== targetTile.id));
+      setMoveHistory((prev) => prev.filter((id) => id !== targetTile.id));
+      commitProgress((p) => ({ ...p, pocketCount: Math.max(0, p.pocketCount - 1) }));
+    } else {
+      if (tray.length >= MAX_TRAY_SLOTS) {
+        audioEngine.playBlockedTap();
+        return;
+      }
+      audioEngine.playPocketRecall();
+      triggerHaptic('unlock');
+
+      const recalled = pocketTile;
+      const insertIdx = getSortedTrayInsertIndex(tray, recalled.type);
+      const nextTray = [...tray];
+      nextTray.splice(insertIdx, 0, recalled);
+
+      setPocketTile(null);
+      setTray(nextTray);
+      setMoveHistory((prev) => [...prev, recalled.id]);
+    }
+  }, [
+    commitProgress,
+    flyingTiles.length,
+    matchingIds.size,
+    pocketTile,
+    progress.pocketCount,
+    screen,
+    tray,
+  ]);
+
+  // === Chapter Chest Claim Handler ===
+  const handleClaimChapterChest = useCallback(
+    (chapter: number) => {
+      audioEngine.unlock();
+      audioEngine.playChestClaim();
+      triggerHaptic('unlock');
+      commitProgress((prev) => {
+        if (prev.claimedChapters.includes(chapter)) return prev;
+        return {
+          ...prev,
+          claimedChapters: [...prev.claimedChapters, chapter].sort((a, b) => a - b),
+          rewindCount: Math.min(999, prev.rewindCount + 1),
+          shuffleCount: Math.min(999, prev.shuffleCount + 1),
+          thirdEyeCount: Math.min(999, prev.thirdEyeCount + 1),
+          pocketCount: Math.min(999, prev.pocketCount + 1),
+        };
+      });
+    },
+    [commitProgress]
+  );
+
+  // === Leaderboard Loader (All-Time + Daily Shrine) ===
+  const loadLeaderboard = useCallback(
+    async (tab: 'allTime' | 'daily' = leaderboardTab) => {
+      if (!isOnline || !firebaseReady) {
+        setLeaderboardRows([]);
+        setDailyRows([]);
+        return;
+      }
+      setLeaderboardLoading(true);
+      setLeaderboardError(null);
+      try {
+        if (tab === 'daily') {
+          const dRows = await fetchDailyLeaderboard(getTodayDateKey());
+          setDailyRows(dRows);
+        } else {
+          const rows = await fetchTop50Leaderboard();
+          setLeaderboardRows(rows);
+        }
+      } catch (err) {
+        setLeaderboardError(err instanceof Error ? err.message : 'Failed to load rankings.');
+      } finally {
+        setLeaderboardLoading(false);
+      }
+    },
+    [firebaseReady, isOnline, leaderboardTab]
+  );
+
+  const handleOpenLeaderboard = useCallback(
+    (initialTab: 'allTime' | 'daily' = 'allTime') => {
+      audioEngine.unlock();
+      setLeaderboardTab(initialTab);
+      setLeaderboardOpen(true);
+      void loadLeaderboard(initialTab);
+    },
+    [loadLeaderboard]
+  );
+
+  const handleChangeLeaderboardTab = useCallback(
+    (tab: 'allTime' | 'daily') => {
+      setLeaderboardTab(tab);
+      void loadLeaderboard(tab);
+    },
+    [loadLeaderboard]
+  );
 
   const handleGoogleSignIn = useCallback(async () => {
     audioEngine.unlock();
@@ -1094,7 +1672,6 @@ export default function App() {
   const boardWidthPx = levelData.gridCols * unitSize;
   const boardHeightPx = levelData.gridRows * unitSize;
 
-  // Precompute covered map & sort tiles by layer ascending so upper layers paint on top
   const renderedBoardTiles = useMemo(() => {
     const sorted = [...boardTiles].sort((a, b) => {
       if (a.layer !== b.layer) return a.layer - b.layer;
@@ -1111,6 +1688,7 @@ export default function App() {
   const flyingIdSet = useMemo(() => new Set(flyingTiles.map((f) => f.id)), [flyingTiles]);
   const effectiveTrayCount = Math.max(0, tray.length - matchingIds.size);
   const isDangerTray = effectiveTrayCount >= 5 && screen === 'PLAYING';
+  const isFeverActive = feverRemainingMs > 0 && screen === 'PLAYING';
   const levelName = getLevelDisplayName(levelData.config.level, lang);
 
   // Timer formatting & urgency thresholds
@@ -1129,9 +1707,24 @@ export default function App() {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }, [timeRemainingMs]);
 
+  // Boss HUD details
+  const bossKind = levelData.config.bossKind ?? 'krasue';
+  const bossPortraitType: TileType =
+    bossKind === 'mirror' ? 'mirror' : bossKind === 'phitakhon' ? 'phitakhon' : 'krasue';
+  const bossSkillText =
+    bossKind === 'mirror'
+      ? t.bossMirrorSkill
+      : bossKind === 'phitakhon'
+        ? t.bossPhiTaKhonSkill
+        : t.bossKrasueSkill;
+  const bossHpRatio =
+    initialTileCountRef.current > 0
+      ? Math.max(0, Math.min(1, boardTiles.length / initialTileCountRef.current))
+      : 0;
+
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#05050a] flex items-center justify-center">
-      {/* Subtle atmospheric desktop surround framing */}
+      {/* Desktop atmospheric surround */}
       <div
         className="pointer-events-none fixed inset-0 opacity-30 hidden sm:block"
         style={{
@@ -1140,13 +1733,13 @@ export default function App() {
         }}
       />
 
-      {/* Centered Mobile-First Portrait Frame (max 480px on desktop, full edge-to-edge on mobile) */}
+      {/* Centered Mobile-First Portrait Frame */}
       <div
         className={`relative w-full max-w-[480px] h-dvh sm:h-[min(100dvh,920px)] sm:rounded-[28px] sm:border sm:border-stone-800/80 sm:shadow-[0_0_90px_rgba(0,0,0,0.95)] bg-[#09080f] overflow-hidden flex flex-col ${
-          isShaking ? 'animate-micro-shake' : ''
+          jumpscareFlash ? 'animate-jumpscare-shake' : isShaking ? 'animate-micro-shake' : ''
         }`}
       >
-        {/* Subtle dark shrine ambient backdrop */}
+        {/* Dark shrine backdrop & atmospheric overlays */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <img
             src={SHRINE_BACKDROP_URL}
@@ -1166,7 +1759,6 @@ export default function App() {
                 : 'bg-gradient-to-b from-[#08070f]/92 via-[#0e0b19]/88 to-[#07060c]/98'
             }`}
           />
-          {/* Critical Low-Time Crimson Vignette Pulse */}
           {isTimerCritical && (
             <div
               className="absolute inset-0 animate-timer-vignette"
@@ -1175,7 +1767,6 @@ export default function App() {
               }}
             />
           )}
-          {/* Boss Freeze Protective Frost Edge Glow */}
           {screen === 'PLAYING' && levelData.config.isBoss && bossFreezeRemainingMs > 0 && (
             <div
               className="absolute inset-0 pointer-events-none transition-opacity duration-200"
@@ -1184,12 +1775,19 @@ export default function App() {
               }}
             />
           )}
+          {isFeverActive && (
+            <div
+              className="absolute inset-0 pointer-events-none transition-opacity duration-200"
+              style={{
+                boxShadow: 'inset 0 0 54px rgba(245, 158, 11, 0.25)',
+              }}
+            />
+          )}
         </div>
 
         {/* === MAIN MENU SCREEN === */}
         {screen === 'MENU' && (
           <div className="relative z-10 flex-1 flex flex-col justify-between p-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            {/* Top utility row: Language toggle, Audio toggles, Install App */}
             <header className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <button
@@ -1258,9 +1856,8 @@ export default function App() {
             </header>
 
             {/* Hero Emblem & Title */}
-            <div className="my-auto py-4 flex flex-col items-center text-center">
-              {/* Showcase 3 floating beveled spirit tiles */}
-              <div className="flex items-end justify-center gap-2.5 mb-5">
+            <div className="my-auto py-3 flex flex-col items-center text-center">
+              <div className="flex items-end justify-center gap-2.5 mb-4">
                 <div className="w-13 h-14 rounded-xl bg-gradient-to-b from-[#231d32] to-[#110e1b] border border-purple-400/40 border-b-4 border-b-[#07050c] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.8)] -rotate-6">
                   <TileIcon type="phitakhon" />
                 </div>
@@ -1279,29 +1876,33 @@ export default function App() {
                 {t.appSubtitle}
               </p>
 
-              {/* Clean unboxed player status metadata */}
-              <div className="mt-5 flex items-center justify-center gap-2 text-xs text-stone-300 tabular-nums">
+              {/* Clean unboxed player metadata */}
+              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-stone-300 tabular-nums flex-wrap">
                 <span>
                   {t.bestLevel} {progress.highestLevel}
                 </span>
                 <span aria-hidden="true" className="text-stone-600">
                   ·
                 </span>
-                <span className="truncate max-w-[180px]">
+                <span className="text-amber-300 font-semibold">{progress.totalStars} ★</span>
+                <span aria-hidden="true" className="text-stone-600">
+                  ·
+                </span>
+                <span className="truncate max-w-[150px]">
                   {currentUser ? currentUser.displayName || progress.displayName : t.guestMode}
                 </span>
               </div>
             </div>
 
             {/* Bottom Thumb-Zone Actions */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <button
                 type="button"
                 onClick={() => void attemptStartLevel(progress.currentLevel)}
                 disabled={isCheckingUpdate}
-                className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-red-900 via-red-800 to-amber-700 disabled:opacity-80 border border-amber-400/40 text-stone-50 font-display font-bold text-lg tracking-wide shadow-[0_10px_32px_rgba(185,28,28,0.45)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2"
+                className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-red-900 via-red-800 to-amber-700 disabled:opacity-80 border border-amber-400/40 text-stone-50 font-display font-bold text-lg tracking-wide shadow-[0_10px_32px_rgba(185,28,28,0.45)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
               >
-                <Sparkles className="w-5 h-5 text-amber-300" />
+                <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
                 <span>
                   {isCheckingUpdate
                     ? t.checkingUpdateLabel
@@ -1311,32 +1912,67 @@ export default function App() {
                 </span>
               </button>
 
+              {/* Daily Cursed Shrine Trigger */}
+              <button
+                type="button"
+                onClick={() => void attemptStartDailyShrine()}
+                disabled={isCheckingUpdate}
+                className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-purple-950/90 via-[#1d1431] to-indigo-950/90 hover:brightness-110 border border-purple-400/40 px-4 text-stone-100 flex items-center justify-between gap-2 transition active:scale-[0.98] cursor-pointer"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Calendar className="w-4 h-4 text-purple-300 shrink-0" />
+                  <span className="font-semibold text-sm truncate">{t.dailyShrine}</span>
+                </div>
+                <span className="text-xs font-mono text-purple-200/90 tabular-nums whitespace-nowrap">
+                  {progress.dailyBestDate === todayDateKey && progress.dailyBestTimeMs > 0
+                    ? `${t.dailyBestLabel}: ${formatDurationMs(progress.dailyBestTimeMs)}`
+                    : t.dailyShrineSub}
+                </span>
+              </button>
+
               {!currentUser && firebaseReady && (
                 <button
                   type="button"
                   onClick={() => void handleGoogleSignIn()}
-                  className="w-full min-h-[46px] rounded-xl bg-[#161321]/90 hover:bg-[#1e1a2c] border border-amber-400/35 text-amber-200 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
+                  className="w-full min-h-[44px] rounded-xl bg-[#161321]/90 hover:bg-[#1e1a2c] border border-amber-400/35 text-amber-200 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>{t.signInGoogle}</span>
                 </button>
               )}
 
-              <div className="grid grid-cols-2 gap-2.5">
+              {/* 4 Compact Utility Buttons: Chapters, Bestiary, Rankings, Settings */}
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={handleOpenLeaderboard}
-                  className="min-h-[46px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
+                  onClick={() => setChapterMapOpen(true)}
+                  className="min-h-[44px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <Trophy className="w-4 h-4 text-amber-400" />
+                  <MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <span className="truncate">{t.chapterMap}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompendiumOpen(true)}
+                  className="min-h-[44px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                >
+                  <Ghost className="w-4 h-4 text-rose-300 shrink-0" />
+                  <span className="truncate">{t.compendium}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenLeaderboard('allTime')}
+                  className="min-h-[44px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                >
+                  <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
                   <span className="truncate">{t.leaderboard}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
-                  className="min-h-[46px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
+                  className="min-h-[44px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <Settings className="w-4 h-4 text-cyan-300" />
+                  <Settings className="w-4 h-4 text-cyan-300 shrink-0" />
                   <span className="truncate">{t.settings}</span>
                 </button>
               </div>
@@ -1347,7 +1983,7 @@ export default function App() {
         {/* === IN-GAME HUD & BOARD === */}
         {screen !== 'MENU' && (
           <div className="relative z-10 flex-1 flex flex-col justify-between pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            {/* Compact Top HUD Bar (fits comfortably inside 15% sticky cap) */}
+            {/* Compact Top HUD Bar */}
             <header className="px-3 h-12 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-1.5 min-w-0">
                 <button
@@ -1361,11 +1997,15 @@ export default function App() {
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-sm font-bold text-stone-50 leading-tight tabular-nums">
-                    {levelData.config.isBoss && (
+                    {levelData.config.isDaily ? (
+                      <Calendar className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                    ) : levelData.config.isBoss ? (
                       <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    )}
+                    ) : null}
                     <span className="whitespace-nowrap">
-                      {t.level} {levelData.config.level}
+                      {levelData.config.isDaily
+                        ? t.dailyShrine
+                        : `${t.level} ${levelData.config.level}`}
                     </span>
                     <span aria-hidden="true" className="text-stone-600">
                       ·
@@ -1376,7 +2016,11 @@ export default function App() {
                   </div>
                   <div
                     className={`text-[11px] truncate leading-tight ${
-                      levelData.config.isBoss ? 'text-red-400 font-semibold' : 'text-amber-200/75'
+                      levelData.config.isDaily
+                        ? 'text-purple-300 font-semibold'
+                        : levelData.config.isBoss
+                          ? 'text-red-400 font-semibold'
+                          : 'text-amber-200/75'
                     }`}
                   >
                     {levelName}
@@ -1384,7 +2028,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Audio, Language & Quick Actions */}
+              {/* Audio, Language & Settings */}
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
@@ -1429,12 +2073,11 @@ export default function App() {
               </div>
             </header>
 
-            {/* === RITUAL TIMER BAR & LIVE COMBO STREAK HUD === */}
-            <div className="relative px-3 pt-0.5 pb-1 flex items-center gap-2.5 shrink-0">
-              {/* Countdown Timer + Boss Drain / Freeze Ward Progress */}
+            {/* === RITUAL CANDLE TIMER & LIVE COMBO / FEVER HUD === */}
+            <div className="relative px-3 pt-0.5 pb-1 flex items-center gap-2 shrink-0">
               <div
                 key={freezeSnapKey}
-                className={`relative flex-1 flex flex-col gap-1 px-3 py-1.5 rounded-xl border transition-colors ${
+                className={`relative flex-1 flex flex-col gap-1 px-2.5 py-1.5 rounded-xl border transition-colors ${
                   levelData.config.isBoss && bossFreezeRemainingMs > 0
                     ? 'bg-cyan-950/75 border-cyan-300/75 shadow-[0_0_20px_rgba(34,211,238,0.34)] animate-freeze-snap'
                     : isTimerCritical
@@ -1446,9 +2089,14 @@ export default function App() {
                           : 'bg-stone-950/80 border-stone-800/90'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
+                  <RitualCandle
+                    ratio={timerRatio}
+                    urgent={isTimerCritical}
+                    frozen={levelData.config.isBoss && bossFreezeRemainingMs > 0}
+                  />
                   <div
-                    className={`flex items-center gap-1.5 shrink-0 font-mono text-xs font-bold tabular-nums ${
+                    className={`flex items-center gap-1 shrink-0 font-mono text-xs font-bold tabular-nums ${
                       levelData.config.isBoss && bossFreezeRemainingMs > 0
                         ? 'text-cyan-200'
                         : isTimerCritical
@@ -1458,20 +2106,8 @@ export default function App() {
                             : 'text-stone-100'
                     }`}
                   >
-                    {levelData.config.isBoss && bossFreezeRemainingMs > 0 ? (
+                    {levelData.config.isBoss && bossFreezeRemainingMs > 0 && (
                       <Snowflake className="w-3.5 h-3.5 text-cyan-300" />
-                    ) : levelData.config.isBoss ? (
-                      <Skull className="w-3.5 h-3.5 text-rose-400 animate-boss-drain" />
-                    ) : (
-                      <Clock
-                        className={`w-3.5 h-3.5 ${
-                          isTimerCritical
-                            ? 'text-red-400'
-                            : isTimerWarn
-                              ? 'text-amber-400'
-                              : 'text-cyan-300'
-                        }`}
-                      />
                     )}
                     <span>{formattedTimer}</span>
                     {isTimerCritical && !(levelData.config.isBoss && bossFreezeRemainingMs > 0) && (
@@ -1502,7 +2138,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Boss Curse Drain vs. Combo Freeze Ward Sub-Row */}
                 {levelData.config.isBoss && (
                   <div className="flex items-center justify-between gap-2 text-[10px] leading-none tabular-nums">
                     {bossFreezeRemainingMs > 0 ? (
@@ -1519,10 +2154,8 @@ export default function App() {
                       </>
                     ) : (
                       <>
-                        <span className="flex items-center gap-1 font-semibold text-rose-300 whitespace-nowrap">
-                          <span>
-                            {t.bossDrainLabel} x{levelData.config.bossDrainMultiplier}
-                          </span>
+                        <span className="font-semibold text-rose-300 whitespace-nowrap">
+                          {t.bossDrainLabel} x{levelData.config.bossDrainMultiplier}
                         </span>
                         <span className="text-stone-400 whitespace-nowrap">
                           +{levelData.config.matchTimeBonusSec.toFixed(1)}s / Match
@@ -1532,7 +2165,6 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Floating +Time Restored Popups */}
                 {timeGainPopups.map((tg) => (
                   <span
                     key={tg.id}
@@ -1543,56 +2175,62 @@ export default function App() {
                 ))}
               </div>
 
-              {/* Live Fast-Match Combo Streak Meter (x1, x2, x3...) */}
+              {/* Overdrive Fever Badge */}
+              {isFeverActive && (
+                <div className="shrink-0 px-2 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/80 text-amber-200 flex items-center gap-1 shadow-[0_0_16px_rgba(245,158,11,0.45)] animate-combo-pop">
+                  <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+                  <span className="font-display text-[11px] font-bold tracking-wide whitespace-nowrap">
+                    {t.feverLabel}
+                  </span>
+                </div>
+              )}
+
+              {/* Live Combo Streak Meter */}
               {activeCombo >= 1 && (
                 <div
                   key={comboAnimKey}
-                  className={`shrink-0 px-2.5 py-1 rounded-xl border flex flex-col items-center justify-center min-w-[76px] animate-combo-pop ${
-                    activeCombo >= 4
-                      ? 'bg-rose-950/80 border-rose-400/75 shadow-[0_0_18px_rgba(244,63,94,0.4)]'
-                      : activeCombo === 3
-                        ? 'bg-orange-950/80 border-orange-400/70 shadow-[0_0_16px_rgba(251,146,60,0.35)]'
-                        : activeCombo === 2
-                          ? 'bg-amber-950/75 border-amber-400/65 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
-                          : 'bg-cyan-950/70 border-cyan-400/50 shadow-[0_0_12px_rgba(34,211,238,0.22)]'
+                  className={`shrink-0 px-2.5 py-1 rounded-xl border flex flex-col items-center justify-center min-w-[68px] animate-combo-pop ${
+                    activeCombo >= 5
+                      ? 'bg-amber-950/85 border-amber-300/85 shadow-[0_0_18px_rgba(251,191,36,0.45)]'
+                      : activeCombo >= 4
+                        ? 'bg-rose-950/80 border-rose-400/75 shadow-[0_0_18px_rgba(244,63,94,0.4)]'
+                        : activeCombo === 3
+                          ? 'bg-orange-950/80 border-orange-400/70 shadow-[0_0_16px_rgba(251,146,60,0.35)]'
+                          : activeCombo === 2
+                            ? 'bg-amber-950/75 border-amber-400/65 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
+                            : 'bg-cyan-950/70 border-cyan-400/50 shadow-[0_0_12px_rgba(34,211,238,0.22)]'
                   }`}
                 >
                   <div className="flex items-center gap-1 leading-none">
                     <Flame
                       className={`w-3.5 h-3.5 ${
-                        activeCombo >= 4
-                          ? 'text-rose-400'
-                          : activeCombo === 3
-                            ? 'text-orange-400'
-                            : activeCombo === 2
-                              ? 'text-amber-300'
-                              : 'text-cyan-300'
+                        activeCombo >= 5
+                          ? 'text-amber-300'
+                          : activeCombo >= 4
+                            ? 'text-rose-400'
+                            : activeCombo === 3
+                              ? 'text-orange-400'
+                              : activeCombo === 2
+                                ? 'text-amber-300'
+                                : 'text-cyan-300'
                       }`}
                     />
-                    <span
-                      className={`font-display text-sm font-bold tracking-wide tabular-nums ${
-                        activeCombo >= 4
-                          ? 'text-rose-200'
-                          : activeCombo === 3
-                            ? 'text-orange-200'
-                            : activeCombo === 2
-                              ? 'text-amber-200'
-                              : 'text-cyan-200'
-                      }`}
-                    >
+                    <span className="font-display text-sm font-bold tracking-wide tabular-nums text-stone-100">
                       x{activeCombo}
                     </span>
                   </div>
                   <div className="mt-1 w-full h-1 rounded-full bg-black/50 overflow-hidden">
                     <div
                       className={`h-full w-full rounded-full animate-combo-fuse ${
-                        activeCombo >= 4
-                          ? 'bg-rose-400'
-                          : activeCombo === 3
-                            ? 'bg-orange-400'
-                            : activeCombo === 2
-                              ? 'bg-amber-300'
-                              : 'bg-cyan-300'
+                        activeCombo >= 5
+                          ? 'bg-amber-300'
+                          : activeCombo >= 4
+                            ? 'bg-rose-400'
+                            : activeCombo === 3
+                              ? 'bg-orange-400'
+                              : activeCombo === 2
+                                ? 'bg-amber-300'
+                                : 'bg-cyan-300'
                       }`}
                     />
                   </div>
@@ -1600,10 +2238,44 @@ export default function App() {
               )}
             </div>
 
-            {/* Optional Boss or New Mechanic Notice Banner */}
+            {/* Boss Portrait & Phase Strip (on Boss stages) */}
+            {levelData.config.isBoss && (
+              <div className="mx-3 mb-1 px-2.5 py-1.5 rounded-xl bg-[#180c1a]/90 border border-rose-500/35 flex items-center gap-2.5 shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[#0d0814] border border-rose-400/45 p-1 shrink-0">
+                  <TileIcon type={bossPortraitType} className="w-full h-full" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-rose-200 truncate">{levelName}</span>
+                    {bossEnragedPhase >= 1 && (
+                      <span className="font-bold text-amber-300 whitespace-nowrap">
+                        {bossEnragedPhase >= 2 ? t.bossPhaseEnraged : t.bossPhaseWeakening}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-2">
+                    <div className="flex-1 h-1.5 rounded-full bg-stone-900 overflow-hidden">
+                      <div
+                        className="h-full w-full rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-400 transition-transform duration-200"
+                        style={{
+                          transformOrigin: 'left center',
+                          transform: `scaleX(${bossHpRatio})`,
+                        }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-mono text-stone-400 tabular-nums whitespace-nowrap">
+                      {boardTiles.length}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-stone-400 truncate mt-0.5">{bossSkillText}</div>
+                </div>
+              </div>
+            )}
+
+            {/* Contextual Mechanic Banner */}
             {mechanicBanner && (
               <div
-                className={`mx-3 mt-0.5 px-3 py-2 rounded-xl border text-xs text-stone-200 flex items-center justify-between gap-2 ${
+                className={`mx-3 mt-0.5 px-3 py-2 rounded-xl border text-xs text-stone-200 flex items-center justify-between gap-2 shrink-0 ${
                   mechanicBanner === 'boss'
                     ? 'bg-red-950/85 border-rose-400/55 shadow-[0_0_24px_rgba(225,29,72,0.28)] animate-boss-slam'
                     : 'bg-[#181426]/95 border-amber-400/35 animate-fade-in'
@@ -1617,19 +2289,30 @@ export default function App() {
                   >
                     {mechanicBanner === 'boss'
                       ? `${t.bossLevel} (${t.level} ${levelData.config.level})`
-                      : mechanicBanner === 'saiSin'
-                        ? t.saiSinTitle
-                        : t.shadowTitle}
+                      : mechanicBanner === 'cursed'
+                        ? t.cursedTitle
+                        : mechanicBanner === 'saiSin'
+                          ? t.saiSinTitle
+                          : t.shadowTitle}
                     :
                   </span>
                   <span className="text-stone-200">
                     {mechanicBanner === 'boss'
                       ? t.bossIntroTip
-                      : mechanicBanner === 'saiSin'
-                        ? t.saiSinDesc
-                        : t.shadowDesc}
+                      : mechanicBanner === 'cursed'
+                        ? t.cursedDesc
+                        : mechanicBanner === 'saiSin'
+                          ? t.saiSinDesc
+                          : t.shadowDesc}
                   </span>
                 </div>
+              </div>
+            )}
+
+            {/* Live Event Toast (Holy Seal, Mirage Shatter, Krasue Roam, Fever, Boss Curse) */}
+            {eventToast && (
+              <div className="pointer-events-none mx-auto mt-0.5 px-3 py-1 rounded-lg bg-[#1c132b]/95 border border-amber-400/45 text-[11px] font-semibold text-amber-200 shadow-md animate-fade-in shrink-0">
+                {eventToast}
               </div>
             )}
 
@@ -1638,6 +2321,15 @@ export default function App() {
               ref={boardStageRef}
               className="relative flex-1 w-full flex items-center justify-center overflow-hidden px-2 py-1"
             >
+              {/* Drifting Ambient Shrine Mist */}
+              <div
+                className="pointer-events-none absolute inset-0 animate-mist-drift"
+                style={{
+                  background:
+                    'radial-gradient(ellipse at 30% 40%, rgba(139, 92, 246, 0.08), transparent 60%), radial-gradient(ellipse at 70% 65%, rgba(34, 211, 238, 0.06), transparent 60%)',
+                }}
+              />
+
               <div
                 className={`relative ${isSwirling ? 'animate-spirit-swirl' : ''}`}
                 style={{
@@ -1646,10 +2338,15 @@ export default function App() {
                 }}
               >
                 {renderedBoardTiles.map(({ tile, covered, playable }) => {
-                  const accent = TILE_ACCENT_COLORS[tile.type];
                   const isHiddenShadow = tile.shadow && !tile.revealed;
+                  const displayType = !isHiddenShadow && tile.mirageType ? tile.mirageType : tile.type;
+                  const accent = TILE_ACCENT_COLORS[displayType];
                   const isUnbinding = unboundFlashIds.has(tile.id);
                   const isRevealing = revealedFlashIds.has(tile.id);
+                  const isShroudedFlash = shroudedFlashIds.has(tile.id);
+                  const isSwappedFlash = swappedFlashIds.has(tile.id);
+                  const isCursedActive = tile.cursed && !isHiddenShadow;
+                  const isMirageActive = Boolean(tile.mirageType) && !isHiddenShadow;
 
                   return (
                     <button
@@ -1661,14 +2358,14 @@ export default function App() {
                       type="button"
                       onClick={() => handleTileTap(tile)}
                       disabled={!playable}
-                      aria-label={isHiddenShadow ? t.shadowTitle : t.tiles[tile.type]}
+                      aria-label={isHiddenShadow ? t.shadowTitle : t.tiles[displayType]}
                       className={`absolute rounded-xl flex items-center justify-center transition-[transform,filter,opacity] duration-150 select-none ${
                         playable
                           ? 'cursor-pointer active:scale-95 hover:brightness-110'
                           : 'cursor-default'
                       } ${isRevealing ? 'animate-shadow-unveil' : ''} ${
                         isEnteringBoard ? 'animate-tile-enter' : ''
-                      }`}
+                      } ${isCursedActive && playable ? 'animate-cursed-pulse' : ''}`}
                       style={{
                         width: `${tilePx - 3}px`,
                         height: `${tilePx + 2}px`,
@@ -1677,10 +2374,16 @@ export default function App() {
                         zIndex: tile.layer * 100 + tile.row,
                         background: isHiddenShadow
                           ? 'linear-gradient(180deg, #1b132b 0%, #0f0a1a 100%)'
-                          : 'linear-gradient(180deg, #272038 0%, #171324 58%, #100c18 100%)',
-                        borderTop: playable
-                          ? `1.5px solid ${accent.rim}aa`
-                          : '1px solid rgba(120,113,108,0.22)',
+                          : isCursedActive
+                            ? 'linear-gradient(180deg, #3a1420 0%, #200b14 58%, #14060d 100%)'
+                            : 'linear-gradient(180deg, #272038 0%, #171324 58%, #100c18 100%)',
+                        borderTop: isCursedActive
+                          ? '1.5px solid rgba(248,113,113,0.95)'
+                          : isMirageActive && playable
+                            ? '1.5px solid rgba(192,132,252,0.9)'
+                            : playable
+                              ? `1.5px solid ${accent.rim}aa`
+                              : '1px solid rgba(120,113,108,0.22)',
                         borderLeft: playable
                           ? '1px solid rgba(255,255,255,0.16)'
                           : '1px solid rgba(87,83,78,0.18)',
@@ -1700,10 +2403,8 @@ export default function App() {
                             : 'none',
                       }}
                     >
-                      {/* Inner dark temple wood inset bevel */}
                       <div className="w-full h-full p-1.5 flex items-center justify-center relative overflow-hidden rounded-[10px]">
                         {isHiddenShadow ? (
-                          /* Shrouded Shadow Tile face-down mist sigil */
                           <div className="w-full h-full flex items-center justify-center relative">
                             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(139,92,246,0.25),transparent_70%)]" />
                             <svg
@@ -1721,10 +2422,39 @@ export default function App() {
                             </svg>
                           </div>
                         ) : (
-                          <TileIcon type={tile.type} className="w-full h-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]" />
+                          <TileIcon
+                            type={displayType}
+                            className="w-full h-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]"
+                          />
                         )}
 
-                        {/* Sai Sin Sacred White Thread Overlay (Levels 6+) */}
+                        {/* Cursed Tile Countdown Badge */}
+                        {isCursedActive && (
+                          <span className="pointer-events-none absolute top-0.5 right-0.5 px-1 rounded bg-red-600/95 text-[9px] font-mono font-extrabold text-white leading-tight shadow">
+                            {Math.max(1, Math.ceil(tile.cursedMs / 1000))}
+                          </span>
+                        )}
+
+                        {/* Mirage Cracked-Mirror Overlay */}
+                        {isMirageActive && (
+                          <svg
+                            viewBox="0 0 60 64"
+                            className="pointer-events-none absolute inset-0 w-full h-full"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M10 4 L28 24 L18 42 L34 60 M48 8 L30 28 L44 48"
+                              stroke="#e9d5ff"
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                              opacity="0.82"
+                            />
+                            <circle cx="14" cy="14" r="2.5" fill="#c084fc" opacity="0.85" />
+                          </svg>
+                        )}
+
+                        {/* Sai Sin Sacred White Thread Overlay */}
                         {tile.bound && (
                           <svg
                             viewBox="0 0 60 64"
@@ -1750,9 +2480,14 @@ export default function App() {
                           </svg>
                         )}
 
-                        {/* Unbind crystalline flash */}
                         {isUnbinding && (
                           <div className="pointer-events-none absolute inset-0 rounded-lg border-2 border-amber-200 bg-white/30 animate-unbind-flash" />
+                        )}
+                        {isShroudedFlash && (
+                          <div className="pointer-events-none absolute inset-0 rounded-lg border-2 border-purple-400 bg-purple-700/35 animate-unbind-flash" />
+                        )}
+                        {isSwappedFlash && (
+                          <div className="pointer-events-none absolute inset-0 rounded-lg border-2 border-cyan-300 bg-cyan-400/20 animate-unbind-flash" />
                         )}
                       </div>
                     </button>
@@ -1761,9 +2496,8 @@ export default function App() {
               </div>
             </main>
 
-            {/* === BOTTOM THUMB ZONE: 7-SLOT ALTAR TRAY + 3 POWER-UPS === */}
-            <footer className="px-3 pt-1 space-y-2.5 shrink-0">
-              {/* Non-hue-only Danger State label when 5+ slots full */}
+            {/* === BOTTOM THUMB ZONE: 7-SLOT ALTAR TRAY + 4 ACTIONS (WITH SPIRIT POCKET) === */}
+            <footer className="px-3 pt-1 space-y-2 shrink-0">
               <div className="h-4 flex items-center justify-between px-1 text-[11px] tabular-nums">
                 <span className={isDangerTray ? 'text-red-400 font-semibold' : 'text-stone-500'}>
                   {isDangerTray ? `⚠ ${t.dangerWarning}` : ''}
@@ -1778,10 +2512,11 @@ export default function App() {
                 className={`relative rounded-2xl bg-[#120e1c]/95 p-2 border transition-colors ${
                   isDangerTray
                     ? 'animate-danger-pulse border-red-500'
-                    : 'border-amber-500/25 shadow-[inset_0_2px_12px_rgba(0,0,0,0.85),0_8px_24px_rgba(0,0,0,0.7)]'
+                    : isFeverActive
+                      ? 'animate-fever-glow border-amber-400'
+                      : 'border-amber-500/25 shadow-[inset_0_2px_12px_rgba(0,0,0,0.85),0_8px_24px_rgba(0,0,0,0.7)]'
                 }`}
               >
-                {/* 7 Carved Slot Wells */}
                 <div className="relative grid grid-cols-7 gap-1">
                   {Array.from({ length: MAX_TRAY_SLOTS }).map((_, idx) => (
                     <div
@@ -1793,7 +2528,6 @@ export default function App() {
                     />
                   ))}
 
-                  {/* Sliding Tray Tiles Layer (GPU transform translate3d for smooth slot sliding!) */}
                   <div className="pointer-events-none absolute inset-0">
                     {tray.map((item, idx) => {
                       const isFlying = flyingIdSet.has(item.id);
@@ -1835,21 +2569,21 @@ export default function App() {
                 </div>
               </div>
 
-              {/* 3 Reskinned Thai Horror Power-Up Buttons */}
-              <div className="grid grid-cols-3 gap-2">
+              {/* 4-Column Power-Ups & 8th Spirit Pocket */}
+              <div className="grid grid-cols-4 gap-1.5">
                 <button
                   type="button"
                   onClick={handleRewind}
                   disabled={progress.rewindCount <= 0 || tray.length === 0 || screen !== 'PLAYING'}
-                  className="min-h-[52px] rounded-xl bg-[#161224] hover:bg-[#1e1830] disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/30 px-2 py-1.5 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer"
+                  className="min-h-[54px] rounded-xl bg-[#161224] hover:bg-[#1e1830] disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/30 px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-amber-300">
-                    <RotateCcw className="w-4 h-4" />
+                  <div className="flex items-center gap-1 text-amber-300">
+                    <RotateCcw className="w-3.5 h-3.5" />
                     <span className="font-mono text-xs font-bold tabular-nums">
                       {progress.rewindCount}
                     </span>
                   </div>
-                  <span className="text-[11px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
+                  <span className="text-[10px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
                     {t.rewind}
                   </span>
                 </button>
@@ -1860,15 +2594,15 @@ export default function App() {
                   disabled={
                     progress.shuffleCount <= 0 || boardTiles.length < 2 || screen !== 'PLAYING'
                   }
-                  className="min-h-[52px] rounded-xl bg-[#161224] hover:bg-[#1e1830] disabled:opacity-40 disabled:cursor-not-allowed border border-cyan-500/30 px-2 py-1.5 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer"
+                  className="min-h-[54px] rounded-xl bg-[#161224] hover:bg-[#1e1830] disabled:opacity-40 disabled:cursor-not-allowed border border-cyan-500/30 px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-cyan-300">
-                    <Wind className="w-4 h-4" />
+                  <div className="flex items-center gap-1 text-cyan-300">
+                    <Wind className="w-3.5 h-3.5" />
                     <span className="font-mono text-xs font-bold tabular-nums">
                       {progress.shuffleCount}
                     </span>
                   </div>
-                  <span className="text-[11px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
+                  <span className="text-[10px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
                     {t.spiritWind}
                   </span>
                 </button>
@@ -1877,24 +2611,82 @@ export default function App() {
                   type="button"
                   onClick={handleThirdEye}
                   disabled={progress.thirdEyeCount <= 0 || !canUseThirdEye || screen !== 'PLAYING'}
-                  className="min-h-[52px] rounded-xl bg-[#161224] hover:bg-[#1e1830] disabled:opacity-40 disabled:cursor-not-allowed border border-purple-500/35 px-2 py-1.5 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer"
+                  className="min-h-[54px] rounded-xl bg-[#161224] hover:bg-[#1e1830] disabled:opacity-40 disabled:cursor-not-allowed border border-purple-500/35 px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-purple-300">
-                    <Eye className="w-4 h-4" />
+                  <div className="flex items-center gap-1 text-purple-300">
+                    <Eye className="w-3.5 h-3.5" />
                     <span className="font-mono text-xs font-bold tabular-nums">
                       {progress.thirdEyeCount}
                     </span>
                   </div>
-                  <span className="text-[11px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
+                  <span className="text-[10px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
                     {t.thirdEye}
                   </span>
+                </button>
+
+                {/* 8th Spirit Pocket */}
+                <button
+                  type="button"
+                  onClick={handlePocketToggle}
+                  disabled={
+                    screen !== 'PLAYING' ||
+                    (pocketTile === null && (progress.pocketCount <= 0 || tray.length === 0)) ||
+                    (pocketTile !== null && tray.length >= MAX_TRAY_SLOTS)
+                  }
+                  className={`min-h-[54px] rounded-xl px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer border disabled:opacity-40 disabled:cursor-not-allowed ${
+                    pocketTile !== null
+                      ? 'bg-emerald-950/75 hover:bg-emerald-900/75 border-emerald-400/70 shadow-[0_0_14px_rgba(16,185,129,0.32)]'
+                      : 'bg-[#161224] hover:bg-[#1e1830] border-emerald-500/30'
+                  }`}
+                >
+                  {pocketTile !== null ? (
+                    <>
+                      <div className="w-5 h-5 flex items-center justify-center">
+                        <TileIcon type={pocketTile.type} className="w-full h-full" />
+                      </div>
+                      <span className="text-[10px] font-bold text-emerald-200 whitespace-nowrap truncate max-w-full">
+                        {t.pocketReleaseHint}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-1 text-emerald-300">
+                        <Archive className="w-3.5 h-3.5" />
+                        <span className="font-mono text-xs font-bold tabular-nums">
+                          {progress.pocketCount}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
+                        {t.spiritPocket}
+                      </span>
+                    </>
+                  )}
                 </button>
               </div>
             </footer>
           </div>
         )}
 
-        {/* === FIXED ANIMATION OVERLAYS (Flying Arc Tiles, Spirit Particles, Floating Combos) === */}
+        {/* === JUMPSCARE HORROR FLASH OVERLAY === */}
+        {jumpscareFlash && (
+          <div
+            key={jumpscareFlash.key}
+            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center animate-jumpscare-overlay"
+            style={{
+              background:
+                'radial-gradient(circle at center, rgba(185,28,28,0.45) 0%, rgba(10,4,14,0.86) 72%)',
+            }}
+          >
+            <div className="w-44 h-44 flex items-center justify-center">
+              <TileIcon
+                type={jumpscareFlash.kind}
+                className="w-full h-full drop-shadow-[0_0_40px_rgba(239,68,68,0.95)]"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* === FIXED ANIMATION OVERLAYS === */}
         <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
           {flyingTiles.map((f) => {
             const accent = TILE_ACCENT_COLORS[f.type];
@@ -1993,7 +2785,7 @@ export default function App() {
           ))}
         </div>
 
-        {/* === NON-INTRUSIVE BOTTOM BANNERS (Auto-Update, Offline, Auth Sync Toast) === */}
+        {/* === NON-INTRUSIVE STATUS TOASTS & BANNERS === */}
         {authToast && (
           <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-cyan-950/95 border border-cyan-400/50 text-xs font-semibold text-cyan-200 shadow-lg whitespace-nowrap animate-fade-in">
             {authToast}
@@ -2024,10 +2816,17 @@ export default function App() {
             lang={lang}
             level={levelData.config.level}
             isBoss={levelData.config.isBoss}
+            isDaily={levelData.config.isDaily}
+            stars={earnedStars}
             rewardText={rewardSummary}
             timeRemainingSec={Math.ceil(timeRemainingMs / 1000)}
+            clearTimeMs={clearTimeMs}
             maxCombo={maxCombo}
             onNextLevel={() => void attemptStartLevel(levelData.config.level + 1)}
+            onOpenDailyRankings={() => {
+              setScreen('MENU');
+              handleOpenLeaderboard('daily');
+            }}
             onMenu={() => setScreen('MENU')}
           />
         )}
@@ -2038,6 +2837,7 @@ export default function App() {
             reason={gameOverReason}
             level={levelData.config.level}
             isBoss={levelData.config.isBoss}
+            isDaily={levelData.config.isDaily}
             fallbackLevel={Math.max(1, levelData.config.level - 5)}
             rewindCount={progress.rewindCount}
             thirdEyeCount={progress.thirdEyeCount}
@@ -2045,11 +2845,13 @@ export default function App() {
             onRescueRewind={handleRewind}
             onRescueThirdEye={handleThirdEye}
             onRetry={() =>
-              void attemptStartLevel(
-                levelData.config.isBoss
-                  ? Math.max(1, levelData.config.level - 5)
-                  : levelData.config.level
-              )
+              levelData.config.isDaily
+                ? void attemptStartDailyShrine()
+                : void attemptStartLevel(
+                    levelData.config.isBoss
+                      ? Math.max(1, levelData.config.level - 5)
+                      : levelData.config.level
+                  )
             }
             onMenu={() => setScreen('MENU')}
           />
@@ -2058,14 +2860,36 @@ export default function App() {
         {leaderboardOpen && (
           <LeaderboardModal
             lang={lang}
+            activeTab={leaderboardTab}
+            dailyDateKey={todayDateKey}
             rows={leaderboardRows}
+            dailyRows={dailyRows}
             loading={leaderboardLoading}
             error={leaderboardError}
             isOnline={isOnline}
             currentUser={currentUser}
+            onChangeTab={handleChangeLeaderboardTab}
             onSignIn={() => void handleGoogleSignIn()}
             onRefresh={() => void loadLeaderboard()}
             onClose={() => setLeaderboardOpen(false)}
+          />
+        )}
+
+        {compendiumOpen && (
+          <CompendiumModal
+            lang={lang}
+            progress={progress}
+            onClose={() => setCompendiumOpen(false)}
+          />
+        )}
+
+        {chapterMapOpen && (
+          <ChapterMapModal
+            lang={lang}
+            progress={progress}
+            onSelectLevel={(lvl) => void attemptStartLevel(lvl)}
+            onClaimChapterChest={handleClaimChapterChest}
+            onClose={() => setChapterMapOpen(false)}
           />
         )}
 

@@ -22,13 +22,14 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   where,
   writeBatch,
   type Firestore,
   type Timestamp,
 } from 'firebase/firestore';
 import firebaseAppletConfig from '../firebase-applet-config.json';
-import { GHOST_BADGES, type GhostBadge } from './tileArt';
+import { ALL_TILE_TYPES, GHOST_BADGES, type GhostBadge, type TileType } from './tileArt';
 import type { Lang } from './i18n';
 
 // Clearly documented Firebase configuration loaded from provisioned config
@@ -132,15 +133,24 @@ async function testConnection(): Promise<void> {
 }
 void testConnection();
 
+export type BanishedCounts = Record<TileType, number>;
+
 export interface PlayerProgress {
   displayName: string;
   avatarBadge: GhostBadge;
   highestLevel: number;
   currentLevel: number;
   totalClears: number;
+  totalStars: number;
   rewindCount: number;
   shuffleCount: number;
   thirdEyeCount: number;
+  pocketCount: number;
+  banishedCounts: BanishedCounts;
+  levelStars: Record<string, number>;
+  claimedChapters: number[];
+  dailyBestDate: string;
+  dailyBestTimeMs: number;
   musicEnabled: boolean;
   sfxEnabled: boolean;
   lang: Lang;
@@ -156,7 +166,36 @@ export interface LeaderboardRow {
   updatedAtMs: number;
 }
 
+export interface DailyLeaderboardRow {
+  uid: string;
+  dateKey: string;
+  displayName: string;
+  avatarBadge: GhostBadge;
+  photoURL: string;
+  clearTimeMs: number;
+  maxCombo: number;
+  stars: number;
+  updatedAtMs: number;
+}
+
 const LOCAL_PROGRESS_KEY = 'spirit_tiles_progress_v1';
+
+export function createEmptyBanishedCounts(): BanishedCounts {
+  return {
+    krasue: 0,
+    phitakhon: 0,
+    kuman: 0,
+    sanphraphum: 0,
+    yant: 0,
+    lotus: 0,
+    incense: 0,
+    lantern: 0,
+    mirror: 0,
+    kris: 0,
+    betel: 0,
+    crow: 0,
+  };
+}
 
 export function getDefaultProgress(lang: Lang): PlayerProgress {
   return {
@@ -165,9 +204,16 @@ export function getDefaultProgress(lang: Lang): PlayerProgress {
     highestLevel: 1,
     currentLevel: 1,
     totalClears: 0,
+    totalStars: 0,
     rewindCount: 3,
     shuffleCount: 2,
     thirdEyeCount: 2,
+    pocketCount: 2,
+    banishedCounts: createEmptyBanishedCounts(),
+    levelStars: {},
+    claimedChapters: [],
+    dailyBestDate: '',
+    dailyBestTimeMs: 0,
     musicEnabled: true,
     sfxEnabled: true,
     lang,
@@ -199,21 +245,98 @@ function sanitizePhotoURL(url: unknown): string {
   return trimmed;
 }
 
+function sanitizeDateKey(val: unknown): string {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim().slice(0, 16);
+  return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(trimmed) ? trimmed : '';
+}
+
+function sanitizeBanishedCounts(raw: unknown): BanishedCounts {
+  const base = createEmptyBanishedCounts();
+  if (!raw || typeof raw !== 'object') return base;
+  const obj = raw as Record<string, unknown>;
+  for (const t of ALL_TILE_TYPES) {
+    base[t] = clampInt(obj[t], 0, 1000000, 0);
+  }
+  return base;
+}
+
+function sanitizeLevelStars(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .filter(([k]) => /^[1-9][0-9]{0,3}$/.test(k))
+    .slice(0, 500);
+  for (const [k, v] of entries) {
+    out[k] = clampInt(v, 1, 3, 1);
+  }
+  return out;
+}
+
+function sanitizeClaimedChapters(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<number>();
+  for (const item of raw) {
+    const ch = clampInt(item, 1, 999, 0);
+    if (ch >= 1) seen.add(ch);
+    if (seen.size >= 50) break;
+  }
+  return Array.from(seen).sort((a, b) => a - b);
+}
+
+export function computeTotalStars(levelStars: Record<string, number>): number {
+  let sum = 0;
+  for (const val of Object.values(levelStars)) {
+    sum += clampInt(val, 0, 3, 0);
+  }
+  return Math.min(50000, sum);
+}
+
+export function mergeBanishedCounts(a: BanishedCounts, b: BanishedCounts): BanishedCounts {
+  const merged = createEmptyBanishedCounts();
+  for (const t of ALL_TILE_TYPES) {
+    merged[t] = Math.max(a[t] ?? 0, b[t] ?? 0);
+  }
+  return merged;
+}
+
+export function mergeLevelStars(
+  a: Record<string, number>,
+  b: Record<string, number>
+): Record<string, number> {
+  const merged: Record<string, number> = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    merged[k] = Math.max(merged[k] ?? 0, v);
+  }
+  return sanitizeLevelStars(merged);
+}
+
 export function loadLocalProgress(defaultLang: Lang): PlayerProgress {
   const defaults = getDefaultProgress(defaultLang);
   try {
     const raw = localStorage.getItem(LOCAL_PROGRESS_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
+    const levelStars = sanitizeLevelStars(parsed.levelStars);
     return {
       displayName: sanitizeDisplayName(parsed.displayName, defaults.displayName),
       avatarBadge: sanitizeBadge(parsed.avatarBadge),
       highestLevel: clampInt(parsed.highestLevel, 1, 9999, defaults.highestLevel),
       currentLevel: clampInt(parsed.currentLevel, 1, 9999, defaults.currentLevel),
       totalClears: clampInt(parsed.totalClears, 0, 1000000, defaults.totalClears),
+      totalStars: Math.max(
+        computeTotalStars(levelStars),
+        clampInt(parsed.totalStars, 0, 50000, 0)
+      ),
       rewindCount: clampInt(parsed.rewindCount, 0, 999, defaults.rewindCount),
       shuffleCount: clampInt(parsed.shuffleCount, 0, 999, defaults.shuffleCount),
       thirdEyeCount: clampInt(parsed.thirdEyeCount, 0, 999, defaults.thirdEyeCount),
+      pocketCount: clampInt(parsed.pocketCount, 0, 999, defaults.pocketCount),
+      banishedCounts: sanitizeBanishedCounts(parsed.banishedCounts),
+      levelStars,
+      claimedChapters: sanitizeClaimedChapters(parsed.claimedChapters),
+      dailyBestDate: sanitizeDateKey(parsed.dailyBestDate),
+      dailyBestTimeMs: clampInt(parsed.dailyBestTimeMs, 0, 3600000, 0),
       musicEnabled: typeof parsed.musicEnabled === 'boolean' ? parsed.musicEnabled : defaults.musicEnabled,
       sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : defaults.sfxEnabled,
       lang: parsed.lang === 'th' || parsed.lang === 'en' ? parsed.lang : defaultLang,
@@ -256,7 +379,7 @@ export async function signOutUser(): Promise<void> {
 
 /**
  * Merge local Guest/Demo progress with Firestore profile on sign-in,
- * ALWAYS keeping whichever highestLevel is higher, then save to /users/{uid} and /leaderboard/{uid}.
+ * ALWAYS keeping whichever highestLevel, stars, and compendium stats are greater.
  */
 export async function mergeAndSyncCloudProgress(
   user: User,
@@ -265,7 +388,6 @@ export async function mergeAndSyncCloudProgress(
   if (!db) return localProgress;
 
   const userPath = `users/${user.uid}`;
-  const lbPath = `leaderboard/${user.uid}`;
   const userRef = doc(db, 'users', user.uid);
   const lbRef = doc(db, 'leaderboard', user.uid);
 
@@ -287,7 +409,6 @@ export async function mergeAndSyncCloudProgress(
       existingLbDoc = lbSnap.data() as Record<string, unknown>;
     }
   } catch (err) {
-    // Leaderboard doc may not exist yet; log only if unexpected
     console.warn('Leaderboard doc lookup warning:', err);
   }
 
@@ -303,6 +424,34 @@ export async function mergeAndSyncCloudProgress(
   const mergedCurrent = Math.max(localProgress.currentLevel, remoteCurrent, mergedHighest);
   const mergedClears = Math.max(localProgress.totalClears, remoteClears);
 
+  const remoteBanished = sanitizeBanishedCounts(existingUserDoc?.banishedCounts);
+  const mergedBanished = mergeBanishedCounts(localProgress.banishedCounts, remoteBanished);
+
+  const remoteStarsMap = sanitizeLevelStars(existingUserDoc?.levelStars);
+  const mergedStarsMap = mergeLevelStars(localProgress.levelStars, remoteStarsMap);
+
+  const remoteChapters = sanitizeClaimedChapters(existingUserDoc?.claimedChapters);
+  const mergedChapters = Array.from(
+    new Set([...localProgress.claimedChapters, ...remoteChapters])
+  )
+    .sort((a, b) => a - b)
+    .slice(0, 50);
+
+  const localDate = sanitizeDateKey(localProgress.dailyBestDate);
+  const remoteDate = sanitizeDateKey(existingUserDoc?.dailyBestDate);
+  let mergedDailyDate = localDate;
+  let mergedDailyTime = localProgress.dailyBestTimeMs;
+  const remoteDailyTime = clampInt(existingUserDoc?.dailyBestTimeMs, 0, 3600000, 0);
+
+  if (remoteDate > localDate) {
+    mergedDailyDate = remoteDate;
+    mergedDailyTime = remoteDailyTime;
+  } else if (remoteDate && remoteDate === localDate) {
+    if (mergedDailyTime === 0 || (remoteDailyTime > 0 && remoteDailyTime < mergedDailyTime)) {
+      mergedDailyTime = remoteDailyTime;
+    }
+  }
+
   const preferredName =
     existingUserDoc && typeof existingUserDoc.displayName === 'string' && existingUserDoc.displayName.trim()
       ? sanitizeDisplayName(existingUserDoc.displayName)
@@ -316,6 +465,11 @@ export async function mergeAndSyncCloudProgress(
     highestLevel: mergedHighest,
     currentLevel: clampInt(mergedCurrent, 1, 9999, mergedHighest),
     totalClears: mergedClears,
+    totalStars: Math.max(
+      computeTotalStars(mergedStarsMap),
+      localProgress.totalStars,
+      existingUserDoc ? clampInt(existingUserDoc.totalStars, 0, 50000, 0) : 0
+    ),
     rewindCount: Math.max(
       localProgress.rewindCount,
       existingUserDoc ? clampInt(existingUserDoc.rewindCount, 0, 999, 3) : 3
@@ -328,6 +482,15 @@ export async function mergeAndSyncCloudProgress(
       localProgress.thirdEyeCount,
       existingUserDoc ? clampInt(existingUserDoc.thirdEyeCount, 0, 999, 2) : 2
     ),
+    pocketCount: Math.max(
+      localProgress.pocketCount,
+      existingUserDoc ? clampInt(existingUserDoc.pocketCount, 0, 999, 2) : 2
+    ),
+    banishedCounts: mergedBanished,
+    levelStars: mergedStarsMap,
+    claimedChapters: mergedChapters,
+    dailyBestDate: mergedDailyDate,
+    dailyBestTimeMs: mergedDailyTime,
     musicEnabled: localProgress.musicEnabled,
     sfxEnabled: localProgress.sfxEnabled,
     lang: localProgress.lang,
@@ -355,13 +518,11 @@ export async function writeCloudProgress(
   let userCreatedAt = existingUserCreatedAt;
   let lbCreatedAt = existingLbCreatedAt;
 
-  // If caller didn't pass existing timestamps, check once so immutable createdAt is preserved on update
   if (userCreatedAt === undefined || lbCreatedAt === undefined) {
     try {
       const [uSnap, lSnap] = await Promise.all([getDoc(userRef), getDoc(lbRef)]);
       if (uSnap.exists()) {
         userCreatedAt = uSnap.data().createdAt;
-        // Never allow highestLevel regression against rules
         const remoteHighest = clampInt(uSnap.data().highestLevel, 1, 9999, 1);
         progress = { ...progress, highestLevel: Math.max(progress.highestLevel, remoteHighest) };
       }
@@ -386,6 +547,11 @@ export async function writeCloudProgress(
   const highestLevel = clampInt(progress.highestLevel, 1, 9999, 1);
   const currentLevel = clampInt(progress.currentLevel, 1, 9999, 1);
   const totalClears = clampInt(progress.totalClears, 0, 1000000, 0);
+  const levelStars = sanitizeLevelStars(progress.levelStars);
+  const totalStars = Math.max(
+    computeTotalStars(levelStars),
+    clampInt(progress.totalStars, 0, 50000, 0)
+  );
 
   const userPayload = {
     uid: user.uid,
@@ -394,9 +560,16 @@ export async function writeCloudProgress(
     highestLevel,
     currentLevel,
     totalClears,
+    totalStars,
     rewindCount: clampInt(progress.rewindCount, 0, 999, 0),
     shuffleCount: clampInt(progress.shuffleCount, 0, 999, 0),
     thirdEyeCount: clampInt(progress.thirdEyeCount, 0, 999, 0),
+    pocketCount: clampInt(progress.pocketCount, 0, 999, 0),
+    banishedCounts: sanitizeBanishedCounts(progress.banishedCounts),
+    levelStars,
+    claimedChapters: sanitizeClaimedChapters(progress.claimedChapters),
+    dailyBestDate: sanitizeDateKey(progress.dailyBestDate),
+    dailyBestTimeMs: clampInt(progress.dailyBestTimeMs, 0, 3600000, 0),
     musicEnabled: Boolean(progress.musicEnabled),
     sfxEnabled: Boolean(progress.sfxEnabled),
     lang: progress.lang === 'th' ? 'th' : 'en',
@@ -422,6 +595,58 @@ export async function writeCloudProgress(
     await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `users/${user.uid} & leaderboard/${user.uid}`);
+  }
+}
+
+/**
+ * Submit or improve a Daily Cursed Shrine speedrun score on /dailyLeaderboard/{dateKey_uid}.
+ */
+export async function submitDailyLeaderboardRun(
+  user: User,
+  progress: PlayerProgress,
+  dateKey: string,
+  clearTimeMs: number,
+  maxCombo: number,
+  stars: number
+): Promise<void> {
+  if (!db) return;
+  const cleanDate = sanitizeDateKey(dateKey);
+  if (!cleanDate) return;
+
+  const entryId = `${cleanDate}_${user.uid}`;
+  const path = `dailyLeaderboard/${entryId}`;
+  const ref = doc(db, 'dailyLeaderboard', entryId);
+  const clampedTime = clampInt(clearTimeMs, 1000, 3600000, 60000);
+  const clampedCombo = clampInt(maxCombo, 1, 999, 1);
+  const clampedStars = clampInt(stars, 1, 3, 1);
+
+  try {
+    const existingSnap = await getDoc(ref);
+    let createdAt: unknown = serverTimestamp();
+    if (existingSnap.exists()) {
+      const prev = existingSnap.data();
+      createdAt = prev.createdAt || serverTimestamp();
+      const prevTime = clampInt(prev.clearTimeMs, 1000, 3600000, 3600000);
+      if (clampedTime > prevTime) {
+        // Never overwrite a faster existing daily speedrun
+        return;
+      }
+    }
+
+    await setDoc(ref, {
+      uid: user.uid,
+      dateKey: cleanDate,
+      displayName: sanitizeDisplayName(progress.displayName, user.displayName || 'Spirit Hunter'),
+      avatarBadge: sanitizeBadge(progress.avatarBadge),
+      photoURL: sanitizePhotoURL(user.photoURL || ''),
+      clearTimeMs: clampedTime,
+      maxCombo: clampedCombo,
+      stars: clampedStars,
+      createdAt,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
 
@@ -456,7 +681,6 @@ export async function fetchTop50Leaderboard(): Promise<LeaderboardRow[]> {
       });
     });
 
-    // Exact tie-breaker: highestLevel DESC, earliest updatedAt ASC
     rows.sort((a, b) => {
       if (b.highestLevel !== a.highestLevel) return b.highestLevel - a.highestLevel;
       return a.updatedAtMs - b.updatedAtMs;
@@ -465,5 +689,50 @@ export async function fetchTop50Leaderboard(): Promise<LeaderboardRow[]> {
     return rows.slice(0, 50);
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, lbPath);
+  }
+}
+
+/**
+ * Fetch Top 50 Daily Cursed Shrine speedrun rankings for a given UTC YYYY-MM-DD date.
+ */
+export async function fetchDailyLeaderboard(dateKey: string): Promise<DailyLeaderboardRow[]> {
+  if (!db) return [];
+  const cleanDate = sanitizeDateKey(dateKey);
+  if (!cleanDate) return [];
+  const path = 'dailyLeaderboard';
+  try {
+    const q = query(
+      collection(db, path),
+      where('dateKey', '==', cleanDate),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    const rows: DailyLeaderboardRow[] = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data();
+      const ts = d.updatedAt as Timestamp | undefined;
+      const updatedAtMs = ts && typeof ts.toMillis === 'function' ? ts.toMillis() : Number.MAX_SAFE_INTEGER;
+      rows.push({
+        uid: String(d.uid || docSnap.id),
+        dateKey: cleanDate,
+        displayName: sanitizeDisplayName(d.displayName),
+        avatarBadge: sanitizeBadge(d.avatarBadge),
+        photoURL: sanitizePhotoURL(d.photoURL),
+        clearTimeMs: clampInt(d.clearTimeMs, 1000, 3600000, 60000),
+        maxCombo: clampInt(d.maxCombo, 1, 999, 1),
+        stars: clampInt(d.stars, 1, 3, 1),
+        updatedAtMs,
+      });
+    });
+
+    rows.sort((a, b) => {
+      if (a.clearTimeMs !== b.clearTimeMs) return a.clearTimeMs - b.clearTimeMs;
+      if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
+      return a.updatedAtMs - b.updatedAtMs;
+    });
+
+    return rows.slice(0, 50);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
   }
 }

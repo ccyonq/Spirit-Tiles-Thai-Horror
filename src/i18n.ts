@@ -1,3 +1,5 @@
+import type { TileType } from './tileArt';
+
 export type Lang = 'en' | 'th';
 
 const LANG_STORAGE_KEY = 'spirit_tiles_lang';
@@ -23,6 +25,12 @@ export function saveLang(lang: Lang): void {
   }
 }
 
+export interface SpiritLoreEntry {
+  title: string;
+  danger: string;
+  lore: string;
+}
+
 export interface TranslationDict {
   appTitle: string;
   appSubtitle: string;
@@ -36,6 +44,16 @@ export interface TranslationDict {
   leaderboard: string;
   settings: string;
   howToPlay: string;
+  compendium: string;
+  compendiumSub: string;
+  chapterMap: string;
+  chapterMapSub: string;
+  dailyShrine: string;
+  dailyShrineSub: string;
+  dailyBestLabel: string;
+  dailyBannerLabel: string;
+  dailyVictoryTitle: string;
+  dailyClearTimeStat: string;
   installApp: string;
   installIOS: string;
   iosInstallTitle: string;
@@ -56,37 +74,75 @@ export interface TranslationDict {
   language: string;
   on: string;
   off: string;
-  // Power-ups
+  // Power-ups & Spirit Pocket
   rewind: string;
   rewindDesc: string;
   spiritWind: string;
   spiritWindDesc: string;
   thirdEye: string;
   thirdEyeDesc: string;
-  // Mechanics
+  spiritPocket: string;
+  spiritPocketDesc: string;
+  pocketHoldHint: string;
+  pocketReleaseHint: string;
+  // Mechanics & Events
   saiSinTitle: string;
   saiSinDesc: string;
   shadowTitle: string;
   shadowDesc: string;
+  cursedTitle: string;
+  cursedDesc: string;
+  cursedEruptToast: string;
+  krasueRoamToast: string;
+  holySealToast: string;
+  mirageShatterToast: string;
+  feverToast: string;
+  feverLabel: string;
+  // Boss Personalities & Phases
+  bossKrasueSkill: string;
+  bossPhiTaKhonSkill: string;
+  bossMirrorSkill: string;
+  bossAttackKrasue: string;
+  bossAttackPhiTaKhon: string;
+  bossAttackMirror: string;
+  bossPhaseEnraged: string;
+  bossPhaseWeakening: string;
   // Modals
   victoryTitle: string;
   victoryBossTitle: string;
   victorySub: string;
   rewardEarned: string;
+  starsLabel: string;
   gameOverTitle: string;
   gameOverSub: string;
   rescueWithRewind: string;
   rescueWithThirdEye: string;
   // Leaderboard
   lbTitle: string;
+  lbTabAllTime: string;
+  lbTabDaily: string;
   lbRank: string;
   lbPlayer: string;
   lbLevel: string;
+  lbTime: string;
   lbEmpty: string;
+  lbDailyEmpty: string;
   lbOffline: string;
   lbLoading: string;
   lbYou: string;
   lbSyncPrompt: string;
+  // Compendium & Chapter Map
+  banishedCountLabel: string;
+  compendiumLocked: string;
+  compendiumProgress: string;
+  chapterPrefix: string;
+  chapterStarsReq: string;
+  claimChest: string;
+  chestClaimed: string;
+  chestRewardToast: string;
+  replayLevel: string;
+  lockedLevel: string;
+  chapterNames: string[];
   // Profile / Settings
   ghostBadge: string;
   displayName: string;
@@ -113,6 +169,7 @@ export interface TranslationDict {
   rule4: string;
   rule5: string;
   rule6: string;
+  rule7: string;
   // Timer & Combo
   timeLeft: string;
   timeUrgent: string;
@@ -135,8 +192,9 @@ export interface TranslationDict {
   fallBackToLevel: string;
   // Danger
   dangerWarning: string;
-  // Tile names
-  tiles: Record<string, string>;
+  // Tile names & lore
+  tiles: Record<TileType, string>;
+  spiritLore: Record<TileType, SpiritLoreEntry>;
   // Level flavor names
   levelNames: string[];
   bossNames: string[];
@@ -153,9 +211,19 @@ export const i18n: Record<Lang, TranslationDict> = {
     signOut: 'Sign Out',
     signedInAs: 'Signed in',
     guestMode: 'Guest Mode (Local)',
-    leaderboard: 'Leaderboard',
+    leaderboard: 'Rankings',
     settings: 'Settings',
     howToPlay: 'How to Play',
+    compendium: 'Bestiary',
+    compendiumSub: 'Banished spirits & sacred relics collected across rituals',
+    chapterMap: 'Chapters',
+    chapterMapSub: 'Earn 3 Spirit Flames per level & unlock chapter offering chests',
+    dailyShrine: 'Daily Shrine',
+    dailyShrineSub: 'Global seeded board',
+    dailyBestLabel: 'Today Best',
+    dailyBannerLabel: 'Daily Cursed Shrine',
+    dailyVictoryTitle: 'Daily Shrine Cleared',
+    dailyClearTimeStat: 'Clear Time',
     installApp: 'Install App',
     installIOS: 'Install on iOS',
     iosInstallTitle: 'Add to Home Screen',
@@ -182,27 +250,69 @@ export const i18n: Record<Lang, TranslationDict> = {
     spiritWindDesc: 'Swirl and reshuffle remaining tiles',
     thirdEye: 'Third Eye',
     thirdEyeDesc: 'Auto-match a valid set of 3 tiles',
+    spiritPocket: 'Pocket',
+    spiritPocketDesc: 'Hold 1 tile from tray in the Spirit Pocket, then tap to recall it',
+    pocketHoldHint: 'Stow',
+    pocketReleaseHint: 'Recall',
     saiSinTitle: 'Sai Sin Bound',
     saiSinDesc: 'Clear an adjacent tile on the same layer to break the sacred thread.',
     shadowTitle: 'Shadow Shroud',
     shadowDesc: 'Hidden in mist until uncovered on the top layer.',
+    cursedTitle: 'Haunting Tile',
+    cursedDesc: 'Pick up glowing red Cursed tiles before their timer hits 0!',
+    cursedEruptToast: 'Cursed eruption! Mist shrouded nearby tiles.',
+    krasueRoamToast: 'Krasue drifted across the shrine...',
+    holySealToast: 'Holy Seal! Sacred wave broke darkness.',
+    mirageShatterToast: 'Mirage shattered! True spirit revealed.',
+    feverToast: 'Overdrive Fever! +1s & Sacred Snap active',
+    feverLabel: 'FEVER',
+    bossKrasueSkill: 'Blood Mist: shrouds tiles every 12s (stop with x4+ combo)',
+    bossPhiTaKhonSkill: 'Trickster Swirl: swaps uncovered tiles every 13s',
+    bossMirrorSkill: 'Mirage Curse: hides true spirits inside cracked mirrors',
+    bossAttackKrasue: 'Krasue unleashed Blood Mist!',
+    bossAttackPhiTaKhon: 'Phi Ta Khon swapped the shrine!',
+    bossAttackMirror: 'Cursed Mirror cast a Mirage!',
+    bossPhaseEnraged: 'Enraged',
+    bossPhaseWeakening: 'Weakening',
     victoryTitle: 'Curse Broken',
     victoryBossTitle: 'Boss Spirit Banished',
     victorySub: 'The shrine falls silent once more.',
     rewardEarned: 'Offering Earned',
+    starsLabel: 'Mastery',
     gameOverTitle: 'Tray Sealed',
     gameOverSub: 'All 7 spirit slots filled before a match could be completed.',
     rescueWithRewind: 'Use Rewind',
     rescueWithThirdEye: 'Use Third Eye',
-    lbTitle: 'Spirit Rankings · Top 50',
+    lbTitle: 'Spirit Rankings',
+    lbTabAllTime: 'All-Time Top 50',
+    lbTabDaily: 'Daily Shrine',
     lbRank: '#',
     lbPlayer: 'Player',
     lbLevel: 'Best Lv.',
+    lbTime: 'Time',
     lbEmpty: 'No spirit hunters ranked yet. Sign in to claim #1.',
+    lbDailyEmpty: 'No daily speedruns recorded yet today. Claim #1!',
     lbOffline: 'Offline — Connect to view global rankings.',
     lbLoading: 'Summoning rankings...',
     lbYou: 'You',
-    lbSyncPrompt: 'Sign in with Google to save progress & join the Top 50.',
+    lbSyncPrompt: 'Sign in with Google to save progress & join global rankings.',
+    banishedCountLabel: 'Banished',
+    compendiumLocked: 'Banish 1 triplet of this spirit to unlock its folklore entry.',
+    compendiumProgress: 'Unlocked',
+    chapterPrefix: 'Chapter',
+    chapterStarsReq: '15★ Chest',
+    claimChest: 'Claim Offering',
+    chestClaimed: 'Claimed',
+    chestRewardToast: '+1 Rewind, +1 Wind, +1 Eye, +1 Pocket!',
+    replayLevel: 'Play',
+    lockedLevel: 'Locked',
+    chapterNames: [
+      'Abandoned Temple',
+      'Forbidden Banyan Grove',
+      'Old Crematorium Mist',
+      'Midnight Shrine',
+      'Eclipse of Three Realms',
+    ],
     ghostBadge: 'Spirit Badge',
     displayName: 'Display Name',
     saveProfile: 'Save Profile',
@@ -210,7 +320,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     syncing: 'Syncing...',
     progressMerged: 'Cloud progress synced!',
     resetDemoProgress: 'Reset Local Progress',
-    resetConfirm: 'Reset your local guest level back to Level 1?',
+    resetConfirm: 'Reset your local guest progress back to Level 1?',
     cancel: 'Cancel',
     confirm: 'Reset',
     updateBanner: 'New Update Ready — Tap to Refresh',
@@ -220,12 +330,13 @@ export const i18n: Record<Lang, TranslationDict> = {
     forceUpdateButton: 'Update Now',
     updatingLabel: 'Updating...',
     checkingUpdateLabel: 'Checking...',
-    rule1: 'Tap any bright, uncovered spirit tile to move it to the 7-slot altar tray.',
-    rule2: 'Match 3 identical spirit tiles in the tray to banish them and trigger combos.',
-    rule3: 'From Level 6, Sai Sin threads bind tiles until an adjacent tile on the same layer is cleared.',
-    rule4: 'From Level 11, Shadow tiles stay shrouded until exposed to the top layer.',
-    rule5: 'Clear the board before the ritual timer runs out, and match fast to chain x1, x2, x3+ combos!',
-    rule6: 'Every 10th level is a Boss Stage that drains the timer faster. Match 3 to restore time, reach a combo above 7 (x8+) to freeze the boss drain, and beware: failing a boss throws you back 5 levels!',
+    rule1: 'Tap bright uncovered spirit tiles to send them to the 7-slot altar tray.',
+    rule2: 'Match 3 identical tiles to banish them. Matching White Lotus or Sacred Yant triggers a Holy Seal wave that snaps a Sai Sin lock or reveals Shadow mist.',
+    rule3: 'Pick up pulsing red Cursed tiles before their fuse expires or they erupt in mist. Tap cracked Mirage tiles once to shatter their illusion.',
+    rule4: 'Use the Spirit Pocket beside the tray to temporarily hold 1 awkward tile.',
+    rule5: 'Chain fast matches for x1..x5+ Combos! x5+ activates Overdrive Fever (+1s per match).',
+    rule6: 'Every 10th level is a Boss with unique curses (Blood Mist, Trickster Swirl, Mirage). Match 3 to recover time, reach x8+ to freeze drain, and beware the -5 level defeat setback!',
+    rule7: 'Clear the Daily Cursed Shrine to compete globally for the fastest daily speedrun!',
     timeLeft: 'Timer',
     timeUrgent: 'Hurry!',
     timeoutTitle: 'Midnight Toll',
@@ -236,7 +347,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     comboFast: 'SWIFT!',
     comboBlazing: 'BLAZING!',
     comboFurious: 'CURSE BREAKER!',
-    comboMythic: 'SPIRIT OVERDRIVE!',
+    comboMythic: 'OVERDRIVE!',
     bossDrainLabel: 'Drain',
     bossFrozenLabel: 'FROZEN',
     bossProtectedTag: 'Ward Active',
@@ -258,6 +369,68 @@ export const i18n: Record<Lang, TranslationDict> = {
       kris: 'Sacred Kris',
       betel: 'Betel Offering',
       crow: 'Midnight Owl',
+    },
+    spiritLore: {
+      krasue: {
+        title: 'Krasue (กระสือ)',
+        danger: 'Class S · Roaming Apparition',
+        lore: 'A nocturnal spirit of a woman’s head trailing luminescent viscera. In deeper shrines, uncovered Krasue tiles drift across the board every few seconds.',
+      },
+      phitakhon: {
+        title: 'Phi Ta Khon (ผีตาโขน)',
+        danger: 'Class A · Trickster Spirit',
+        lore: 'Painted spirit mask of the ghostly Dan Sai festival. As a Boss, it swirls the board and swaps uncovered tiles to disrupt your rhythm.',
+      },
+      kuman: {
+        title: 'Kuman Thong (กุมารทอง)',
+        danger: 'Class B · Guardian Child',
+        lore: 'A gilded spirit child bound by ancient ritual. Brings fortune when appeased, or mischievous misfortune when ignored.',
+      },
+      sanphraphum: {
+        title: 'San Phra Phum (ศาลพระภูมิ)',
+        danger: 'Sanctuary · Land Guardian',
+        lore: 'Miniature spirit house watching over ancestral ground. Its lone candle guides lost souls back to rest.',
+      },
+      yant: {
+        title: 'Sacred Yant (ผ้ายันต์)',
+        danger: 'Relic · Holy Seal',
+        lore: 'Sacred geometric Unalome talisman. Banishing 3 Sacred Yants releases a golden seal wave that snaps Sai Sin locks or lifts Shadow mist.',
+      },
+      lotus: {
+        title: 'White Lotus (ดอกบัวขาว)',
+        danger: 'Relic · Pure Offering',
+        lore: 'Moonlit lotus offered to calm vengeful ghosts. Banishing 3 White Lotuses triggers a Holy Water wave clearing curses on the board.',
+      },
+      incense: {
+        title: 'Incense Sticks (ธูปสามดอก)',
+        danger: 'Ritual · Summoning Smoke',
+        lore: 'Three glowing embers linking the mortal realm to the spirit world. When smoke bends backward, something unseen is standing close.',
+      },
+      lantern: {
+        title: 'Spirit Lantern (โคมวิญญาณ)',
+        danger: 'Relic · Soul Beacon',
+        lore: 'Cyan temple flame that illuminates cursed corridors and guards travelers from wandering off the shrine path.',
+      },
+      mirror: {
+        title: 'Cursed Mirror (กระจกต้องสาป)',
+        danger: 'Class S · Mirage Relic',
+        lore: 'Cracked heirloom mirror showing reflections that aren’t yours. Can disguise board tiles as Mirage decoys until shattered by a tap.',
+      },
+      kris: {
+        title: 'Sacred Kris (มีดหมอ)',
+        danger: 'Weapon · Exorcism Blade',
+        lore: 'Wavy ceremonial blade forged with sacred inscriptions to sever dark attachments and banish stubborn apparitions.',
+      },
+      betel: {
+        title: 'Betel Offering (หมากพลู)',
+        danger: 'Offering · Ancestral Tray',
+        lore: 'Traditional brass tray of betel leaves and crimson nuts left at banyan shrines to appease elder spirits at midnight.',
+      },
+      crow: {
+        title: 'Midnight Owl (นกแสกราตรี)',
+        danger: 'Omen · Harbinger',
+        lore: 'Crimson-eyed night bird perched atop temple roofs. Its cry beneath a blood moon signals a looming ritual countdown.',
+      },
     },
     levelNames: [
       'Abandoned Gate',
@@ -291,9 +464,19 @@ export const i18n: Record<Lang, TranslationDict> = {
     signOut: 'ออกจากระบบ',
     signedInAs: 'เข้าสู่ระบบแล้ว',
     guestMode: 'โหมดทดลอง (บันทึกในเครื่อง)',
-    leaderboard: 'อันดับผู้ปราบผี',
+    leaderboard: 'อันดับ',
     settings: 'ตั้งค่า',
     howToPlay: 'วิธีเล่น',
+    compendium: 'สมุดขลัง',
+    compendiumSub: 'บันทึกวิญญาณและของขลังที่ปราบได้ระหว่างพิธีกรรม',
+    chapterMap: 'แผนที่ด่าน',
+    chapterMapSub: 'สะสมดาวครบ 15 ดวงต่อบทเพื่อเปิดหีบของขลัง',
+    dailyShrine: 'ด่านอาถรรพ์รายวัน',
+    dailyShrineSub: 'กระดานท้าประลองประจำวัน',
+    dailyBestLabel: 'สถิติวันนี้',
+    dailyBannerLabel: 'ศาลอาถรรพ์รายวัน',
+    dailyVictoryTitle: 'ปลดคำสาปรายวันสำเร็จ',
+    dailyClearTimeStat: 'เวลาที่ใช้',
     installApp: 'ติดตั้งแอป',
     installIOS: 'ติดตั้งบน iOS',
     iosInstallTitle: 'เพิ่มไปยังหน้าจอโฮม',
@@ -320,27 +503,69 @@ export const i18n: Record<Lang, TranslationDict> = {
     spiritWindDesc: 'สลับตำแหน่งไพ่ทั้งหมดที่เหลือบนกระดาน',
     thirdEye: 'ตาทิพย์',
     thirdEyeDesc: 'จับคู่ทำลายไพ่ที่เหมือนกัน 3 ใบอัตโนมัติ',
+    spiritPocket: 'ช่องเก็บ',
+    spiritPocketDesc: 'ดึงไพ่ 1 ใบจากแท่นมาพักไว้ชั่วคราว แล้วแตะเพื่อเรียกคืน',
+    pocketHoldHint: 'พักไพ่',
+    pocketReleaseHint: 'เรียกคืน',
     saiSinTitle: 'ไพ่พันสายสิญจน์',
     saiSinDesc: 'เคลียร์ไพ่ที่อยู่ติดกันในชั้นเดียวกันเพื่อคลายสายสิญจน์',
     shadowTitle: 'ไพ่เงามืด',
     shadowDesc: 'ถูกปกคลุมด้วยหมอกมืดจนกว่าจะเปิดสู่ชั้นบนสุด',
+    cursedTitle: 'ไพ่ต้องสาป',
+    cursedDesc: 'รีบหยิบไพ่ต้องสาปสีแดงก่อนเวลาจะหมด มิฉะนั้นหมอกมืดจะปะทุ!',
+    cursedEruptToast: 'คำสาปปะทุ! หมอกมืดเข้าปกคลุมไพ่ข้างเคียง',
+    krasueRoamToast: 'กระสือล่องลอยย้ายตำแหน่งบนกระดาน...',
+    holySealToast: 'พลังมนตรา! คลื่นแสงศักดิ์สิทธิ์ทำลายคำสาป',
+    mirageShatterToast: 'ทำลายภาพลวงตา! เผยโฉมวิญญาณที่แท้จริง',
+    feverToast: 'อาคมเดือด! +1 วิ และสะบั้นสายสิญจน์อัตโนมัติ',
+    feverLabel: 'อาคมเดือด',
+    bossKrasueSkill: 'หมอกโลหิต: คลุมไพ่ทุก 12 วิ (กันได้ด้วยคอมโบ x4+)',
+    bossPhiTaKhonSkill: 'ผีตาโขนป่วนพิธี: สลับไพ่ทุก 13 วิ',
+    bossMirrorSkill: 'ภาพลวงตา: ซ่อนไพ่จริงไว้ในกระจกต้องสาป',
+    bossAttackKrasue: 'กระสือปล่อยหมอกโลหิต!',
+    bossAttackPhiTaKhon: 'ผีตาโขนสลับไพ่บนศาล!',
+    bossAttackMirror: 'กระจกต้องสาปร่ายภาพลวงตา!',
+    bossPhaseEnraged: 'บอสคลั่ง',
+    bossPhaseWeakening: 'กำลังอ่อนแรง',
     victoryTitle: 'ปลดคำสาปสำเร็จ',
     victoryBossTitle: 'ปราบวิญญาณบอสสำเร็จ',
     victorySub: 'ความเงียบสงบกลับคืนสู่ศาลเจ้าอีกครั้ง',
     rewardEarned: 'ได้รับของขลัง',
+    starsLabel: 'ระดับความสำเร็จ',
     gameOverTitle: 'แท่นบูชาเต็ม',
     gameOverSub: 'ไพ่ครบ 7 ช่องแล้วโดยไม่สามารถจับคู่ 3 ใบได้',
     rescueWithRewind: 'ใช้ย้อนเวลา',
     rescueWithThirdEye: 'ใช้ตาทิพย์',
-    lbTitle: 'ทำเนียบผู้ปราบผี · Top 50',
+    lbTitle: 'ทำเนียบผู้ปราบผี',
+    lbTabAllTime: 'ทำเนียบ Top 50',
+    lbTabDaily: 'รายวันวันนี้',
     lbRank: 'อันดับ',
     lbPlayer: 'ผู้เล่น',
     lbLevel: 'ด่านสูงสุด',
+    lbTime: 'เวลา',
     lbEmpty: 'ยังไม่มีรายชื่อในทำเนียบ เข้าสู่ระบบเพื่อชิงอันดับ 1',
+    lbDailyEmpty: 'ยังไม่มีสถิติรายวันวันนี้ เข้าสู่ระบบเพื่อชิงอันดับ 1!',
     lbOffline: 'ออฟไลน์ — เชื่อมต่ออินเทอร์เน็ตเพื่อดูอันดับโลก',
     lbLoading: 'กำลังอัญเชิญรายชื่อ...',
     lbYou: 'คุณ',
-    lbSyncPrompt: 'เข้าสู่ระบบ Google เพื่อบันทึกความคืบหน้าและติดอันดับ Top 50',
+    lbSyncPrompt: 'เข้าสู่ระบบ Google เพื่อบันทึกความคืบหน้าและติดอันดับโลก',
+    banishedCountLabel: 'ปราบแล้ว',
+    compendiumLocked: 'จับคู่ทำลายวิญญาณนี้ 1 ครั้งเพื่อปลดล็อกตำนาน',
+    compendiumProgress: 'ปลดล็อกแล้ว',
+    chapterPrefix: 'บทที่',
+    chapterStarsReq: 'หีบ 15★',
+    claimChest: 'เปิดหีบของขลัง',
+    chestClaimed: 'รับแล้ว',
+    chestRewardToast: '+1 ย้อนเวลา, +1 ลมวิญญาณ, +1 ตาทิพย์, +1 ช่องเก็บ!',
+    replayLevel: 'เล่นด่าน',
+    lockedLevel: 'ล็อก',
+    chapterNames: [
+      'วัดร้างกลางดึก',
+      'ป่าไทรต้องห้าม',
+      'เมรุเก่าในหมอก',
+      'ศาลาราตรีอาถรรพ์',
+      'จันทรุปราคาสามภพ',
+    ],
     ghostBadge: 'ตราวิญญาณ',
     displayName: 'ชื่อผู้เล่น',
     saveProfile: 'บันทึกโปรไฟล์',
@@ -348,7 +573,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     syncing: 'กำลังซิงค์...',
     progressMerged: 'ซิงค์ความคืบหน้าคลาวด์แล้ว!',
     resetDemoProgress: 'รีเซ็ตข้อมูลในเครื่อง',
-    resetConfirm: 'ต้องการรีเซ็ตด่านโหมดทดลองกลับไปด่านที่ 1 หรือไม่?',
+    resetConfirm: 'ต้องการรีเซ็ตข้อมูลโหมดทดลองกลับไปด่านที่ 1 หรือไม่?',
     cancel: 'ยกเลิก',
     confirm: 'รีเซ็ต',
     updateBanner: 'มีอัปเดตใหม่พร้อมใช้งาน — แตะเพื่อรีเฟรช',
@@ -359,11 +584,12 @@ export const i18n: Record<Lang, TranslationDict> = {
     updatingLabel: 'กำลังอัปเดต...',
     checkingUpdateLabel: 'กำลังตรวจสอบ...',
     rule1: 'แตะไพ่ผีที่สว่างและไม่ถูกทับเพื่อส่งลงสู่แท่นบูชา 7 ช่องด้านล่าง',
-    rule2: 'เรียงไพ่ผีเหมือนกัน 3 ใบเพื่อปลดปล่อยและสะสมคอมโบ',
-    rule3: 'ตั้งแต่ด่าน 6 ไพ่พันสายสิญจน์จะปลดล็อกเมื่อเคลียร์ไพ่ข้างเคียงในชั้นเดียวกัน',
-    rule4: 'ตั้งแต่ด่าน 11 ไพ่เงามืดจะเปิดเผยหน้าไพ่เมื่อไม่มีไพ่ชั้นบนทับอยู่',
-    rule5: 'เคลียร์ไพ่ให้หมดก่อนเวลาพิธีสิ้นสุด และจับคู่ให้ไวเพื่อสะสมคอมโบ x1, x2, x3+!',
-    rule6: 'ทุกๆ 10 ด่านจะเป็นด่านบอสที่ดูดเวลาเร็วขึ้น! จับคู่ 3 เพื่อฟื้นเวลา ทำคอมโบมากกว่า 7 ครั้ง (x8+) เพื่อแช่แข็งคำสาปบอส และหากแพ้บอสจะถูกย้อนกลับ 5 ด่าน!',
+    rule2: 'เรียงไพ่เหมือนกัน 3 ใบเพื่อปราบวิญญาณ หากจับคู่ดอกบัวขาวหรือผ้ายันต์จะปล่อยคลื่นมนตราช่วยคลายสายสิญจน์หรือเปิดหมอกมืด',
+    rule3: 'รีบเก็บไพ่ต้องสาปสีแดงก่อนเวลาจะหมด และแตะไพ่กระจกลวงตา 1 ครั้งเพื่อทำลายภาพลวงตา',
+    rule4: 'ใช้ช่องเก็บวิญญาณข้างแท่นบูชาเพื่อพักไพ่ที่ไม่เข้าพวกไว้ชั่วคราว 1 ใบ',
+    rule5: 'จับคู่ต่อเนื่องเพื่อสะสมคอมโบ x1..x5+! เมื่อถึง x5+ จะเข้าสู่อาคมเดือด (+1 วินาทีต่อการจับคู่)',
+    rule6: 'ทุกๆ 10 ด่านคือบอสที่มีอาถรรพ์เฉพาะตัว จับคู่ 3 เพื่อฟื้นเวลา ทำคอมโบ x8+ แช่แข็งบอส และระวังแพ้บอสถูกย้อน 5 ด่าน!',
+    rule7: 'ท้าทายด่านอาถรรพ์รายวันเพื่อชิงอันดับผู้ปราบที่เร็วที่สุดในโลก!',
     timeLeft: 'เวลาพิธี',
     timeUrgent: 'เร่งมือ!',
     timeoutTitle: 'หมดเวลาพิธี',
@@ -374,7 +600,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     comboFast: 'ว่องไว!',
     comboBlazing: 'ต่อเนื่อง!',
     comboFurious: 'สะบั้นคำสาป!',
-    comboMythic: 'เหนือวิญญาณ!',
+    comboMythic: 'อาคมเดือด!',
     bossDrainLabel: 'ดูดเวลา',
     bossFrozenLabel: 'ผนึกแช่แข็ง',
     bossProtectedTag: 'ป้องกันเวลา',
@@ -396,6 +622,68 @@ export const i18n: Record<Lang, TranslationDict> = {
       kris: 'มีดหมอ',
       betel: 'หมากพลู',
       crow: 'นกแสกราตรี',
+    },
+    spiritLore: {
+      krasue: {
+        title: 'กระสือ',
+        danger: 'ระดับ S · วิญญาณเร่ร่อน',
+        lore: 'ผีราตรีที่มีเพียงศีรษะและแสงเรืองรองยามค่ำคืน ในด่านลึกไพ่กระสือที่เปิดอยู่จะล่องลอยสลับตำแหน่งบนกระดาน',
+      },
+      phitakhon: {
+        title: 'ผีตาโขน',
+        danger: 'ระดับ A · วิญญาณเจ้าเล่ห์',
+        lore: 'หน้ากากวิญญาณแห่งเทศกาลเมืองเลย เมื่อเป็นบอสจะป่วนพิธีด้วยการสลับตำแหน่งไพ่บนกระดาน',
+      },
+      kuman: {
+        title: 'กุมารทอง',
+        danger: 'ระดับ B · วิญญาณคุ้มครอง',
+        lore: 'วิญญาณเด็กน้อยสีทองตามความเชื่อโบราณ ผู้ใดบูชาด้วยสัจจะย่อมได้รับโชคลาภและแรงหนุน',
+      },
+      sanphraphum: {
+        title: 'ศาลพระภูมิ',
+        danger: 'สถานที่ · เจ้าที่เจ้าทาง',
+        lore: 'เรือนศักดิ์สิทธิ์ประจำอาณาเขต แสงเทียนภายในช่วยนำทางวิญญาณหลงทางให้กลับคืนสู่ความสงบ',
+      },
+      yant: {
+        title: 'ผ้ายันต์',
+        danger: 'ของขลัง · มนตราปลดผนึก',
+        lore: 'ผ้ายันต์อุณาโลมสีทอง เมื่อจับคู่ครบ 3 ใบจะปล่อยคลื่นแสงศักดิ์สิทธิ์ช่วยคลายสายสิญจน์หรือเปิดหมอกมืด',
+      },
+      lotus: {
+        title: 'ดอกบัวขาว',
+        danger: 'ของขลัง · น้ำมนต์บริสุทธิ์',
+        lore: 'ดอกบัวแสงจันทร์ที่ใช้บูชาและสงบจิตวิญญาณอาฆาต เมื่อจับคู่ครบ 3 ใบจะล้างคำสาปบนกระดานทันที',
+      },
+      incense: {
+        title: 'ธูปสามดอก',
+        danger: 'พิธีกรรม · ควันสื่อวิญญาณ',
+        lore: 'สื่อกลางเชื่อมโลกมนุษย์และโลกวิญญาณ หากควันธูปลอยย้อนทิศ แปลว่ามีบางสิ่งกำลังยืนอยู่ใกล้คุณ',
+      },
+      lantern: {
+        title: 'โคมวิญญาณ',
+        danger: 'ของขลัง · แสงนำทาง',
+        lore: 'โคมเพลิงสีฟ้าครามที่ส่องสว่างท่ามกลางศาลร้าง ปกป้องผู้ปราบผีไม่ให้หลงทางในเงามืด',
+      },
+      mirror: {
+        title: 'กระจกต้องสาป',
+        danger: 'ระดับ S · ภาพลวงตา',
+        lore: 'กระจกโบราณแตกร้าวที่สะท้อนเงาปริศนา สามารถพรางไพ่ให้กลายเป็นภาพลวงตาจนกว่าจะแตะทำลาย',
+      },
+      kris: {
+        title: 'มีดหมอ',
+        danger: 'ศาสตราวุธ · ปราบมาร',
+        lore: 'มีดอาคมลงอักขระโบราณ ใช้ตัดสายใยอาถรรพ์และขับไล่ภูตผีที่ดื้อรั้น',
+      },
+      betel: {
+        title: 'หมากพลู',
+        danger: 'เครื่องเซ่น · พานบูชา',
+        lore: 'พานหมากพลูสีแดงฉานที่วางไว้ใต้ต้นไทรใหญ่ยามเที่ยงคืนเพื่อเซ่นไหว้วิญญาณบรรพชน',
+      },
+      crow: {
+        title: 'นกแสกราตรี',
+        danger: 'ลางบอกเหตุ · ยามเที่ยงคืน',
+        lore: 'นกกลางคืนตาสีเลือดที่เกาะบนหลังคาโบสถ์ เสียงร้องใต้พระจันทร์สีเลือดคือสัญญาณเตือนเวลาพิธีใกล้หมด',
+      },
     },
     levelNames: [
       'ซุ้มประตูร้าง',
@@ -423,10 +711,18 @@ export const i18n: Record<Lang, TranslationDict> = {
 
 export function getLevelDisplayName(level: number, lang: Lang): string {
   const dict = i18n[lang];
+  if (level === 0) {
+    return dict.dailyBannerLabel;
+  }
   if (level % 10 === 0) {
     const bossIndex = Math.floor(level / 10 - 1) % dict.bossNames.length;
     return dict.bossNames[bossIndex];
   }
   const idx = (level - 1) % dict.levelNames.length;
   return dict.levelNames[idx];
+}
+
+export function getChapterTitle(chapterIndex: number, lang: Lang): string {
+  const names = i18n[lang].chapterNames;
+  return names[(chapterIndex - 1) % names.length];
 }

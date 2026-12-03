@@ -2,6 +2,8 @@ import { ALL_TILE_TYPES, TileType } from './tileArt';
 
 export const MAX_TRAY_SLOTS = 7;
 
+export type BossKind = 'krasue' | 'phitakhon' | 'mirror';
+
 export interface BoardTile {
   id: string;
   type: TileType;
@@ -12,6 +14,9 @@ export interface BoardTile {
   boundNeighborIds: string[]; // Same-layer neighbors whose clearance frees this tile
   shadow: boolean; // Shadow shroud mechanic (Lv 11+)
   revealed: boolean; // False while covered if shadow === true
+  cursed: boolean; // Cursed Haunting tile (Lv 4+): counts down while uncovered
+  cursedMs: number; // Remaining ms before cursed eruption
+  mirageType?: TileType; // Cursed Mirror decoy disguise (shatters on first tap)
 }
 
 export interface TrayTile {
@@ -22,7 +27,10 @@ export interface TrayTile {
 
 export interface LevelConfig {
   level: number;
+  isDaily: boolean;
+  dailyDateKey?: string;
   isBoss: boolean;
+  bossKind?: BossKind;
   isBreather: boolean;
   bossTier: number;
   bossDrainMultiplier: number;
@@ -32,6 +40,9 @@ export interface LevelConfig {
   maxLayers: number;
   saiSinCount: number;
   shadowRatio: number;
+  cursedCount: number;
+  mirageCount: number;
+  krasueRoam: boolean;
   timeLimitSec: number;
   patternName: string;
 }
@@ -43,14 +54,51 @@ export interface GeneratedLevel {
   gridRows: number; // Total half-unit height
 }
 
-/** Deterministic-feeling or fresh shuffle helper */
-function shuffleArray<T>(arr: T[]): T[] {
+/** Seeded PRNG (mulberry32) for Daily Cursed Shrine */
+function hashStringSeed(str: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function createRng(seedStr?: string): () => number {
+  if (!seedStr) return () => Math.random();
+  let a = hashStringSeed(seedStr) || 1;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleArray<T>(arr: T[], rand: () => number = Math.random): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rand() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
+}
+
+export function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(now.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getBossKindForLevel(level: number): BossKind {
+  const bossTier = Math.max(1, Math.floor(level / 10));
+  const mod = (bossTier - 1) % 3;
+  if (mod === 0) return 'krasue';
+  if (mod === 1) return 'phitakhon';
+  return 'mirror';
 }
 
 /** Sawtooth difficulty curve: ramp 9 levels, tense Boss every 10th level, brisk breather after */
@@ -59,45 +107,43 @@ export function getLevelConfig(level: number): LevelConfig {
   const isBoss = safeLevel % 10 === 0;
   const isBreather = safeLevel > 10 && safeLevel % 10 === 1;
   const bossTier = isBoss ? Math.floor(safeLevel / 10) : 0;
-  const cycle = Math.floor((safeLevel - 1) / 10); // 0 for 1..10, 1 for 11..20, ...
-  const step = (safeLevel - 1) % 10; // 0..8 normal ramp, 9 = Boss
+  const bossKind = isBoss ? getBossKindForLevel(safeLevel) : undefined;
+  const cycle = Math.floor((safeLevel - 1) / 10);
+  const step = (safeLevel - 1) % 10;
 
   let triplets: number;
   let numTypes: number;
   let maxLayers: number;
 
   if (safeLevel === 1) {
-    triplets = 6; // 18 tiles — snappy rewarding first win
+    triplets = 6;
     numTypes = 4;
     maxLayers = 2;
   } else if (safeLevel === 2) {
-    triplets = 9; // 27 tiles
+    triplets = 9;
     numTypes = 6;
     maxLayers = 3;
   } else if (safeLevel === 3) {
-    triplets = 11; // 33 tiles
+    triplets = 11;
     numTypes = 7;
     maxLayers = 3;
   } else if (safeLevel === 4) {
-    triplets = 13; // 39 tiles
+    triplets = 13;
     numTypes = 8;
     maxLayers = 4;
   } else if (safeLevel === 5) {
-    triplets = 15; // 45 tiles
+    triplets = 15;
     numTypes = 8;
     maxLayers = 4;
   } else if (isBreather) {
-    // Brisk breather after a Curse Boss
     triplets = Math.min(14 + cycle * 2, 23);
     numTypes = Math.min(8 + Math.floor(cycle / 2), 11);
     maxLayers = Math.min(4 + Math.floor(cycle / 2), 5);
   } else if (isBoss) {
-    // Tense Curse Boss every 10th level
     triplets = Math.min(20 + (bossTier - 1) * 3, 30);
     numTypes = Math.min(9 + (bossTier - 1), ALL_TILE_TYPES.length);
     maxLayers = Math.min(4 + Math.floor(bossTier / 2), 6);
   } else {
-    // Steady ramp across steps 0..8 toward next Boss
     triplets = Math.min(13 + cycle * 2 + step, 27);
     numTypes = Math.min(7 + Math.floor((cycle + step) / 2), ALL_TILE_TYPES.length);
     maxLayers = Math.min(3 + Math.floor((cycle * 2 + step) / 4), 5);
@@ -121,7 +167,24 @@ export function getLevelConfig(level: number): LevelConfig {
           ? Math.min(0.5 + (bossTier - 1) * 0.05, 0.72)
           : Math.min(0.32 + step * 0.03, 0.55);
 
-  // Boss accelerated timer drain & per-match-3 time recovery
+  const cursedCount =
+    safeLevel < 4
+      ? 0
+      : isBoss
+        ? Math.min(2 + Math.floor(bossTier / 2), 4)
+        : safeLevel >= 12
+          ? 2
+          : 1;
+
+  const mirageCount =
+    isBoss && bossKind === 'mirror'
+      ? Math.min(4 + bossTier, 7)
+      : safeLevel >= 22 && safeLevel % 3 === 0
+        ? 2
+        : 0;
+
+  const krasueRoam = safeLevel >= 8 || (isBoss && bossKind === 'krasue');
+
   const bossDrainMultiplier = isBoss
     ? Math.min(1.78, Number((1.45 + (bossTier - 1) * 0.08).toFixed(2)))
     : 1.0;
@@ -130,7 +193,6 @@ export function getLevelConfig(level: number): LevelConfig {
     ? Math.max(2.0, Number((2.8 - (bossTier - 1) * 0.2).toFixed(1)))
     : 0;
 
-  // Challenging ritual countdown timer; bosses give tighter time at higher tiers while staying fair
   let timeLimitSec: number;
   if (safeLevel === 1) {
     timeLimitSec = 42;
@@ -143,7 +205,6 @@ export function getLevelConfig(level: number): LevelConfig {
   } else if (safeLevel === 5) {
     timeLimitSec = 82;
   } else if (isBoss) {
-    // Starts at 78s on Lv 10, gradually tightens on higher bosses down to a fair 52s floor
     timeLimitSec = Math.max(52, Math.round(50 + 28 * Math.pow(0.82, bossTier - 1)));
   } else {
     const secPerTriplet = Math.max(3.2, 4.4 - cycle * 0.16);
@@ -156,7 +217,9 @@ export function getLevelConfig(level: number): LevelConfig {
 
   return {
     level: safeLevel,
+    isDaily: false,
     isBoss,
+    bossKind,
     isBreather,
     bossTier,
     bossDrainMultiplier,
@@ -166,6 +229,9 @@ export function getLevelConfig(level: number): LevelConfig {
     maxLayers,
     saiSinCount,
     shadowRatio,
+    cursedCount,
+    mirageCount,
+    krasueRoam,
     timeLimitSec,
     patternName,
   };
@@ -178,12 +244,10 @@ interface SlotCoord {
   layer: number;
 }
 
-/** Check if two slots overlap horizontally & vertically */
 export function slotsOverlap(a: { col: number; row: number }, b: { col: number; row: number }): boolean {
   return Math.abs(a.col - b.col) < 2 && Math.abs(a.row - b.row) < 2;
 }
 
-/** Check if a tile is blocked by any tile on a strictly higher layer */
 export function isTileCovered(
   tile: { id: string; col: number; row: number; layer: number },
   allTiles: Array<{ id: string; col: number; row: number; layer: number }>
@@ -197,7 +261,6 @@ export function isTileCovered(
   return false;
 }
 
-/** Check if two tiles are adjacent on the same layer */
 export function isSameLayerAdjacent(
   a: { id: string; col: number; row: number; layer: number },
   b: { id: string; col: number; row: number; layer: number }
@@ -205,28 +268,26 @@ export function isSameLayerAdjacent(
   if (a.id === b.id || a.layer !== b.layer) return false;
   const dc = Math.abs(a.col - b.col);
   const dr = Math.abs(a.row - b.row);
-  // Touching edge-to-edge on the 2x2 half-unit grid
   return (dc === 2 && dr <= 1) || (dr === 2 && dc <= 1);
 }
 
-/** Check if a tile is currently playable (not covered AND not Sai Sin bound) */
 export function isTilePlayable(tile: BoardTile, boardTiles: BoardTile[]): boolean {
   if (tile.bound) return false;
   return !isTileCovered(tile, boardTiles);
 }
 
-/** Generate clean non-overlapping layered coordinates for exact targetCount (multiple of 3) */
-function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: number; gridRows: number } {
+function buildLayoutSlots(
+  config: LevelConfig,
+  rand: () => number
+): { slots: SlotCoord[]; gridCols: number; gridRows: number } {
   const targetCount = config.triplets * 3;
-  // Compact portrait-friendly grid: 12 half-units wide (6 tiles across) x 14 half-units tall (7 tiles tall)
   const gridCols = 12;
   const gridRows = 14;
 
-  // Build candidate positions per layer using symmetrical horror temple silhouettes
   const layerCandidates: Array<{ col: number; row: number; layer: number; priority: number }> = [];
 
   for (let layer = 0; layer < config.maxLayers; layer++) {
-    const offset = layer % 2 === 1 ? 1 : 0; // Stagger odd layers by 1 half-unit for classic Mahjong/Tile Explorer overlap!
+    const offset = layer % 2 === 1 ? 1 : 0;
     const insetCol = Math.min(Math.floor(layer / 2), 2);
     const insetRow = Math.min(Math.floor(layer / 2), 2);
 
@@ -247,17 +308,14 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
 
         switch (config.patternName) {
           case 'pagoda':
-            // Pyramid temple roof silhouette
             include = dx + dy * 0.85 <= 6.8 - layer * 0.45;
             weight = 10 - (dx + dy);
             break;
           case 'cross':
-            // Ritual cross
             include = dx <= 2.2 || dy <= 2.2 || layer === 0;
             weight = 10 - Math.min(dx, dy) - layer * 0.4;
             break;
           case 'pillars':
-            // Twin temple pillars with central altar
             include = dx >= 1.5 || dy <= 2.5 || layer >= 2;
             weight = 10 - dy * 0.7;
             break;
@@ -266,12 +324,10 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
             weight = 10 - (dx + dy);
             break;
           case 'altar':
-            // Wide shrine base with elevated central reliquary
             include = layer === 0 ? true : dx <= 4.2 && dy <= 4.5;
             weight = 10 - (dx * 0.6 + dy * 0.8);
             break;
           case 'boss_shrine':
-            // Dense stacked multi-tier cursed shrine
             include = dx <= 5.2 - layer * 0.35 && dy <= 6.2 - layer * 0.4;
             weight = 12 - (dx * 0.5 + dy * 0.5) + (layer > 0 ? 1.5 : 0);
             break;
@@ -286,14 +342,13 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
             col: c,
             row: r,
             layer,
-            priority: weight + layer * 0.15 + (Math.random() * 0.6),
+            priority: weight + layer * 0.15 + rand() * 0.6,
           });
         }
       }
     }
   }
 
-  // Fallback full grid fill if pattern was smaller than targetCount
   if (layerCandidates.length < targetCount) {
     const existingKeys = new Set(layerCandidates.map((s) => `${s.layer}:${s.col}:${s.row}`));
     for (let layer = 0; layer < Math.max(config.maxLayers, 5); layer++) {
@@ -302,7 +357,7 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
         for (let c = offset; c <= gridCols - 2 - offset; c += 2) {
           const key = `${layer}:${c}:${r}`;
           if (!existingKeys.has(key)) {
-            layerCandidates.push({ col: c, row: r, layer, priority: -layer + Math.random() });
+            layerCandidates.push({ col: c, row: r, layer, priority: -layer + rand() });
             existingKeys.add(key);
           }
         }
@@ -310,17 +365,14 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
     }
   }
 
-  // Group into symmetric pairs (left-right mirror) so boards look intentionally crafted!
   const chosen: SlotCoord[] = [];
   const usedKeys = new Set<string>();
 
-  // Sort lower layers first so upper layers have solid structural bases beneath them
   layerCandidates.sort((a, b) => {
     if (a.layer !== b.layer) return a.layer - b.layer;
     return b.priority - a.priority;
   });
 
-  // Allocate quotas per layer so pyramid/depth feels rich and balanced
   const byLayer: Map<number, typeof layerCandidates> = new Map();
   for (const cand of layerCandidates) {
     if (!byLayer.has(cand.layer)) byLayer.set(cand.layer, []);
@@ -331,7 +383,6 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
   const addSlot = (c: number, r: number, layer: number): boolean => {
     const key = `${layer}:${c}:${r}`;
     if (usedKeys.has(key)) return false;
-    // Double check no overlap on the same layer
     for (const s of chosen) {
       if (s.layer === layer && slotsOverlap(s, { col: c, row: r })) return false;
     }
@@ -340,7 +391,6 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
     return true;
   };
 
-  // Round-robin pick from layers (with higher quota on base layers) for clean 3D depth
   const layerWeights = [3, 3, 2, 2, 1, 1];
   let safety = 0;
   while (chosen.length < targetCount && safety < 500) {
@@ -359,7 +409,6 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
           pickedThisLayer++;
           addedAny = true;
           if (canAddPair) {
-            // Try adding mirror slot for aesthetic symmetry
             const mirrorIdx = pool.findIndex((p) => p.col === mirrorCol && p.row === cand.row);
             if (mirrorIdx !== -1) {
               const mirror = pool.splice(mirrorIdx, 1)[0];
@@ -374,7 +423,6 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
     if (!addedAny) break;
   }
 
-  // Ensure exact multiple of 3 (trim 1 or 2 if anything fell short)
   while (chosen.length % 3 !== 0) {
     chosen.pop();
   }
@@ -382,25 +430,23 @@ function buildLayoutSlots(config: LevelConfig): { slots: SlotCoord[]; gridCols: 
   return { slots: chosen, gridCols, gridRows };
 }
 
-/**
- * Mathematically Guaranteed Solvable Level Generator
- * Uses reverse top-down triplet peeling so every single generated board
- * has a proven 0-deadlock winning sequence within the 7-slot tray.
- */
-export function generateSolvableLevel(level: number): GeneratedLevel {
-  const config = getLevelConfig(level);
-  const { slots, gridCols, gridRows } = buildLayoutSlots(config);
+function buildSolvableBoardFromConfig(config: LevelConfig, rand: () => number): GeneratedLevel {
+  const { slots, gridCols, gridRows } = buildLayoutSlots(config, rand);
   const actualTriplets = Math.floor(slots.length / 3);
 
-  // Select which distinct spirit tile icons appear in this level
-  const palette = shuffleArray(ALL_TILE_TYPES).slice(0, config.numTypes);
+  // Ensure Krasue appears when krasueRoam is active; include Lotus/Yant for Holy Seal excitement
+  let basePalette = shuffleArray(ALL_TILE_TYPES, rand).slice(0, config.numTypes);
+  if (config.krasueRoam && !basePalette.includes('krasue')) {
+    basePalette[0] = 'krasue';
+  }
+  const palette = basePalette;
+
   const tripletTypes: TileType[] = [];
   for (let i = 0; i < actualTriplets; i++) {
     tripletTypes.push(palette[i % palette.length]);
   }
-  const shuffledTripletTypes = shuffleArray(tripletTypes);
+  const shuffledTripletTypes = shuffleArray(tripletTypes, rand);
 
-  // Reverse peeling: repeatedly peel 3 currently accessible slots and assign them the same TileType
   const remaining: SlotCoord[] = [...slots];
   const assignedType = new Map<string, TileType>();
   const peelIndex = new Map<string, number>();
@@ -412,26 +458,24 @@ export function generateSolvableLevel(level: number): GeneratedLevel {
     const picked: SlotCoord[] = [];
 
     for (let k = 0; k < 3; k++) {
-      // Find currently uncovered slots in remaining
       const free = remaining.filter((s) => !isTileCovered(s, remaining));
       const pool = free.length > 0 ? free : remaining;
 
-      // Pick a slot favoring spatial spread from already picked slots in this triplet
-      // so matching tiles aren't always sitting right next to each other
       let chosenSlot: SlotCoord;
       if (picked.length === 0) {
-        chosenSlot = pool[Math.floor(Math.random() * pool.length)];
+        chosenSlot = pool[Math.floor(rand() * pool.length)];
       } else {
-        // Score candidates by distance from already-picked slots + randomness
         let bestScore = -Infinity;
         chosenSlot = pool[0];
         for (const cand of pool) {
           let minDist = Infinity;
           for (const p of picked) {
-            const d = Math.hypot(cand.col - p.col, cand.row - p.row) + Math.abs(cand.layer - p.layer) * 0.5;
+            const d =
+              Math.hypot(cand.col - p.col, cand.row - p.row) +
+              Math.abs(cand.layer - p.layer) * 0.5;
             if (d < minDist) minDist = d;
           }
-          const score = minDist + Math.random() * 4.5;
+          const score = minDist + rand() * 4.5;
           if (score > bestScore) {
             bestScore = score;
             chosenSlot = cand;
@@ -450,7 +494,6 @@ export function generateSolvableLevel(level: number): GeneratedLevel {
     }
   }
 
-  // Construct initial BoardTiles
   const tiles: BoardTile[] = slots.map((s) => ({
     id: s.id,
     type: assignedType.get(s.id) || palette[0],
@@ -461,16 +504,19 @@ export function generateSolvableLevel(level: number): GeneratedLevel {
     boundNeighborIds: [],
     shadow: false,
     revealed: true,
+    cursed: false,
+    cursedMs: 13000,
   }));
 
-  // 1. Place Sai Sin Bound Tiles (Levels 6+) strictly on slots whose guaranteed peelOrder
-  // has at least one same-layer neighbor peeled strictly BEFORE it -> 0% deadlock risk!
+  // 1. Place Sai Sin Bound Tiles (Lv 6+) with 0% deadlock guarantee
   if (config.saiSinCount > 0) {
     const safeCandidates: Array<{ tile: BoardTile; neighbors: string[] }> = [];
     for (const tile of tiles) {
       const myOrder = peelIndex.get(tile.id) ?? 0;
       const sameLayerNeighbors = tiles.filter((other) => isSameLayerAdjacent(tile, other));
-      const hasEarlierNeighbor = sameLayerNeighbors.some((n) => (peelIndex.get(n.id) ?? 9999) < myOrder);
+      const hasEarlierNeighbor = sameLayerNeighbors.some(
+        (n) => (peelIndex.get(n.id) ?? 9999) < myOrder
+      );
       if (hasEarlierNeighbor && sameLayerNeighbors.length > 0) {
         safeCandidates.push({
           tile,
@@ -479,21 +525,43 @@ export function generateSolvableLevel(level: number): GeneratedLevel {
       }
     }
 
-    const chosenBound = shuffleArray(safeCandidates).slice(0, config.saiSinCount);
+    const chosenBound = shuffleArray(safeCandidates, rand).slice(0, config.saiSinCount);
     for (const entry of chosenBound) {
       entry.tile.bound = true;
       entry.tile.boundNeighborIds = entry.neighbors;
     }
   }
 
-  // 2. Place Shadow Shroud Tiles (Levels 11+) only on initially covered tiles
+  // 2. Place Shadow Shroud Tiles (Lv 11+) on initially covered tiles
   if (config.shadowRatio > 0) {
     const coveredTiles = tiles.filter((t) => isTileCovered(t, tiles));
     const shadowCount = Math.max(2, Math.round(coveredTiles.length * config.shadowRatio));
-    const chosenShadow = shuffleArray(coveredTiles).slice(0, shadowCount);
+    const chosenShadow = shuffleArray(coveredTiles, rand).slice(0, shadowCount);
     for (const t of chosenShadow) {
       t.shadow = true;
       t.revealed = false;
+    }
+  }
+
+  // 3. Place Cursed Haunting Tiles (Lv 4+): avoid placing on initially covered Shadow tiles
+  if (config.cursedCount > 0) {
+    const curseCandidates = tiles.filter((t) => !t.shadow && !t.bound);
+    const chosenCursed = shuffleArray(curseCandidates, rand).slice(0, config.cursedCount);
+    for (const t of chosenCursed) {
+      t.cursed = true;
+      t.cursedMs = 13000;
+    }
+  }
+
+  // 4. Place Cursed Mirror Mirage Decoy Tiles (Boss Mirror & Lv 22+)
+  if (config.mirageCount > 0) {
+    const mirageCandidates = tiles.filter((t) => !t.shadow && !t.cursed);
+    const chosenMirage = shuffleArray(mirageCandidates, rand).slice(0, config.mirageCount);
+    for (const t of chosenMirage) {
+      const otherTypes = palette.filter((pt) => pt !== t.type);
+      if (otherTypes.length > 0) {
+        t.mirageType = otherTypes[Math.floor(rand() * otherTypes.length)];
+      }
     }
   }
 
@@ -505,10 +573,41 @@ export function generateSolvableLevel(level: number): GeneratedLevel {
   };
 }
 
-/**
- * Compute sorted insertion index in tray:
- * Groups identical tiles together right after the last matching tile, or appends at end.
- */
+/** Generate standard campaign level */
+export function generateSolvableLevel(level: number): GeneratedLevel {
+  const config = getLevelConfig(level);
+  return buildSolvableBoardFromConfig(config, Math.random);
+}
+
+/** Generate global deterministic Daily Cursed Shrine level seeded by YYYY-MM-DD */
+export function generateDailyShrineLevel(dateKey: string = getTodayDateKey()): GeneratedLevel {
+  const rand = createRng(`spirit-tiles-daily-${dateKey}`);
+  const dayHash = hashStringSeed(dateKey);
+  const patterns = ['pagoda', 'cross', 'pillars', 'diamond', 'altar', 'boss_shrine'];
+  const config: LevelConfig = {
+    level: 0,
+    isDaily: true,
+    dailyDateKey: dateKey,
+    isBoss: false,
+    isBreather: false,
+    bossTier: 0,
+    bossDrainMultiplier: 1.0,
+    matchTimeBonusSec: 0,
+    triplets: 21,
+    numTypes: 10,
+    maxLayers: 5,
+    saiSinCount: 8,
+    shadowRatio: 0.35,
+    cursedCount: 2,
+    mirageCount: 3,
+    krasueRoam: true,
+    timeLimitSec: 120,
+    patternName: patterns[dayHash % patterns.length],
+  };
+
+  return buildSolvableBoardFromConfig(config, rand);
+}
+
 export function getSortedTrayInsertIndex(tray: TrayTile[], type: TileType): number {
   let lastMatchIdx = -1;
   for (let i = 0; i < tray.length; i++) {
@@ -519,10 +618,6 @@ export function getSortedTrayInsertIndex(tray: TrayTile[], type: TileType): numb
   return lastMatchIdx !== -1 ? lastMatchIdx + 1 : tray.length;
 }
 
-/**
- * After removing a tile from the board, unlock any Sai Sin bound tiles that had it as a neighbor,
- * and unveil any Shadow tiles that are now uncovered on the top layer.
- */
 export function updateBoardAfterRemoval(
   remainingTiles: BoardTile[],
   removedIds: Set<string>
@@ -553,7 +648,119 @@ export function updateBoardAfterRemoval(
   return { tiles: updated, unboundIds, revealedIds };
 }
 
-/** Find a match-3 triplet in the tray */
+/**
+ * Holy Water / Monastic Seal Bonus (triggered when matching White Lotus or Sacred Yant):
+ * Automatically snaps up to `snapCount` Sai Sin bound tiles, or reveals up to `revealCount` Shadow tiles.
+ */
+export function applyHolySealBonus(
+  boardTiles: BoardTile[],
+  snapCount = 1,
+  revealCount = 2
+): { tiles: BoardTile[]; unboundIds: string[]; revealedIds: string[] } {
+  const unboundIds: string[] = [];
+  const revealedIds: string[] = [];
+  let snapsLeft = snapCount;
+  let revealsLeft = revealCount;
+
+  // Prefer snapping uncovered Sai Sin tiles first
+  const nextTiles = boardTiles.map((tile) => ({ ...tile }));
+  const boundCandidates = nextTiles.filter((t) => t.bound);
+  boundCandidates.sort((a, b) => b.layer - a.layer);
+
+  for (const t of boundCandidates) {
+    if (snapsLeft <= 0) break;
+    t.bound = false;
+    unboundIds.push(t.id);
+    snapsLeft--;
+  }
+
+  // Also reveal hidden shadow tiles if any exist
+  if (unboundIds.length === 0) {
+    const shadowCandidates = nextTiles.filter((t) => t.shadow && !t.revealed);
+    shadowCandidates.sort((a, b) => b.layer - a.layer);
+    for (const t of shadowCandidates) {
+      if (revealsLeft <= 0) break;
+      t.revealed = true;
+      t.shadow = false;
+      revealedIds.push(t.id);
+      revealsLeft--;
+    }
+  }
+
+  return { tiles: nextTiles, unboundIds, revealedIds };
+}
+
+/**
+ * Shroud up to `count` uncovered, non-bound tiles into Shadow mist (triggered by Cursed eruption or Krasue Boss).
+ */
+export function shroudUncoveredTiles(
+  boardTiles: BoardTile[],
+  count: number,
+  excludeId?: string
+): { tiles: BoardTile[]; shroudedIds: string[] } {
+  const candidates = boardTiles.filter(
+    (t) =>
+      t.id !== excludeId &&
+      !t.bound &&
+      !(t.shadow && !t.revealed) &&
+      !isTileCovered(t, boardTiles)
+  );
+  const picked = shuffleArray(candidates).slice(0, count);
+  const pickedSet = new Set(picked.map((p) => p.id));
+  const tiles = boardTiles.map((t) =>
+    pickedSet.has(t.id) ? { ...t, shadow: true, revealed: false } : t
+  );
+  return { tiles, shroudedIds: Array.from(pickedSet) };
+}
+
+/**
+ * Swap `type` between `pairCount` pairs of uncovered non-matching tiles (Phi Ta Khon Trickster or Krasue Roam).
+ * Preserves exact triplet counts and layer solvability!
+ */
+export function swapUncoveredTiles(
+  boardTiles: BoardTile[],
+  pairCount: number,
+  preferType?: TileType
+): { tiles: BoardTile[]; swappedIds: string[] } {
+  const uncovered = boardTiles.filter(
+    (t) => !t.bound && !(t.shadow && !t.revealed) && !isTileCovered(t, boardTiles)
+  );
+  if (uncovered.length < 2) return { tiles: boardTiles, swappedIds: [] };
+
+  const copy = boardTiles.map((t) => ({ ...t }));
+  const swappedIds: string[] = [];
+  const used = new Set<string>();
+
+  for (let p = 0; p < pairCount; p++) {
+    const poolA = preferType
+      ? uncovered.filter((u) => !used.has(u.id) && u.type === preferType)
+      : uncovered.filter((u) => !used.has(u.id));
+    if (poolA.length === 0) break;
+
+    const a = poolA[Math.floor(Math.random() * poolA.length)];
+    const poolB = uncovered.filter((u) => !used.has(u.id) && u.id !== a.id && u.type !== a.type);
+    if (poolB.length === 0) break;
+
+    const b = poolB[Math.floor(Math.random() * poolB.length)];
+    used.add(a.id);
+    used.add(b.id);
+
+    const idxA = copy.findIndex((t) => t.id === a.id);
+    const idxB = copy.findIndex((t) => t.id === b.id);
+    if (idxA !== -1 && idxB !== -1) {
+      const tmpType = copy[idxA].type;
+      const tmpMirage = copy[idxA].mirageType;
+      copy[idxA].type = copy[idxB].type;
+      copy[idxA].mirageType = copy[idxB].mirageType;
+      copy[idxB].type = tmpType;
+      copy[idxB].mirageType = tmpMirage;
+      swappedIds.push(a.id, b.id);
+    }
+  }
+
+  return { tiles: copy, swappedIds };
+}
+
 export function findTrayMatchIndices(tray: TrayTile[]): { indices: number[]; type: TileType } | null {
   const counts = new Map<TileType, number[]>();
   for (let i = 0; i < tray.length; i++) {
@@ -567,34 +774,32 @@ export function findTrayMatchIndices(tray: TrayTile[]): { indices: number[]; typ
   return null;
 }
 
-/** Spirit Wind: Shuffle remaining board tile types while keeping exact type counts intact */
 export function shuffleBoardTiles(boardTiles: BoardTile[]): BoardTile[] {
   const shuffledTypes = shuffleArray(boardTiles.map((t) => t.type));
   return boardTiles.map((tile, idx) => ({
     ...tile,
     type: shuffledTypes[idx],
+    mirageType: undefined, // Spirit Wind clears mirage illusions too
   }));
 }
 
-/** Third Eye: Pick a valid triplet to auto-clear (prioritizing completing existing tray tiles) */
 export function findThirdEyeTriplet(
   boardTiles: BoardTile[],
   tray: TrayTile[]
 ): { trayIdsToClear: string[]; boardIdsToClear: string[]; type: TileType } | null {
-  // 1. Check if we can complete a pair (2 in tray + 1 on board) or single (1 in tray + 2 on board)
   const trayCounts = new Map<TileType, TrayTile[]>();
   for (const t of tray) {
     if (!trayCounts.has(t.type)) trayCounts.set(t.type, []);
     trayCounts.get(t.type)!.push(t);
   }
 
-  // Sort tray types by count descending so 2-in-tray completes first (frees maximum space!)
-  const sortedTrayEntries = Array.from(trayCounts.entries()).sort((a, b) => b[1].length - a[1].length);
+  const sortedTrayEntries = Array.from(trayCounts.entries()).sort(
+    (a, b) => b[1].length - a[1].length
+  );
 
   for (const [type, trayMatches] of sortedTrayEntries) {
     const needed = 3 - trayMatches.length;
     if (needed <= 0) continue;
-    // Prefer higher-layer / uncovered board tiles of this type
     const matchingBoard = boardTiles
       .filter((b) => b.type === type)
       .sort((a, b) => b.layer - a.layer);
@@ -608,7 +813,6 @@ export function findThirdEyeTriplet(
     }
   }
 
-  // 2. Otherwise pull 3 identical tiles from the board (preferring highest layers)
   const boardGroups = new Map<TileType, BoardTile[]>();
   for (const b of boardTiles) {
     if (!boardGroups.has(b.type)) boardGroups.set(b.type, []);
@@ -627,4 +831,21 @@ export function findThirdEyeTriplet(
   }
 
   return null;
+}
+
+/** 3-Star Mastery Rating calculator */
+export function calculateLevelStars(
+  timeRemainingMs: number,
+  timeLimitSec: number,
+  maxCombo: number,
+  powerUpsUsed: number
+): number {
+  const ratio = timeLimitSec > 0 ? timeRemainingMs / (timeLimitSec * 1000) : 0;
+  if (ratio >= 0.35 && (maxCombo >= 3 || powerUpsUsed === 0)) {
+    return 3;
+  }
+  if (ratio >= 0.16 || maxCombo >= 3) {
+    return 2;
+  }
+  return 1;
 }

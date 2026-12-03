@@ -1,5 +1,5 @@
-// Firebase Modular SDK v10+ Integration with Seamless Guest/Demo Mode Fallback
-// For standalone GitHub Pages forks, replace firebaseConfig values below or in firebase-applet-config.json.
+// Firebase Modular SDK v10+ Integration — Cloud-Only Per-Account Progression
+// Requires Google Sign-In; all progression is persisted strictly per authenticated account in Firestore.
 
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
@@ -13,12 +13,14 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocFromServer,
   getDocs,
   getFirestore,
   limit,
+  onSnapshot,
   orderBy,
   query,
   runTransaction,
@@ -97,7 +99,7 @@ if (isFirebaseConfigured) {
       : getFirestore(app);
     auth = getAuth(app);
   } catch (err) {
-    console.error('Firebase initialization failed, falling back to Guest/Demo Mode:', err);
+    console.error('Firebase initialization failed:', err);
   }
 }
 
@@ -203,9 +205,29 @@ export interface MarketListing {
   createdAtMs: number;
 }
 
-const LOCAL_PROGRESS_KEY = 'spirit_tiles_progress_v1';
+const LEGACY_LOCAL_PROGRESS_KEY = 'spirit_tiles_progress_v1';
+const USERS_COLLECTION = 'users_v2';
+const LEADERBOARD_COLLECTION = 'leaderboard_v2';
+const DAILY_LEADERBOARD_COLLECTION = 'dailyLeaderboard_v2';
+const MARKET_LISTINGS_COLLECTION = 'marketListings_v2';
+const LEGACY_USERS_COLLECTION = 'users';
+const LEGACY_LEADERBOARD_COLLECTION = 'leaderboard';
 
-export function createEmptyBanishedCounts(): BanishedCounts {
+const userCreatedAtCache = new Map<string, unknown>();
+const lbCreatedAtCache = new Map<string, unknown>();
+const writeQueueByUid = new Map<string, Promise<void>>();
+
+/** Purge any legacy local save files so logged-out sessions never retain player saves. */
+export function clearLocalSaveFiles(): void {
+  try {
+    localStorage.removeItem(LEGACY_LOCAL_PROGRESS_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+clearLocalSaveFiles();
+
+function createEmptyBanishedCounts(): BanishedCounts {
   return {
     krasue: 0,
     phitakhon: 0,
@@ -222,9 +244,10 @@ export function createEmptyBanishedCounts(): BanishedCounts {
   };
 }
 
-export function getDefaultProgress(lang: Lang): PlayerProgress {
+export function getDefaultProgress(lang: Lang, displayName?: string): PlayerProgress {
+  const fallbackName = lang === 'th' ? 'นักปราบผีนิรนาม' : 'Spirit Hunter';
   return {
-    displayName: lang === 'th' ? 'นักปราบผีนิรนาม' : 'Spirit Hunter',
+    displayName: sanitizeDisplayName(displayName, fallbackName),
     avatarBadge: 'lantern',
     highestLevel: 1,
     currentLevel: 1,
@@ -322,74 +345,14 @@ export function computeTotalStars(levelStars: Record<string, number>): number {
   return Math.min(50000, sum);
 }
 
-export function mergeBanishedCounts(a: BanishedCounts, b: BanishedCounts): BanishedCounts {
-  const merged = createEmptyBanishedCounts();
-  for (const t of ALL_TILE_TYPES) {
-    merged[t] = Math.max(a[t] ?? 0, b[t] ?? 0);
-  }
-  return merged;
-}
-
-export function mergeLevelStars(
-  a: Record<string, number>,
-  b: Record<string, number>
-): Record<string, number> {
-  const merged: Record<string, number> = { ...a };
-  for (const [k, v] of Object.entries(b)) {
-    merged[k] = Math.max(merged[k] ?? 0, v);
-  }
-  return sanitizeLevelStars(merged);
-}
-
-export function loadLocalProgress(defaultLang: Lang): PlayerProgress {
-  const defaults = getDefaultProgress(defaultLang);
-  try {
-    const raw = localStorage.getItem(LOCAL_PROGRESS_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
-    const levelStars = sanitizeLevelStars(parsed.levelStars);
-    const rawHearts = clampInt(parsed.hearts, 0, MAX_HEARTS, defaults.hearts);
-    const rawHeartsUpdated = clampInt(parsed.heartsUpdatedAtMs, 0, 9999999999999, 0);
-    const recovered = computeHeartState(rawHearts, rawHeartsUpdated, Date.now());
-    return {
-      displayName: sanitizeDisplayName(parsed.displayName, defaults.displayName),
-      avatarBadge: sanitizeBadge(parsed.avatarBadge),
-      highestLevel: clampInt(parsed.highestLevel, 1, 9999, defaults.highestLevel),
-      currentLevel: clampInt(parsed.currentLevel, 1, 9999, defaults.currentLevel),
-      totalClears: clampInt(parsed.totalClears, 0, 1000000, defaults.totalClears),
-      totalStars: Math.max(
-        computeTotalStars(levelStars),
-        clampInt(parsed.totalStars, 0, 50000, 0)
-      ),
-      spiritCoins: clampInt(parsed.spiritCoins, 0, 1000000, defaults.spiritCoins),
-      rewindCount: clampInt(parsed.rewindCount, 0, 999, defaults.rewindCount),
-      shuffleCount: clampInt(parsed.shuffleCount, 0, 999, defaults.shuffleCount),
-      thirdEyeCount: clampInt(parsed.thirdEyeCount, 0, 999, defaults.thirdEyeCount),
-      pocketCount: clampInt(parsed.pocketCount, 0, 999, defaults.pocketCount),
-      potionCount: clampInt(parsed.potionCount, 0, 999, defaults.potionCount),
-      highPotionCount: clampInt(parsed.highPotionCount, 0, 999, defaults.highPotionCount),
-      hearts: recovered.hearts,
-      heartsUpdatedAtMs: recovered.heartsUpdatedAtMs,
-      banishedCounts: sanitizeBanishedCounts(parsed.banishedCounts),
-      levelStars,
-      claimedChapters: sanitizeClaimedChapters(parsed.claimedChapters),
-      dailyBestDate: sanitizeDateKey(parsed.dailyBestDate),
-      dailyBestTimeMs: clampInt(parsed.dailyBestTimeMs, 0, 3600000, 0),
-      musicEnabled: typeof parsed.musicEnabled === 'boolean' ? parsed.musicEnabled : defaults.musicEnabled,
-      sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : defaults.sfxEnabled,
-      lang: parsed.lang === 'th' || parsed.lang === 'en' ? parsed.lang : defaultLang,
-    };
-  } catch {
-    return defaults;
-  }
-}
-
-export function saveLocalProgress(progress: PlayerProgress): void {
-  try {
-    localStorage.setItem(LOCAL_PROGRESS_KEY, JSON.stringify(progress));
-  } catch {
-    // Ignore storage quota errors
-  }
+/** Best-effort cleanup of a user's retired v1 progression documents upon first sign-in after reset. */
+function purgeLegacyProgressionDocs(user: User): void {
+  if (!db || !user.emailVerified) return;
+  const firestoreDb = db;
+  void Promise.allSettled([
+    deleteDoc(doc(firestoreDb, LEGACY_USERS_COLLECTION, user.uid)),
+    deleteDoc(doc(firestoreDb, LEGACY_LEADERBOARD_COLLECTION, user.uid)),
+  ]);
 }
 
 export function isFirebaseAvailable(): boolean {
@@ -405,168 +368,139 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
 }
 
 export async function signInWithGoogle(): Promise<User | null> {
-  if (!auth) return null;
+  if (!auth) {
+    throw new Error('Firebase authentication is not configured.');
+  }
+  clearLocalSaveFiles();
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }
 
 export async function signOutUser(): Promise<void> {
+  clearLocalSaveFiles();
+  userCreatedAtCache.clear();
+  lbCreatedAtCache.clear();
+  writeQueueByUid.clear();
   if (!auth) return;
   await firebaseSignOut(auth);
 }
 
 /**
- * Merge local Guest/Demo progress with Firestore profile on sign-in,
- * ALWAYS keeping whichever highestLevel, stars, and compendium stats are greater.
+ * Load the signed-in Google account's progression from Firestore, or initialize a
+ * fresh cloud profile if this account has never played before.
+ * Never reads or merges local guest save files.
  */
-export async function mergeAndSyncCloudProgress(
+export async function loadOrCreateCloudProgress(
   user: User,
-  localProgress: PlayerProgress
+  preferredLang: Lang
 ): Promise<PlayerProgress> {
-  if (!db) return localProgress;
+  if (!db) {
+    throw new Error('Firestore is unavailable.');
+  }
 
-  const userPath = `users/${user.uid}`;
-  const userRef = doc(db, 'users', user.uid);
-  const lbRef = doc(db, 'leaderboard', user.uid);
+  clearLocalSaveFiles();
+
+  const userPath = `${USERS_COLLECTION}/${user.uid}`;
+  const userRef = doc(db, USERS_COLLECTION, user.uid);
+  const lbRef = doc(db, LEADERBOARD_COLLECTION, user.uid);
 
   let existingUserDoc: Record<string, unknown> | null = null;
   let existingLbDoc: Record<string, unknown> | null = null;
 
   try {
-    const snap = await getDoc(userRef);
+    const snap = await getDocFromServer(userRef);
     if (snap.exists()) {
       existingUserDoc = snap.data() as Record<string, unknown>;
+      userCreatedAtCache.set(user.uid, existingUserDoc.createdAt);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, userPath);
   }
 
   try {
-    const lbSnap = await getDoc(lbRef);
+    const lbSnap = await getDocFromServer(lbRef);
     if (lbSnap.exists()) {
       existingLbDoc = lbSnap.data() as Record<string, unknown>;
+      lbCreatedAtCache.set(user.uid, existingLbDoc.createdAt);
     }
   } catch (err) {
     console.warn('Leaderboard doc lookup warning:', err);
   }
 
-  const remoteHighest = existingUserDoc ? clampInt(existingUserDoc.highestLevel, 1, 9999, 1) : 1;
-  const remoteLbHighest = existingLbDoc ? clampInt(existingLbDoc.highestLevel, 1, 9999, 1) : 1;
-  const remoteCurrent = existingUserDoc ? clampInt(existingUserDoc.currentLevel, 1, 9999, 1) : 1;
-  const remoteClears = Math.max(
-    existingUserDoc ? clampInt(existingUserDoc.totalClears, 0, 1000000, 0) : 0,
-    existingLbDoc ? clampInt(existingLbDoc.totalClears, 0, 1000000, 0) : 0
-  );
+  const defaults = getDefaultProgress(preferredLang, user.displayName || undefined);
 
-  const mergedHighest = Math.max(localProgress.highestLevel, remoteHighest, remoteLbHighest);
-  const mergedCurrent = Math.max(localProgress.currentLevel, remoteCurrent, mergedHighest);
-  const mergedClears = Math.max(localProgress.totalClears, remoteClears);
-
-  const remoteBanished = sanitizeBanishedCounts(existingUserDoc?.banishedCounts);
-  const mergedBanished = mergeBanishedCounts(localProgress.banishedCounts, remoteBanished);
-
-  const remoteStarsMap = sanitizeLevelStars(existingUserDoc?.levelStars);
-  const mergedStarsMap = mergeLevelStars(localProgress.levelStars, remoteStarsMap);
-
-  const remoteChapters = sanitizeClaimedChapters(existingUserDoc?.claimedChapters);
-  const mergedChapters = Array.from(
-    new Set([...localProgress.claimedChapters, ...remoteChapters])
-  )
-    .sort((a, b) => a - b)
-    .slice(0, 50);
-
-  const localDate = sanitizeDateKey(localProgress.dailyBestDate);
-  const remoteDate = sanitizeDateKey(existingUserDoc?.dailyBestDate);
-  let mergedDailyDate = localDate;
-  let mergedDailyTime = localProgress.dailyBestTimeMs;
-  const remoteDailyTime = clampInt(existingUserDoc?.dailyBestTimeMs, 0, 3600000, 0);
-
-  if (remoteDate > localDate) {
-    mergedDailyDate = remoteDate;
-    mergedDailyTime = remoteDailyTime;
-  } else if (remoteDate && remoteDate === localDate) {
-    if (mergedDailyTime === 0 || (remoteDailyTime > 0 && remoteDailyTime < mergedDailyTime)) {
-      mergedDailyTime = remoteDailyTime;
-    }
+  if (!existingUserDoc) {
+    // Fresh account or post-reset first login: initialize clean Level 1 profile and purge legacy v1 docs
+    await writeCloudProgress(user, defaults, null, existingLbDoc?.createdAt ?? null);
+    purgeLegacyProgressionDocs(user);
+    return defaults;
   }
 
-  const preferredName =
-    existingUserDoc && typeof existingUserDoc.displayName === 'string' && existingUserDoc.displayName.trim()
-      ? sanitizeDisplayName(existingUserDoc.displayName)
-      : sanitizeDisplayName(user.displayName || localProgress.displayName);
+  const hydrated = hydrateProgressFromRemoteDoc(existingUserDoc, defaults);
 
-  const remoteHearts = existingUserDoc
-    ? clampInt(existingUserDoc.hearts, 0, MAX_HEARTS, MAX_HEARTS)
-    : localProgress.hearts;
-  const remoteHeartsAt = existingUserDoc
-    ? clampInt(existingUserDoc.heartsUpdatedAtMs, 0, 9999999999999, 0)
-    : localProgress.heartsUpdatedAtMs;
-  const useRemoteHearts = existingUserDoc && localProgress.totalClears === 0;
-  const heartAnchor = computeHeartState(
-    useRemoteHearts ? remoteHearts : Math.min(localProgress.hearts, remoteHearts),
-    useRemoteHearts ? remoteHeartsAt : Math.max(localProgress.heartsUpdatedAtMs, remoteHeartsAt),
-    Date.now()
-  );
+  // Preserve monotonic leaderboard values if leaderboard doc happens to be ahead
+  const lbHighest = existingLbDoc ? clampInt(existingLbDoc.highestLevel, 1, 9999, 1) : 1;
+  const lbStars = existingLbDoc ? clampInt(existingLbDoc.totalStars, 0, 50000, 0) : 0;
+  const lbClears = existingLbDoc ? clampInt(existingLbDoc.totalClears, 0, 1000000, 0) : 0;
 
-  const merged: PlayerProgress = {
-    displayName: preferredName,
-    avatarBadge: existingUserDoc
-      ? sanitizeBadge(existingUserDoc.avatarBadge)
-      : sanitizeBadge(localProgress.avatarBadge),
-    highestLevel: mergedHighest,
-    currentLevel: clampInt(mergedCurrent, 1, 9999, mergedHighest),
-    totalClears: mergedClears,
-    totalStars: Math.max(
-      computeTotalStars(mergedStarsMap),
-      localProgress.totalStars,
-      existingUserDoc ? clampInt(existingUserDoc.totalStars, 0, 50000, 0) : 0,
-      existingLbDoc ? clampInt(existingLbDoc.totalStars, 0, 50000, 0) : 0
-    ),
-    spiritCoins: Math.max(
-      localProgress.spiritCoins,
-      existingUserDoc ? clampInt(existingUserDoc.spiritCoins, 0, 1000000, 30) : 30
-    ),
-    rewindCount: Math.max(
-      localProgress.rewindCount,
-      existingUserDoc ? clampInt(existingUserDoc.rewindCount, 0, 999, 3) : 3
-    ),
-    shuffleCount: Math.max(
-      localProgress.shuffleCount,
-      existingUserDoc ? clampInt(existingUserDoc.shuffleCount, 0, 999, 2) : 2
-    ),
-    thirdEyeCount: Math.max(
-      localProgress.thirdEyeCount,
-      existingUserDoc ? clampInt(existingUserDoc.thirdEyeCount, 0, 999, 2) : 2
-    ),
-    pocketCount: Math.max(
-      localProgress.pocketCount,
-      existingUserDoc ? clampInt(existingUserDoc.pocketCount, 0, 999, 2) : 2
-    ),
-    potionCount: Math.max(
-      localProgress.potionCount,
-      existingUserDoc ? clampInt(existingUserDoc.potionCount, 0, 999, 0) : 0
-    ),
-    highPotionCount: Math.max(
-      localProgress.highPotionCount,
-      existingUserDoc ? clampInt(existingUserDoc.highPotionCount, 0, 999, 0) : 0
-    ),
-    hearts: heartAnchor.hearts,
-    heartsUpdatedAtMs: heartAnchor.heartsUpdatedAtMs,
-    banishedCounts: mergedBanished,
-    levelStars: mergedStarsMap,
-    claimedChapters: mergedChapters,
-    dailyBestDate: mergedDailyDate,
-    dailyBestTimeMs: mergedDailyTime,
-    musicEnabled: localProgress.musicEnabled,
-    sfxEnabled: localProgress.sfxEnabled,
-    lang: localProgress.lang,
+  const synced: PlayerProgress = {
+    ...hydrated,
+    highestLevel: Math.max(hydrated.highestLevel, lbHighest),
+    currentLevel: Math.max(hydrated.currentLevel, hydrated.highestLevel, lbHighest),
+    totalStars: Math.max(hydrated.totalStars, lbStars),
+    totalClears: Math.max(hydrated.totalClears, lbClears),
   };
 
-  saveLocalProgress(merged);
+  // Sync back to Firestore if hearts recovered while away or leaderboard doc was missing
+  const rawHearts = clampInt(existingUserDoc.hearts, 0, MAX_HEARTS, MAX_HEARTS);
+  const needsWriteBack =
+    !existingLbDoc ||
+    synced.hearts !== rawHearts ||
+    synced.highestLevel !== hydrated.highestLevel ||
+    synced.totalStars !== hydrated.totalStars ||
+    synced.totalClears !== hydrated.totalClears;
 
-  // Sync atomically to both /users/{uid} and /leaderboard/{uid}
-  await writeCloudProgress(user, merged, existingUserDoc?.createdAt, existingLbDoc?.createdAt);
-  return merged;
+  if (needsWriteBack) {
+    await writeCloudProgress(
+      user,
+      synced,
+      existingUserDoc.createdAt,
+      existingLbDoc?.createdAt ?? null
+    );
+  }
+
+  return synced;
+}
+
+/**
+ * Subscribe to real-time cloud progress updates for the currently authenticated user.
+ * Call ONLY after auth is ready and initial loadOrCreateCloudProgress has succeeded.
+ */
+export function subscribeToUserProgress(
+  user: User,
+  fallbackLang: Lang,
+  onUpdate: (progress: PlayerProgress) => void
+): () => void {
+  if (!db) return () => {};
+  const userPath = `${USERS_COLLECTION}/${user.uid}`;
+  const userRef = doc(db, USERS_COLLECTION, user.uid);
+  const defaults = getDefaultProgress(fallbackLang, user.displayName || undefined);
+
+  return onSnapshot(
+    userRef,
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as Record<string, unknown>;
+      if (data.createdAt !== undefined) {
+        userCreatedAtCache.set(user.uid, data.createdAt);
+      }
+      if (snap.metadata.hasPendingWrites) return;
+      onUpdate(hydrateProgressFromRemoteDoc(data, defaults));
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.GET, userPath);
+    }
+  );
 }
 
 function buildUserPayload(
@@ -621,85 +555,112 @@ function buildUserPayload(
   };
 }
 
-/** Persist sanitized player progress & leaderboard entry to Firestore */
-export async function writeCloudProgress(
+/** Persist sanitized player progress & leaderboard entry to Firestore (serialized per UID) */
+export function writeCloudProgress(
   user: User,
   progress: PlayerProgress,
   existingUserCreatedAt?: unknown,
   existingLbCreatedAt?: unknown
 ): Promise<void> {
-  if (!db) return;
+  if (!db) return Promise.resolve();
+  const firestoreDb = db;
+  const uid = user.uid;
 
-  const userRef = doc(db, 'users', user.uid);
-  const lbRef = doc(db, 'leaderboard', user.uid);
+  const prevQueue = writeQueueByUid.get(uid) ?? Promise.resolve();
+  const nextTask = prevQueue
+    .catch(() => {
+      // Keep queue flowing after a previous error
+    })
+    .then(async () => {
+      if (auth?.currentUser?.uid !== uid) return;
 
-  let userCreatedAt = existingUserCreatedAt;
-  let lbCreatedAt = existingLbCreatedAt;
+      const userRef = doc(firestoreDb, USERS_COLLECTION, uid);
+      const lbRef = doc(firestoreDb, LEADERBOARD_COLLECTION, uid);
 
-  if (userCreatedAt === undefined || lbCreatedAt === undefined) {
-    try {
-      const [uSnap, lSnap] = await Promise.all([getDoc(userRef), getDoc(lbRef)]);
-      if (uSnap.exists()) {
-        userCreatedAt = uSnap.data().createdAt;
-        const remoteHighest = clampInt(uSnap.data().highestLevel, 1, 9999, 1);
-        const remoteStars = clampInt(uSnap.data().totalStars, 0, 50000, 0);
-        progress = {
-          ...progress,
-          highestLevel: Math.max(progress.highestLevel, remoteHighest),
-          totalStars: Math.max(progress.totalStars, remoteStars),
-        };
+      let userCreatedAt = existingUserCreatedAt ?? userCreatedAtCache.get(uid);
+      let lbCreatedAt = existingLbCreatedAt ?? lbCreatedAtCache.get(uid);
+      let targetProgress = progress;
+
+      if (userCreatedAt === undefined || lbCreatedAt === undefined) {
+        try {
+          const [uSnap, lSnap] = await Promise.all([getDoc(userRef), getDoc(lbRef)]);
+          if (uSnap.exists()) {
+            userCreatedAt = uSnap.data().createdAt;
+            userCreatedAtCache.set(uid, userCreatedAt);
+            const remoteHighest = clampInt(uSnap.data().highestLevel, 1, 9999, 1);
+            const remoteStars = clampInt(uSnap.data().totalStars, 0, 50000, 0);
+            targetProgress = {
+              ...targetProgress,
+              highestLevel: Math.max(targetProgress.highestLevel, remoteHighest),
+              totalStars: Math.max(targetProgress.totalStars, remoteStars),
+            };
+          }
+          if (lSnap.exists()) {
+            lbCreatedAt = lSnap.data().createdAt;
+            lbCreatedAtCache.set(uid, lbCreatedAt);
+            const remoteLbHighest = clampInt(lSnap.data().highestLevel, 1, 9999, 1);
+            const remoteLbStars = clampInt(lSnap.data().totalStars, 0, 50000, 0);
+            const remoteLbClears = clampInt(lSnap.data().totalClears, 0, 1000000, 0);
+            targetProgress = {
+              ...targetProgress,
+              highestLevel: Math.max(targetProgress.highestLevel, remoteLbHighest),
+              totalStars: Math.max(targetProgress.totalStars, remoteLbStars),
+              totalClears: Math.max(targetProgress.totalClears, remoteLbClears),
+            };
+          }
+        } catch {
+          // Proceed cleanly
+        }
       }
-      if (lSnap.exists()) {
-        lbCreatedAt = lSnap.data().createdAt;
-        const remoteLbHighest = clampInt(lSnap.data().highestLevel, 1, 9999, 1);
-        const remoteLbStars = clampInt(lSnap.data().totalStars, 0, 50000, 0);
-        const remoteLbClears = clampInt(lSnap.data().totalClears, 0, 1000000, 0);
-        progress = {
-          ...progress,
-          highestLevel: Math.max(progress.highestLevel, remoteLbHighest),
-          totalStars: Math.max(progress.totalStars, remoteLbStars),
-          totalClears: Math.max(progress.totalClears, remoteLbClears),
-        };
+
+      const userPayload = buildUserPayload(
+        uid,
+        targetProgress,
+        user.displayName || 'Spirit Hunter',
+        userCreatedAt || undefined
+      );
+      const photoURL = sanitizePhotoURL(user.photoURL || '');
+
+      const lbPayload = {
+        uid,
+        displayName: userPayload.displayName,
+        avatarBadge: userPayload.avatarBadge,
+        photoURL,
+        highestLevel: userPayload.highestLevel,
+        totalStars: userPayload.totalStars,
+        totalClears: userPayload.totalClears,
+        createdAt: lbCreatedAt || serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      try {
+        const batch = writeBatch(firestoreDb);
+        batch.set(userRef, userPayload);
+        batch.set(lbRef, lbPayload);
+        await batch.commit();
+
+        if (userCreatedAtCache.get(uid) === undefined || lbCreatedAtCache.get(uid) === undefined) {
+          const [uSnap, lSnap] = await Promise.all([getDoc(userRef), getDoc(lbRef)]);
+          if (uSnap.exists()) userCreatedAtCache.set(uid, uSnap.data().createdAt);
+          if (lSnap.exists()) lbCreatedAtCache.set(uid, lSnap.data().createdAt);
+        }
+      } catch (err) {
+        handleFirestoreError(
+          err,
+          OperationType.WRITE,
+          `${USERS_COLLECTION}/${uid} & ${LEADERBOARD_COLLECTION}/${uid}`
+        );
       }
-    } catch {
-      // Proceed cleanly
-    }
-  }
+    });
 
-  const userPayload = buildUserPayload(
-    user.uid,
-    progress,
-    user.displayName || 'Spirit Hunter',
-    userCreatedAt
-  );
-  const photoURL = sanitizePhotoURL(user.photoURL || '');
-
-  const lbPayload = {
-    uid: user.uid,
-    displayName: userPayload.displayName,
-    avatarBadge: userPayload.avatarBadge,
-    photoURL,
-    highestLevel: userPayload.highestLevel,
-    totalStars: userPayload.totalStars,
-    totalClears: userPayload.totalClears,
-    createdAt: lbCreatedAt || serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  };
-
-  try {
-    const batch = writeBatch(db);
-    batch.set(userRef, userPayload);
-    batch.set(lbRef, lbPayload);
-    await batch.commit();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `users/${user.uid} & leaderboard/${user.uid}`);
-  }
+  writeQueueByUid.set(uid, nextTask);
+  return nextTask;
 }
 
 /**
  * Sync updated displayName and avatarBadge from Settings to today's Daily Leaderboard entry (if it exists).
  */
-export async function updateDailyLeaderboardProfile(
+async function updateDailyLeaderboardProfile(
   user: User,
   progress: PlayerProgress,
   dateKey: string
@@ -709,8 +670,8 @@ export async function updateDailyLeaderboardProfile(
   if (!cleanDate) return;
 
   const entryId = `${cleanDate}_${user.uid}`;
-  const path = `dailyLeaderboard/${entryId}`;
-  const ref = doc(db, 'dailyLeaderboard', entryId);
+  const path = `${DAILY_LEADERBOARD_COLLECTION}/${entryId}`;
+  const ref = doc(db, DAILY_LEADERBOARD_COLLECTION, entryId);
 
   try {
     const snap = await getDoc(ref);
@@ -762,8 +723,8 @@ export async function submitDailyLeaderboardRun(
   if (!cleanDate) return;
 
   const entryId = `${cleanDate}_${user.uid}`;
-  const path = `dailyLeaderboard/${entryId}`;
-  const ref = doc(db, 'dailyLeaderboard', entryId);
+  const path = `${DAILY_LEADERBOARD_COLLECTION}/${entryId}`;
+  const ref = doc(db, DAILY_LEADERBOARD_COLLECTION, entryId);
   const clampedTime = clampInt(clearTimeMs, 1000, 3600000, 60000);
   const clampedCombo = clampInt(maxCombo, 1, 999, 1);
   const clampedStars = clampInt(stars, 1, 3, 1);
@@ -804,7 +765,7 @@ export async function submitDailyLeaderboardRun(
  */
 export async function fetchTop50Leaderboard(): Promise<LeaderboardRow[]> {
   if (!db) return [];
-  const lbPath = 'leaderboard';
+  const lbPath = LEADERBOARD_COLLECTION;
   try {
     const q = query(
       collection(db, lbPath),
@@ -848,7 +809,7 @@ export async function fetchDailyLeaderboard(dateKey: string): Promise<DailyLeade
   if (!db) return [];
   const cleanDate = sanitizeDateKey(dateKey);
   if (!cleanDate) return [];
-  const path = 'dailyLeaderboard';
+  const path = DAILY_LEADERBOARD_COLLECTION;
   try {
     const q = query(
       collection(db, path),
@@ -912,7 +873,7 @@ export function getItemCountFromProgress(progress: PlayerProgress, itemId: Inven
   }
 }
 
-export function applyItemDeltaToProgress(
+function applyItemDeltaToProgress(
   progress: PlayerProgress,
   itemId: InventoryItemId,
   delta: number
@@ -989,7 +950,7 @@ export async function fetchActiveMarketListings(
   sortDir: 'asc' | 'desc' = 'asc'
 ): Promise<MarketListing[]> {
   if (!db) return [];
-  const path = 'marketListings';
+  const path = MARKET_LISTINGS_COLLECTION;
   try {
     const q = query(
       collection(db, path),
@@ -1039,9 +1000,9 @@ export async function createMarketListing(
     throw new Error('Invalid price.');
   }
 
-  const userRef = doc(db, 'users', user.uid);
+  const userRef = doc(db, USERS_COLLECTION, user.uid);
   const listingId = `mkt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const listingRef = doc(db, 'marketListings', listingId);
+  const listingRef = doc(db, MARKET_LISTINGS_COLLECTION, listingId);
 
   // Ensure user document exists before transactional decrement
   try {
@@ -1050,7 +1011,7 @@ export async function createMarketListing(
       await writeCloudProgress(user, localProgress);
     }
   } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+    handleFirestoreError(err, OperationType.GET, `${USERS_COLLECTION}/${user.uid}`);
   }
 
   let nextProgress = localProgress;
@@ -1093,10 +1054,9 @@ export async function createMarketListing(
     if (err instanceof Error && (err.message.includes('not own') || err.message.includes('Invalid'))) {
       throw err;
     }
-    handleFirestoreError(err, OperationType.WRITE, `marketListings/${listingId}`);
+    handleFirestoreError(err, OperationType.WRITE, `${MARKET_LISTINGS_COLLECTION}/${listingId}`);
   }
 
-  saveLocalProgress(nextProgress);
   return { listingId, updatedProgress: nextProgress };
 }
 
@@ -1111,8 +1071,8 @@ export async function buyMarketListing(
   if (!db) {
     throw new Error('Firebase is unavailable.');
   }
-  const userRef = doc(db, 'users', user.uid);
-  const listingRef = doc(db, 'marketListings', listingId);
+  const userRef = doc(db, USERS_COLLECTION, user.uid);
+  const listingRef = doc(db, MARKET_LISTINGS_COLLECTION, listingId);
 
   try {
     const preSnap = await getDoc(userRef);
@@ -1120,7 +1080,7 @@ export async function buyMarketListing(
       await writeCloudProgress(user, localProgress);
     }
   } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+    handleFirestoreError(err, OperationType.GET, `${USERS_COLLECTION}/${user.uid}`);
   }
 
   let boughtItem: InventoryItemId = 'rewind';
@@ -1185,10 +1145,9 @@ export async function buyMarketListing(
     ) {
       throw err;
     }
-    handleFirestoreError(err, OperationType.WRITE, `marketListings/${listingId}`);
+    handleFirestoreError(err, OperationType.WRITE, `${MARKET_LISTINGS_COLLECTION}/${listingId}`);
   }
 
-  saveLocalProgress(nextProgress);
   return { itemId: boughtItem, price: boughtPrice, updatedProgress: nextProgress };
 }
 
@@ -1203,8 +1162,8 @@ export async function cancelMarketListing(
   if (!db) {
     throw new Error('Firebase is unavailable.');
   }
-  const userRef = doc(db, 'users', user.uid);
-  const listingRef = doc(db, 'marketListings', listingId);
+  const userRef = doc(db, USERS_COLLECTION, user.uid);
+  const listingRef = doc(db, MARKET_LISTINGS_COLLECTION, listingId);
   let nextProgress = localProgress;
 
   try {
@@ -1237,10 +1196,9 @@ export async function cancelMarketListing(
     if (err instanceof Error && (err.message.includes('not found') || err.message.includes('Cannot cancel'))) {
       throw err;
     }
-    handleFirestoreError(err, OperationType.DELETE, `marketListings/${listingId}`);
+    handleFirestoreError(err, OperationType.DELETE, `${MARKET_LISTINGS_COLLECTION}/${listingId}`);
   }
 
-  saveLocalProgress(nextProgress);
   return nextProgress;
 }
 
@@ -1254,7 +1212,7 @@ export async function claimSoldMarketListings(
   if (!db) {
     return { claimedCoins: 0, claimedCount: 0, updatedProgress: localProgress };
   }
-  const path = 'marketListings';
+  const path = MARKET_LISTINGS_COLLECTION;
   let soldIds: string[] = [];
   try {
     const q = query(
@@ -1275,10 +1233,10 @@ export async function claimSoldMarketListings(
   let totalClaimedCoins = 0;
   let claimedCount = 0;
   let runningProgress = localProgress;
-  const userRef = doc(db, 'users', user.uid);
+  const userRef = doc(db, USERS_COLLECTION, user.uid);
 
   for (const listingId of soldIds) {
-    const listingRef = doc(db, 'marketListings', listingId);
+    const listingRef = doc(db, MARKET_LISTINGS_COLLECTION, listingId);
     try {
       await runTransaction(db, async (tx) => {
         const [uSnap, lSnap] = await Promise.all([tx.get(userRef), tx.get(listingRef)]);
@@ -1310,13 +1268,10 @@ export async function claimSoldMarketListings(
         claimedCount += 1;
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `marketListings/${listingId}`);
+      handleFirestoreError(err, OperationType.WRITE, `${MARKET_LISTINGS_COLLECTION}/${listingId}`);
     }
   }
 
-  if (claimedCount > 0) {
-    saveLocalProgress(runningProgress);
-  }
   return {
     claimedCoins: totalClaimedCoins,
     claimedCount,

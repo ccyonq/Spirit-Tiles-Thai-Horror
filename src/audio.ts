@@ -45,14 +45,6 @@ class SpiritAudioEngine {
     }
   }
 
-  public isMusicEnabled(): boolean {
-    return this.musicEnabled;
-  }
-
-  public isSfxEnabled(): boolean {
-    return this.sfxEnabled;
-  }
-
   public setMusicEnabled(enabled: boolean): void {
     this.musicEnabled = enabled;
     try {
@@ -1109,7 +1101,7 @@ class SpiritAudioEngine {
     sub.stop(now + 0.21);
   }
 
-  /** Heavy cursed slam when failing a Boss stage throws the player back 5 levels */
+  /** Heavy cursed slam when failing a Boss stage */
   public playBossPenalty(): void {
     this.unlock();
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;

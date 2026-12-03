@@ -10,7 +10,6 @@ import {
   Eye,
   ChevronLeft,
   Download,
-  LogIn,
   BookOpen,
   RefreshCw,
   Crown,
@@ -81,6 +80,7 @@ import {
   buyMarketListing,
   cancelMarketListing,
   claimSoldMarketListings,
+  clearLocalSaveFiles,
   computeTotalStars,
   createMarketListing,
   fetchActiveMarketListings,
@@ -88,13 +88,12 @@ import {
   fetchTop50Leaderboard,
   getDefaultProgress,
   isFirebaseAvailable,
-  loadLocalProgress,
-  mergeAndSyncCloudProgress,
-  saveLocalProgress,
+  loadOrCreateCloudProgress,
   signInWithGoogle,
   signOutUser,
   submitDailyLeaderboardRun,
   subscribeToAuth,
+  subscribeToUserProgress,
   syncProfileToCloud,
   writeCloudProgress,
   type DailyLeaderboardRow,
@@ -104,6 +103,7 @@ import {
 } from './firebase';
 import { useAutoUpdater, useOnlineStatus, usePWAInstall } from './pwa';
 import {
+  AuthGateView,
   ChapterMapView,
   CompendiumView,
   EndlessSummaryView,
@@ -193,18 +193,25 @@ const FEVER_DURATION_MS = 6000;
 const SHRINE_BACKDROP_URL = './src/assets/images/shrine_midnight_backdrop_1796308456814.jpg';
 
 export default function App() {
-  // === Language & User Progress ===
+  // === Language & User Progress (Cloud-Only Per Authenticated Account) ===
   const [lang, setLang] = useState<Lang>(() => detectInitialLang());
   const [progress, setProgress] = useState<PlayerProgress>(() => {
-    const initial = loadLocalProgress(detectInitialLang());
+    clearLocalSaveFiles();
+    const initial = getDefaultProgress(detectInitialLang());
     audioEngine.setMusicEnabled(initial.musicEnabled);
     audioEngine.setSfxEnabled(initial.sfxEnabled);
     return initial;
   });
   const t = i18n[lang];
 
-  // === Auth & Leaderboards ===
+  // === Auth, Cloud Sync & Leaderboards ===
+  const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudSyncedUid, setCloudSyncedUid] = useState<string | null>(null);
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [authActionPending, setAuthActionPending] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [authToast, setAuthToast] = useState<string | null>(null);
   const [leaderboardTab, setLeaderboardTab] = useState<'allTime' | 'daily'>('allTime');
   const [leaderboardRows, setLeaderboardRows] = useState<LeaderboardRow[]>([]);
@@ -237,6 +244,14 @@ export default function App() {
   const [gameOverReason, setGameOverReason] = useState<'tray' | 'timeout'>('tray');
   const todayDateKey = getTodayDateKey();
 
+  const isAuthenticatedAndSynced = Boolean(
+    authReady &&
+      currentUser &&
+      cloudSyncedUid === currentUser.uid &&
+      !cloudSyncing &&
+      !cloudSyncError
+  );
+
   // === PWA Hooks ===
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const isOnline = useOnlineStatus();
@@ -247,7 +262,7 @@ export default function App() {
     checkForUpdate,
     applyUpdate,
   } = useAutoUpdater({
-    canAutoReload: screen === 'MENU',
+    canAutoReload: isAuthenticatedAndSynced && screen === 'MENU',
   });
   const firebaseReady = isFirebaseAvailable();
 
@@ -311,6 +326,8 @@ export default function App() {
   const boardEnterTimerRef = useRef<number | null>(null);
   const jumpscareTimerRef = useRef<number | null>(null);
   const eventToastTimerRef = useRef<number | null>(null);
+  const shuffleTimerRef = useRef<number | null>(null);
+  const swirlEndTimerRef = useRef<number | null>(null);
 
   const bossFreezeRef = useRef<number>(0);
   const bossDrainAudioAccumRef = useRef<number>(0);
@@ -341,11 +358,17 @@ export default function App() {
   timeRemainingRef.current = timeRemainingMs;
   const progressRef = useRef(progress);
   progressRef.current = progress;
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const userRef = useRef(currentUser);
   userRef.current = currentUser;
+  const cloudSyncedUidRef = useRef(cloudSyncedUid);
+  cloudSyncedUidRef.current = cloudSyncedUid;
+  const userProgressUnsubRef = useRef<(() => void) | null>(null);
+  const pendingCloudSyncRef = useRef(false);
   const authToastTimerRef = useRef<number | null>(null);
 
-  // Clean up pending timers on unmount
+  // Clean up pending timers and Firestore listeners on unmount
   useEffect(() => {
     return () => {
       if (matchTimerRef.current !== null) clearTimeout(matchTimerRef.current);
@@ -353,6 +376,11 @@ export default function App() {
       if (boardEnterTimerRef.current !== null) clearTimeout(boardEnterTimerRef.current);
       if (jumpscareTimerRef.current !== null) clearTimeout(jumpscareTimerRef.current);
       if (eventToastTimerRef.current !== null) clearTimeout(eventToastTimerRef.current);
+      if (shuffleTimerRef.current !== null) clearTimeout(shuffleTimerRef.current);
+      if (swirlEndTimerRef.current !== null) clearTimeout(swirlEndTimerRef.current);
+      if (authToastTimerRef.current !== null) clearTimeout(authToastTimerRef.current);
+      userProgressUnsubRef.current?.();
+      userProgressUnsubRef.current = null;
       matchingInProgressRef.current = false;
     };
   }, []);
@@ -384,7 +412,7 @@ export default function App() {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [screen]);
+  }, [isAuthenticatedAndSynced, screen]);
 
   const showStatusToast = useCallback((message: string, durationMs = 2600) => {
     setAuthToast(message);
@@ -397,61 +425,213 @@ export default function App() {
     }, durationMs);
   }, []);
 
-  // Subscribe to Firebase Auth & merge Guest progress with Cloud profile on sign-in
+  const resetSessionState = useCallback((preferredLang: Lang) => {
+    userProgressUnsubRef.current?.();
+    userProgressUnsubRef.current = null;
+    clearLocalSaveFiles();
+    pendingCloudSyncRef.current = false;
+    cloudSyncedUidRef.current = null;
+    setCloudSyncedUid(null);
+    setCloudSyncing(false);
+    setCloudSyncError(null);
+
+    if (matchTimerRef.current !== null) {
+      clearTimeout(matchTimerRef.current);
+      matchTimerRef.current = null;
+    }
+    if (bannerTimerRef.current !== null) {
+      clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = null;
+    }
+    if (boardEnterTimerRef.current !== null) {
+      clearTimeout(boardEnterTimerRef.current);
+      boardEnterTimerRef.current = null;
+    }
+    if (jumpscareTimerRef.current !== null) {
+      clearTimeout(jumpscareTimerRef.current);
+      jumpscareTimerRef.current = null;
+    }
+    if (eventToastTimerRef.current !== null) {
+      clearTimeout(eventToastTimerRef.current);
+      eventToastTimerRef.current = null;
+    }
+    if (shuffleTimerRef.current !== null) {
+      clearTimeout(shuffleTimerRef.current);
+      shuffleTimerRef.current = null;
+    }
+    if (swirlEndTimerRef.current !== null) {
+      clearTimeout(swirlEndTimerRef.current);
+      swirlEndTimerRef.current = null;
+    }
+    matchingInProgressRef.current = false;
+
+    const cleanDefaults = getDefaultProgress(preferredLang);
+    progressRef.current = cleanDefaults;
+    setProgress(cleanDefaults);
+    audioEngine.setMusicEnabled(cleanDefaults.musicEnabled);
+    audioEngine.setSfxEnabled(cleanDefaults.sfxEnabled);
+
+    setNavStack(['MENU']);
+    setBoardTiles([]);
+    setTray([]);
+    setPocketTile(null);
+    setMoveHistory([]);
+    setFlyingTiles([]);
+    setMatchingIds(new Set());
+    setParticles([]);
+    setShockwaves([]);
+    setCombos([]);
+    setTimeGainPopups([]);
+    setJumpscareFlash(null);
+    setEventToast(null);
+    setMechanicBanner(null);
+    setLeaderboardRows([]);
+    setDailyRows([]);
+    setLeaderboardError(null);
+    setMarketListings([]);
+    setMarketError(null);
+  }, []);
+
+  const syncUserFromCloud = useCallback(
+    async (user: User) => {
+      userProgressUnsubRef.current?.();
+      userProgressUnsubRef.current = null;
+
+      setCloudSyncing(true);
+      setCloudSyncError(null);
+      setAuthError(null);
+      cloudSyncedUidRef.current = null;
+      setCloudSyncedUid(null);
+
+      try {
+        const cloudProgress = await loadOrCreateCloudProgress(user, langRef.current);
+        if (userRef.current?.uid !== user.uid) return;
+
+        progressRef.current = cloudProgress;
+        setProgress(cloudProgress);
+        setLang(cloudProgress.lang);
+        saveLang(cloudProgress.lang);
+        audioEngine.setMusicEnabled(cloudProgress.musicEnabled);
+        audioEngine.setSfxEnabled(cloudProgress.sfxEnabled);
+        cloudSyncedUidRef.current = user.uid;
+        setCloudSyncedUid(user.uid);
+        pendingCloudSyncRef.current = false;
+
+        // Subscribe to real-time cloud updates while signed in
+        userProgressUnsubRef.current = subscribeToUserProgress(
+          user,
+          cloudProgress.lang,
+          (remoteProgress) => {
+            if (userRef.current?.uid !== user.uid) return;
+            progressRef.current = remoteProgress;
+            setProgress(remoteProgress);
+            if (remoteProgress.lang !== langRef.current) {
+              setLang(remoteProgress.lang);
+              saveLang(remoteProgress.lang);
+            }
+            audioEngine.setMusicEnabled(remoteProgress.musicEnabled);
+            audioEngine.setSfxEnabled(remoteProgress.sfxEnabled);
+          }
+        );
+
+        try {
+          const claimRes = await claimSoldMarketListings(user, cloudProgress);
+          if (userRef.current?.uid !== user.uid) return;
+          if (claimRes.claimedCount > 0) {
+            progressRef.current = claimRes.updatedProgress;
+            setProgress(claimRes.updatedProgress);
+            const msg = i18n[cloudProgress.lang].marketSalesClaimedToast
+              .replace('{coins}', String(claimRes.claimedCoins))
+              .replace('{count}', String(claimRes.claimedCount));
+            showStatusToast(msg, 3200);
+            return;
+          }
+        } catch (claimErr) {
+          console.warn('Market sales claim skipped:', claimErr);
+        }
+
+        showStatusToast(i18n[cloudProgress.lang].progressMerged);
+      } catch (err) {
+        if (userRef.current?.uid !== user.uid) return;
+        console.error('Cloud progress sync failed:', err);
+        setCloudSyncError(
+          err instanceof Error ? err.message : i18n[langRef.current].authSyncFailedDesc
+        );
+      } finally {
+        if (userRef.current?.uid === user.uid || !userRef.current) {
+          setCloudSyncing(false);
+        }
+      }
+    },
+    [showStatusToast]
+  );
+
+  // Subscribe to Firebase Auth — require Google sign-in and wipe all save state on sign-out
   useEffect(() => {
     const unsubscribe = subscribeToAuth((user) => {
+      userRef.current = user;
       setCurrentUser(user);
-      if (user) {
-        mergeAndSyncCloudProgress(user, progressRef.current)
-          .then(async (merged) => {
-            setProgress(merged);
-            setLang(merged.lang);
-            saveLang(merged.lang);
-            audioEngine.setMusicEnabled(merged.musicEnabled);
-            audioEngine.setSfxEnabled(merged.sfxEnabled);
+      setAuthReady(true);
+      setAuthActionPending(false);
 
-            try {
-              const claimRes = await claimSoldMarketListings(user, merged);
-              if (claimRes.claimedCount > 0) {
-                setProgress(claimRes.updatedProgress);
-                const msg = i18n[merged.lang].marketSalesClaimedToast
-                  .replace('{coins}', String(claimRes.claimedCoins))
-                  .replace('{count}', String(claimRes.claimedCount));
-                showStatusToast(msg, 3200);
-                return;
-              }
-            } catch (claimErr) {
-              console.warn('Market sales claim skipped:', claimErr);
-            }
-
-            showStatusToast(i18n[merged.lang].progressMerged);
-          })
-          .catch((err) => {
-            console.warn('Cloud progress merge skipped:', err);
-          });
+      if (!user) {
+        resetSessionState(langRef.current);
+        return;
       }
+
+      void syncUserFromCloud(user);
     });
     return unsubscribe;
+  }, [resetSessionState, syncUserFromCloud]);
+
+  // Flush any pending cloud progress writes automatically upon reconnecting
+  useEffect(() => {
+    const handleOnlineSync = () => {
+      const u = userRef.current;
+      if (u && cloudSyncedUidRef.current === u.uid && pendingCloudSyncRef.current) {
+        pendingCloudSyncRef.current = false;
+        writeCloudProgress(u, progressRef.current)
+          .then(() => {
+            showStatusToast(i18n[langRef.current].progressMerged);
+          })
+          .catch((err) => {
+            pendingCloudSyncRef.current = true;
+            console.warn('Reconnect Firestore sync failed:', err);
+          });
+      }
+    };
+    window.addEventListener('online', handleOnlineSync);
+    return () => window.removeEventListener('online', handleOnlineSync);
   }, [showStatusToast]);
 
-  // Sync helper: persists locally immediately and syncs to Firestore if signed in
-  const commitProgress = useCallback((updater: (prev: PlayerProgress) => PlayerProgress) => {
-    setProgress((prev) => {
-      const next = updater(prev);
-      saveLocalProgress(next);
+  // Sync helper: strictly persists authenticated account progress to Firestore (no local saves)
+  const commitProgress = useCallback(
+    (updater: (prev: PlayerProgress) => PlayerProgress): PlayerProgress | null => {
       const u = userRef.current;
-      if (u && isFirebaseAvailable() && navigator.onLine) {
+      if (!u || cloudSyncedUidRef.current !== u.uid) return null;
+
+      const next = updater(progressRef.current);
+      progressRef.current = next;
+      setProgress(next);
+
+      if (isFirebaseAvailable() && navigator.onLine) {
+        pendingCloudSyncRef.current = false;
         writeCloudProgress(u, next).catch((err) => {
+          pendingCloudSyncRef.current = true;
           console.warn('Background Firestore sync failed:', err);
         });
+      } else {
+        pendingCloudSyncRef.current = true;
       }
+
       return next;
-    });
-  }, []);
+    },
+    []
+  );
 
   // === 3 Hearts Recovery Live Ticker (1 heart every 30 minutes) ===
   useEffect(() => {
-    if (progress.hearts >= MAX_HEARTS) return;
+    if (!isAuthenticatedAndSynced || progress.hearts >= MAX_HEARTS) return;
     setHeartNowMs(Date.now());
     const id = window.setInterval(() => {
       const now = Date.now();
@@ -470,7 +650,7 @@ export default function App() {
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [commitProgress, progress.hearts]);
+  }, [commitProgress, isAuthenticatedAndSynced, progress.hearts]);
 
   const heartStatus = useMemo(
     () => computeHeartState(progress.hearts, progress.heartsUpdatedAtMs, heartNowMs),
@@ -568,6 +748,15 @@ export default function App() {
       clearTimeout(eventToastTimerRef.current);
       eventToastTimerRef.current = null;
     }
+    if (shuffleTimerRef.current !== null) {
+      clearTimeout(shuffleTimerRef.current);
+      shuffleTimerRef.current = null;
+    }
+    if (swirlEndTimerRef.current !== null) {
+      clearTimeout(swirlEndTimerRef.current);
+      swirlEndTimerRef.current = null;
+    }
+    setIsSwirling(false);
 
     matchingInProgressRef.current = false;
     heartLostThisAttemptRef.current = false;
@@ -663,7 +852,7 @@ export default function App() {
     } else {
       setMechanicBanner(null);
     }
-  }, [resetToScreen, triggerJumpscare]);
+  }, [resetToScreen]);
 
   const startLevel = useCallback(
     (lvl: number) => {
@@ -756,7 +945,7 @@ export default function App() {
   }, [checkForUpdate, startEndlessMode, updateAvailable]);
 
   // === Ritual Timer, Combo Freeze, Boss Attacks, Krasue Roam, Fever & Cursed Tile Loop ===
-  const isTimerPaused = screen !== 'PLAYING';
+  const isTimerPaused = !isAuthenticatedAndSynced || screen !== 'PLAYING';
 
   useEffect(() => {
     if (isTimerPaused) return;
@@ -1228,15 +1417,14 @@ export default function App() {
         setClearTimeMs(elapsedMs);
         const key = dailyKey || getTodayDateKey();
 
-        let nextSnapshot: PlayerProgress | null = null;
-        commitProgress((prev) => {
+        const nextSnapshot = commitProgress((prev) => {
           const isSameDay = prev.dailyBestDate === key;
           const nextBestTime =
             !isSameDay || prev.dailyBestTimeMs === 0
               ? elapsedMs
               : Math.min(prev.dailyBestTimeMs, elapsedMs);
 
-          const updated: PlayerProgress = {
+          return {
             ...prev,
             totalClears: prev.totalClears + 1,
             spiritCoins: Math.min(1000000, prev.spiritCoins + earnedCoinReward),
@@ -1249,8 +1437,6 @@ export default function App() {
             dailyBestDate: key,
             dailyBestTimeMs: nextBestTime,
           };
-          nextSnapshot = updated;
-          return updated;
         });
 
         const u = userRef.current;
@@ -1763,10 +1949,16 @@ export default function App() {
     triggerHaptic('unlock');
 
     setIsSwirling(true);
-    window.setTimeout(() => {
+    if (shuffleTimerRef.current !== null) clearTimeout(shuffleTimerRef.current);
+    if (swirlEndTimerRef.current !== null) clearTimeout(swirlEndTimerRef.current);
+    shuffleTimerRef.current = window.setTimeout(() => {
+      shuffleTimerRef.current = null;
       setBoardTiles((prev) => shuffleBoardTiles(prev));
     }, 150);
-    window.setTimeout(() => setIsSwirling(false), 380);
+    swirlEndTimerRef.current = window.setTimeout(() => {
+      swirlEndTimerRef.current = null;
+      setIsSwirling(false);
+    }, 380);
 
     commitProgress((p) => ({ ...p, shuffleCount: Math.max(0, p.shuffleCount - 1) }));
   }, [boardTiles.length, commitProgress, matchingIds.size, progress.shuffleCount, screen]);
@@ -1940,66 +2132,69 @@ export default function App() {
 
   const handleGoogleSignIn = useCallback(async () => {
     audioEngine.unlock();
+    if (!firebaseReady) {
+      setAuthError(i18n[langRef.current].firebaseNotReady);
+      return;
+    }
+    if (!navigator.onLine) {
+      setAuthError(i18n[langRef.current].signInOffline);
+      return;
+    }
+    setAuthActionPending(true);
+    setAuthError(null);
     try {
       await signInWithGoogle();
     } catch (err) {
       console.warn('Google sign-in cancelled or failed:', err);
+      setAuthError(i18n[langRef.current].signInFailed);
+    } finally {
+      setAuthActionPending(false);
     }
-  }, []);
+  }, [firebaseReady]);
 
   const handleSignOut = useCallback(async () => {
     try {
+      resetSessionState(langRef.current);
       await signOutUser();
     } catch (err) {
       console.warn('Sign out failed:', err);
     }
-  }, []);
+  }, [resetSessionState]);
 
   const handleSaveProfile = useCallback(
     async (displayName: string, avatarBadge: GhostBadge) => {
+      const u = userRef.current;
+      if (!u || cloudSyncedUidRef.current !== u.uid) return;
+
       const cleaned = displayName.trim().slice(0, 40) || progressRef.current.displayName;
       const nextProgress: PlayerProgress = {
         ...progressRef.current,
         displayName: cleaned,
         avatarBadge,
       };
+      progressRef.current = nextProgress;
       setProgress(nextProgress);
-      saveLocalProgress(nextProgress);
 
-      const u = userRef.current;
-      if (u) {
-        setLeaderboardRows((prev) =>
-          prev.map((row) =>
-            row.uid === u.uid ? { ...row, displayName: cleaned, avatarBadge } : row
-          )
-        );
-        setDailyRows((prev) =>
-          prev.map((row) =>
-            row.uid === u.uid ? { ...row, displayName: cleaned, avatarBadge } : row
-          )
-        );
-        if (isFirebaseAvailable() && navigator.onLine) {
-          try {
-            await syncProfileToCloud(u, nextProgress, getTodayDateKey());
-          } catch (err) {
-            console.warn('Leaderboard profile sync failed:', err);
-          }
+      setLeaderboardRows((prev) =>
+        prev.map((row) =>
+          row.uid === u.uid ? { ...row, displayName: cleaned, avatarBadge } : row
+        )
+      );
+      setDailyRows((prev) =>
+        prev.map((row) =>
+          row.uid === u.uid ? { ...row, displayName: cleaned, avatarBadge } : row
+        )
+      );
+      if (isFirebaseAvailable() && navigator.onLine) {
+        try {
+          await syncProfileToCloud(u, nextProgress, getTodayDateKey());
+        } catch (err) {
+          console.warn('Leaderboard profile sync failed:', err);
         }
       }
     },
     []
   );
-
-  const handleResetDemo = useCallback(() => {
-    const fresh = getDefaultProgress(lang);
-    saveLocalProgress(fresh);
-    setProgress(fresh);
-    audioEngine.setMusicEnabled(fresh.musicEnabled);
-    audioEngine.setSfxEnabled(fresh.sfxEnabled);
-    if (screen !== 'MENU') {
-      void attemptStartLevel(1);
-    }
-  }, [attemptStartLevel, lang, screen]);
 
   // === Healing Potions (Inventory Usage) ===
   const handleUsePotion = useCallback(
@@ -2076,6 +2271,7 @@ export default function App() {
       claimSoldMarketListings(u, progressRef.current)
         .then((res) => {
           if (res.claimedCount > 0) {
+            progressRef.current = res.updatedProgress;
             setProgress(res.updatedProgress);
             audioEngine.playMarketTrade();
             const msg = i18n[lang].marketSalesClaimedToast
@@ -2109,6 +2305,7 @@ export default function App() {
       setMarketError(null);
       try {
         const res = await createMarketListing(u, progressRef.current, itemId, price);
+        progressRef.current = res.updatedProgress;
         setProgress(res.updatedProgress);
         audioEngine.playMarketTrade();
         triggerHaptic('unlock');
@@ -2140,6 +2337,7 @@ export default function App() {
       setMarketError(null);
       try {
         const res = await buyMarketListing(u, progressRef.current, listing.id);
+        progressRef.current = res.updatedProgress;
         setProgress(res.updatedProgress);
         audioEngine.playMarketTrade();
         triggerHaptic('match');
@@ -2166,6 +2364,7 @@ export default function App() {
       setMarketError(null);
       try {
         const updated = await cancelMarketListing(u, progressRef.current, listing.id);
+        progressRef.current = updated;
         setProgress(updated);
         audioEngine.playMarketTrade();
         showStatusToast(i18n[lang].marketCancelledToast);
@@ -2309,8 +2508,29 @@ export default function App() {
           )}
         </div>
 
+        {/* === MANDATORY GOOGLE AUTH & CLOUD SYNC GATE === */}
+        {!isAuthenticatedAndSynced && !updateAvailable && (
+          <AuthGateView
+            lang={lang}
+            authReady={authReady}
+            currentUser={currentUser}
+            firebaseReady={firebaseReady}
+            isOnline={isOnline}
+            cloudSyncing={cloudSyncing}
+            cloudSyncError={cloudSyncError}
+            authActionPending={authActionPending}
+            authError={authError}
+            onSetLang={handleSetLang}
+            onSignIn={() => void handleGoogleSignIn()}
+            onRetrySync={() => {
+              if (currentUser) void syncUserFromCloud(currentUser);
+            }}
+            onSignOut={() => void handleSignOut()}
+          />
+        )}
+
         {/* === MAIN MENU SCREEN === */}
-        {screen === 'MENU' && (
+        {isAuthenticatedAndSynced && screen === 'MENU' && (
           <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))]">
             <div className="min-h-full flex flex-col justify-between gap-3">
             <header className="flex items-center justify-between gap-2 shrink-0">
@@ -2422,7 +2642,7 @@ export default function App() {
                     ·
                   </span>
                   <span className="truncate max-w-[130px]">
-                    {currentUser ? progress.displayName || currentUser.displayName : t.guestMode}
+                    {progress.displayName || currentUser?.displayName}
                   </span>
                 </div>
 
@@ -2515,17 +2735,6 @@ export default function App() {
                 </span>
               </button>
 
-              {!currentUser && firebaseReady && (
-                <button
-                  type="button"
-                  onClick={() => void handleGoogleSignIn()}
-                  className="w-full min-h-[44px] rounded-xl bg-[#161321]/90 hover:bg-[#1e1a2c] border border-amber-400/35 text-amber-200 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>{t.signInGoogle}</span>
-                </button>
-              )}
-
               {/* 6 Utility Buttons: Chapters, Bestiary, Inventory, Market, Rankings, Settings */}
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -2583,7 +2792,7 @@ export default function App() {
         )}
 
         {/* === PORTRAIT FORCE UPDATE GATE === */}
-        {updateAvailable && screen !== 'PLAYING' && (
+        {updateAvailable && (!isAuthenticatedAndSynced || screen !== 'PLAYING') && (
           <ForceUpdateView
             lang={lang}
             isUpdating={isApplyingUpdate}
@@ -2592,7 +2801,7 @@ export default function App() {
         )}
 
         {/* === PORTRAIT SPIRIT MARKET SCREEN === */}
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'MARKET' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'MARKET' && (
           <SpiritMarket
             lang={lang}
             progress={progress}
@@ -2605,7 +2814,6 @@ export default function App() {
             currentUser={currentUser}
             onChangeSort={handleChangeMarketSort}
             onRefresh={() => void loadMarketListings(marketSortDir)}
-            onSignIn={() => void handleGoogleSignIn()}
             onBuyListing={handleBuyMarketListing}
             onCreateListing={handleCreateMarketListing}
             onCancelListing={handleCancelMarketListing}
@@ -2614,7 +2822,7 @@ export default function App() {
         )}
 
         {/* === IN-GAME HUD & BOARD === */}
-        {screen === 'PLAYING' && (
+        {isAuthenticatedAndSynced && screen === 'PLAYING' && (
           <div className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col justify-between pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
             {/* Compact Top HUD Bar */}
             <header className="px-3 h-12 flex items-center justify-between gap-2 shrink-0">
@@ -3459,7 +3667,7 @@ export default function App() {
         )}
 
         {/* === FULL-SCREEN PORTRAIT SCREENS (ZERO MODALS) === */}
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'VICTORY' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'VICTORY' && (
           <VictoryView
             lang={lang}
             level={levelData.config.level}
@@ -3480,7 +3688,7 @@ export default function App() {
           />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'GAME_OVER' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'GAME_OVER' && (
           <GameOverView
             lang={lang}
             reason={gameOverReason}
@@ -3514,7 +3722,7 @@ export default function App() {
           />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'ENDLESS_OVER' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'ENDLESS_OVER' && (
           <EndlessSummaryView
             lang={lang}
             reason={endlessEndReason}
@@ -3529,7 +3737,7 @@ export default function App() {
           />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'INVENTORY' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'INVENTORY' && (
           <InventoryView
             lang={lang}
             progress={{
@@ -3544,7 +3752,7 @@ export default function App() {
           />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'OUT_OF_HEARTS' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'OUT_OF_HEARTS' && (
           <OutOfHeartsView
             lang={lang}
             nextHeartInMs={heartStatus.nextHeartInMs}
@@ -3558,7 +3766,7 @@ export default function App() {
           />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'LEADERBOARD' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'LEADERBOARD' && (
           <LeaderboardView
             lang={lang}
             activeTab={leaderboardTab}
@@ -3570,17 +3778,16 @@ export default function App() {
             isOnline={isOnline}
             currentUser={currentUser}
             onChangeTab={handleChangeLeaderboardTab}
-            onSignIn={() => void handleGoogleSignIn()}
             onRefresh={() => void loadLeaderboard()}
             onBack={popScreen}
           />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'COMPENDIUM' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'COMPENDIUM' && (
           <CompendiumView lang={lang} progress={progress} onBack={popScreen} />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'CHAPTER_MAP' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'CHAPTER_MAP' && (
           <ChapterMapView
             lang={lang}
             progress={progress}
@@ -3590,7 +3797,7 @@ export default function App() {
           />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'INSUFFICIENT_COINS' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'INSUFFICIENT_COINS' && (
           <InsufficientCoinsView
             lang={lang}
             neededCost={insufficientCoinsCost}
@@ -3606,7 +3813,7 @@ export default function App() {
           />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'SETTINGS' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'SETTINGS' && (
           <SettingsView
             lang={lang}
             progress={progress}
@@ -3619,20 +3826,18 @@ export default function App() {
             onToggleSfx={handleToggleSfx}
             onSetLang={handleSetLang}
             onSaveProfile={handleSaveProfile}
-            onSignIn={() => void handleGoogleSignIn()}
             onSignOut={() => void handleSignOut()}
             onInstallApp={() => void install()}
             onOpenIOSGuide={() => pushScreen('IOS_INSTALL')}
-            onResetDemo={handleResetDemo}
             onBack={popScreen}
           />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'HOW_TO_PLAY' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'HOW_TO_PLAY' && (
           <HowToPlayView lang={lang} onBack={popScreen} />
         )}
 
-        {!(updateAvailable && screen !== 'PLAYING') && screen === 'IOS_INSTALL' && (
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'IOS_INSTALL' && (
           <IOSInstallView lang={lang} onBack={popScreen} />
         )}
       </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -592,7 +592,6 @@ interface LeaderboardScreenProps {
   isOnline: boolean;
   currentUser: User | null;
   onChangeTab: (tab: 'allTime' | 'daily') => void;
-  onSignIn: () => void;
   onRefresh: () => void;
   onBack: () => void;
 }
@@ -608,7 +607,6 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
   isOnline,
   currentUser,
   onChangeTab,
-  onSignIn,
   onRefresh,
   onBack,
 }) => {
@@ -668,20 +666,6 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
       </div>
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
-        {!currentUser && (
-          <div className="p-3.5 rounded-2xl bg-[#161221] border border-amber-500/25 flex flex-col gap-2.5">
-            <p className="text-xs text-stone-300 leading-relaxed">{t.lbSyncPrompt}</p>
-            <button
-              type="button"
-              onClick={onSignIn}
-              className="w-full min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>{t.signInGoogle}</span>
-            </button>
-          </div>
-        )}
-
         {!isOnline ? (
           <div className="py-16 text-center text-sm text-stone-400">{t.lbOffline}</div>
         ) : loading ? (
@@ -919,6 +903,15 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
   const initialChapter = Math.min(maxChapter, Math.max(1, Math.ceil(progress.currentLevel / 10)));
   const [selectedChapter, setSelectedChapter] = useState<number>(initialChapter);
   const [chestToast, setChestToast] = useState<string | null>(null);
+  const chestToastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (chestToastTimerRef.current !== null) {
+        window.clearTimeout(chestToastTimerRef.current);
+      }
+    };
+  }, []);
 
   const startLvl = (selectedChapter - 1) * 10 + 1;
   const levels = Array.from({ length: 10 }, (_, i) => startLvl + i);
@@ -933,7 +926,13 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
     if (!canClaimChest) return;
     onClaimChapterChest(selectedChapter);
     setChestToast(t.chestRewardToast);
-    setTimeout(() => setChestToast(null), 2600);
+    if (chestToastTimerRef.current !== null) {
+      window.clearTimeout(chestToastTimerRef.current);
+    }
+    chestToastTimerRef.current = window.setTimeout(() => {
+      chestToastTimerRef.current = null;
+      setChestToast(null);
+    }, 2600);
   };
 
   return (
@@ -1143,11 +1142,9 @@ interface SettingsScreenProps {
   onToggleSfx: () => void;
   onSetLang: (lang: Lang) => void;
   onSaveProfile: (displayName: string, badge: GhostBadge) => Promise<void>;
-  onSignIn: () => void;
   onSignOut: () => void;
   onInstallApp: () => void;
   onOpenIOSGuide: () => void;
-  onResetDemo: () => void;
   onBack: () => void;
 }
 
@@ -1163,11 +1160,9 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
   onToggleSfx,
   onSetLang,
   onSaveProfile,
-  onSignIn,
   onSignOut,
   onInstallApp,
   onOpenIOSGuide,
-  onResetDemo,
   onBack,
 }) => {
   const t = i18n[lang];
@@ -1175,7 +1170,20 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
   const [badgeInput, setBadgeInput] = useState<GhostBadge>(progress.avatarBadge);
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const savedNoticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setNameInput(progress.displayName);
+    setBadgeInput(progress.avatarBadge);
+  }, [progress.avatarBadge, progress.displayName]);
+
+  useEffect(() => {
+    return () => {
+      if (savedNoticeTimerRef.current !== null) {
+        window.clearTimeout(savedNoticeTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSave = async () => {
     if (isSaving) return;
@@ -1183,7 +1191,13 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
     try {
       await onSaveProfile(nameInput, badgeInput);
       setSavedNotice(true);
-      setTimeout(() => setSavedNotice(false), 1800);
+      if (savedNoticeTimerRef.current !== null) {
+        window.clearTimeout(savedNoticeTimerRef.current);
+      }
+      savedNoticeTimerRef.current = window.setTimeout(() => {
+        savedNoticeTimerRef.current = null;
+        setSavedNotice(false);
+      }, 1800);
     } finally {
       setIsSaving(false);
     }
@@ -1319,34 +1333,24 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
 
         {/* Account & PWA Install */}
         <section className="p-4 rounded-2xl bg-[#14111e] border border-stone-800 space-y-2.5">
-          {firebaseReady &&
-            (currentUser ? (
-              <div className="space-y-2.5">
-                <div className="text-xs text-stone-400 flex items-center justify-between">
-                  <span>{t.signedInAs}</span>
-                  <span className="text-stone-200 font-medium truncate max-w-[190px]">
-                    {progress.displayName || currentUser.displayName}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="w-full min-h-[44px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 text-sm font-medium flex items-center justify-center gap-2 transition cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>{t.signOut}</span>
-                </button>
+          {firebaseReady && currentUser && (
+            <div className="space-y-2.5">
+              <div className="text-xs text-stone-400 flex items-center justify-between gap-2">
+                <span>{t.signedInAs}</span>
+                <span className="text-stone-200 font-medium truncate max-w-[210px]">
+                  {currentUser.email || progress.displayName || currentUser.displayName}
+                </span>
               </div>
-            ) : (
               <button
                 type="button"
-                onClick={onSignIn}
-                className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                onClick={onSignOut}
+                className="w-full min-h-[44px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 text-sm font-medium flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <LogIn className="w-4 h-4" />
-                <span>{t.signInGoogle}</span>
+                <LogOut className="w-4 h-4" />
+                <span>{t.signOut}</span>
               </button>
-            ))}
+            </div>
+          )}
 
           {!isInstalled && isInstallable && (
             <button
@@ -1369,40 +1373,6 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
               <span>{t.installIOS}</span>
             </button>
           )}
-
-          {!currentUser &&
-            (confirmReset ? (
-              <div className="p-3 rounded-xl bg-red-950/50 border border-red-700/50 space-y-2.5">
-                <p className="text-xs text-red-200">{t.resetConfirm}</p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="flex-1 min-h-[40px] rounded-lg bg-stone-800 text-stone-300 text-xs font-medium cursor-pointer"
-                  >
-                    {t.cancel}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmReset(false);
-                      onResetDemo();
-                    }}
-                    className="flex-1 min-h-[40px] rounded-lg bg-red-700 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    {t.confirm}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="w-full min-h-[42px] rounded-xl text-xs text-red-400/90 hover:text-red-300 hover:bg-red-950/30 transition cursor-pointer"
-              >
-                {t.resetDemoProgress}
-              </button>
-            ))}
         </section>
       </main>
     </div>
@@ -1972,6 +1942,141 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
           </button>
         </div>
       </footer>
+    </div>
+  );
+};
+
+/* === MANDATORY GOOGLE AUTH & CLOUD SYNC GATE SCREEN === */
+interface AuthGateScreenProps {
+  lang: Lang;
+  authReady: boolean;
+  currentUser: User | null;
+  firebaseReady: boolean;
+  isOnline: boolean;
+  cloudSyncing: boolean;
+  cloudSyncError: string | null;
+  authActionPending: boolean;
+  authError: string | null;
+  onSetLang: (lang: Lang) => void;
+  onSignIn: () => void;
+  onRetrySync: () => void;
+  onSignOut: () => void;
+}
+
+export const AuthGateView: React.FC<AuthGateScreenProps> = ({
+  lang,
+  authReady,
+  currentUser,
+  firebaseReady,
+  isOnline,
+  cloudSyncing,
+  cloudSyncError,
+  authActionPending,
+  authError,
+  onSetLang,
+  onSignIn,
+  onRetrySync,
+  onSignOut,
+}) => {
+  const t = i18n[lang];
+
+  return (
+    <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] animate-fade-in">
+      <div className="min-h-full flex flex-col justify-between gap-4">
+        <header className="flex items-center justify-between gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onSetLang(lang === 'th' ? 'en' : 'th')}
+            className="min-h-[40px] px-3 rounded-xl bg-stone-950/75 border border-stone-700/70 text-xs font-bold text-amber-300 hover:border-amber-400/60 transition cursor-pointer whitespace-nowrap"
+          >
+            {lang === 'th' ? 'ไทย · EN' : 'EN · ไทย'}
+          </button>
+        </header>
+
+        <div className="my-auto py-4 flex flex-col items-center text-center">
+          <div className="flex items-end justify-center gap-2.5 mb-4">
+            <div className="w-13 h-14 rounded-xl bg-gradient-to-b from-[#231d32] to-[#110e1b] border border-purple-400/40 border-b-4 border-b-[#07050c] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.8)] -rotate-6">
+              <TileIcon type="phitakhon" />
+            </div>
+            <div className="w-16 h-[70px] rounded-2xl bg-gradient-to-b from-[#2a213b] to-[#120e1e] border border-cyan-300/60 border-b-4 border-b-[#07050c] p-2 shadow-[0_0_32px_rgba(34,211,238,0.28),0_14px_32px_rgba(0,0,0,0.9)] -translate-y-2">
+              <TileIcon type="lantern" />
+            </div>
+            <div className="w-13 h-14 rounded-xl bg-gradient-to-b from-[#231d32] to-[#110e1b] border border-rose-400/40 border-b-4 border-b-[#07050c] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.8)] rotate-6">
+              <TileIcon type="krasue" />
+            </div>
+          </div>
+
+          <h1 className="font-display text-4xl font-bold tracking-wide text-stone-50 drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)] text-balance">
+            {t.appTitle}
+          </h1>
+          <p className="mt-1.5 text-sm font-medium text-amber-200/85 tracking-wide">
+            {t.appSubtitle}
+          </p>
+
+          {!authReady ? (
+            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-300">
+              <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" />
+              <span>{t.authChecking}</span>
+            </div>
+          ) : currentUser && cloudSyncing ? (
+            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-300">
+              <RefreshCw className="w-6 h-6 text-cyan-300 animate-spin" />
+              <span>{t.authSyncing}</span>
+            </div>
+          ) : currentUser && cloudSyncError ? (
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-red-950/45 border border-red-500/40 space-y-3 text-center">
+              <div className="text-sm font-bold text-red-300">{t.authSyncFailedTitle}</div>
+              <p className="text-xs text-stone-300 leading-relaxed">{t.authSyncFailedDesc}</p>
+            </div>
+          ) : (
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#14111e]/90 border border-amber-500/25 space-y-2 text-center">
+              <div className="text-sm font-bold text-amber-300">{t.authGateTitle}</div>
+              <p className="text-xs text-stone-300 leading-relaxed">{t.authGateDesc}</p>
+              {authError && (
+                <p className="pt-1 text-xs text-red-300 break-words">{authError}</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <footer className="shrink-0 space-y-2">
+          {!authReady || (currentUser && cloudSyncing) ? null : currentUser && cloudSyncError ? (
+            <>
+              <button
+                type="button"
+                onClick={onRetrySync}
+                disabled={!isOnline}
+                className="w-full min-h-[52px] rounded-2xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>{t.retrySync}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="w-full min-h-[44px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 text-sm font-medium flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>{t.signOut}</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onSignIn}
+              disabled={!firebaseReady || !isOnline || authActionPending}
+              className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 disabled:opacity-55 text-stone-950 font-display font-bold text-base tracking-wide shadow-[0_10px_32px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              {authActionPending ? (
+                <RefreshCw className="w-5 h-5 animate-spin shrink-0" />
+              ) : (
+                <LogIn className="w-5 h-5 shrink-0" />
+              )}
+              <span>{t.signInGoogle}</span>
+            </button>
+          )}
+        </footer>
+      </div>
     </div>
   );
 };

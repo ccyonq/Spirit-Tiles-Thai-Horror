@@ -3,7 +3,6 @@ import {
   ArrowUpDown,
   ChevronLeft,
   Coins,
-  LogIn,
   RefreshCw,
   Store,
 } from 'lucide-react';
@@ -29,7 +28,6 @@ interface SpiritMarketProps {
   currentUser: User | null;
   onChangeSort: (dir: 'asc' | 'desc') => void;
   onRefresh: () => void;
-  onSignIn: () => void;
   onBuyListing: (listing: MarketListing) => Promise<void>;
   onCreateListing: (itemId: InventoryItemId, price: number) => Promise<boolean>;
   onCancelListing: (listing: MarketListing) => Promise<void>;
@@ -58,7 +56,6 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
   currentUser,
   onChangeSort,
   onRefresh,
-  onSignIn,
   onBuyListing,
   onCreateListing,
   onCancelListing,
@@ -202,20 +199,6 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
 
       {/* Scrollable Portrait Content Area */}
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
-        {!currentUser && (
-          <div className="p-3.5 rounded-2xl bg-[#161221] border border-amber-500/25 space-y-2.5">
-            <p className="text-xs text-stone-300 leading-relaxed">{t.marketSignInRequired}</p>
-            <button
-              type="button"
-              onClick={onSignIn}
-              className="w-full min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>{t.signInGoogle}</span>
-            </button>
-          </div>
-        )}
-
         {(error || localErr) && (
           <div className="p-3 rounded-xl bg-red-950/60 border border-red-500/40 text-xs text-red-200 break-words">
             {localErr || error}

@@ -95,7 +95,7 @@ export function getTodayDateKey(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function getBossKindForLevel(level: number): BossKind {
+function getBossKindForLevel(level: number): BossKind {
   const bossTier = Math.max(1, Math.floor(level / 10));
   const mod = (bossTier - 1) % 3;
   if (mod === 0) return 'krasue';
@@ -104,7 +104,7 @@ export function getBossKindForLevel(level: number): BossKind {
 }
 
 /** Sawtooth difficulty curve: ramp 9 levels, tense Boss every 10th level, brisk breather after */
-export function getLevelConfig(level: number): LevelConfig {
+function getLevelConfig(level: number): LevelConfig {
   const safeLevel = Math.max(1, Math.floor(level));
   const isBoss = safeLevel % 10 === 0;
   const isBreather = safeLevel > 10 && safeLevel % 10 === 1;
@@ -231,7 +231,7 @@ interface SlotCoord {
   layer: number;
 }
 
-export function slotsOverlap(a: { col: number; row: number }, b: { col: number; row: number }): boolean {
+function slotsOverlap(a: { col: number; row: number }, b: { col: number; row: number }): boolean {
   return Math.abs(a.col - b.col) < 2 && Math.abs(a.row - b.row) < 2;
 }
 
@@ -248,7 +248,7 @@ export function isTileCovered(
   return false;
 }
 
-export function isSameLayerAdjacent(
+function isSameLayerAdjacent(
   a: { id: string; col: number; row: number; layer: number },
   b: { id: string; col: number; row: number; layer: number }
 ): boolean {
@@ -599,7 +599,7 @@ export function generateDailyShrineLevel(dateKey: string = getTodayDateKey()): G
 // === Endless Survival Mode (0 Hearts Required, 60s Countdown, Gold-Only Farming) ===
 export const ENDLESS_COUNTDOWN_SEC = 60;
 export const ENDLESS_WAVE_BONUS_SEC = 20;
-export const ENDLESS_GOLD_INTERVAL_SEC = 3;
+const ENDLESS_GOLD_INTERVAL_SEC = 3;
 
 export function getEndlessWaveClearBonus(wave: number): number {
   const safeWave = Math.max(1, Math.floor(wave));
@@ -922,7 +922,7 @@ export function calculateStageCoinReward(
 
 // === 3 Hearts System ===
 export const MAX_HEARTS = 3;
-export const HEART_RECOVERY_MS = 30 * 60 * 1000; // 30 minutes per heart
+const HEART_RECOVERY_MS = 30 * 60 * 1000; // 30 minutes per heart
 
 export interface HeartState {
   hearts: number;
@@ -982,7 +982,7 @@ export const ALL_INVENTORY_ITEMS: InventoryItemId[] = [
   'highPotion',
 ];
 
-export const TOOL_DROP_ITEMS: InventoryItemId[] = [
+const TOOL_DROP_ITEMS: InventoryItemId[] = [
   'rewind',
   'shuffle',
   'thirdEye',

@@ -201,8 +201,8 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // === Collection: /users/{userId} (Owner-Private Progress) ===
-    match /users/{userId} {
+    // === Collection: /users_v2/{userId} (Owner-Private Progress — Epoch v2) ===
+    match /users_v2/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
 
@@ -235,8 +235,8 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
     }
 
-    // === Collection: /leaderboard/{userId} (Public Non-PII Leaderboard Ranked by Total Stars) ===
-    match /leaderboard/{userId} {
+    // === Collection: /leaderboard_v2/{userId} (Public Non-PII Leaderboard Ranked by Total Stars) ===
+    match /leaderboard_v2/{userId} {
       allow get: if isValidId(userId) && (resource == null || existing().totalStars >= 0);
       allow list: if request.query.limit != null && request.query.limit <= 60 && existing().totalStars >= 0;
 
@@ -267,8 +267,8 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
     }
 
-    // === Collection: /dailyLeaderboard/{entryId} (Public Daily Cursed Shrine Rankings) ===
-    match /dailyLeaderboard/{entryId} {
+    // === Collection: /dailyLeaderboard_v2/{entryId} (Public Daily Cursed Shrine Rankings) ===
+    match /dailyLeaderboard_v2/{entryId} {
       allow get: if isValidId(entryId) && (resource == null || existing().clearTimeMs >= 1000);
       allow list: if request.query.limit != null && request.query.limit <= 60 && existing().dateKey is string;
 
@@ -299,8 +299,8 @@ service cloud.firestore {
       allow delete: if isValidId(entryId) && isVerifiedUser() && existing().uid == request.auth.uid;
     }
 
-    // === Collection: /marketListings/{listingId} (Player-to-Player Spirit Market) ===
-    match /marketListings/{listingId} {
+    // === Collection: /marketListings_v2/{listingId} (Player-to-Player Spirit Market) ===
+    match /marketListings_v2/{listingId} {
       allow get: if isValidId(listingId) && (
         resource == null
         || existing().status == 'active'
@@ -320,9 +320,9 @@ service cloud.firestore {
         && incoming().buyerUid == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && itemCountFor(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data, incoming().itemId)
-          == itemCountFor(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, incoming().itemId) - 1;
+        && exists(/databases/$(database)/documents/users_v2/$(request.auth.uid))
+        && itemCountFor(getAfter(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data, incoming().itemId)
+          == itemCountFor(get(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data, incoming().itemId) - 1;
 
       allow update: if isVerifiedUser()
         && isValidId(listingId)
@@ -341,11 +341,11 @@ service cloud.firestore {
             && incoming().status == 'sold'
             && incoming().buyerUid == request.auth.uid
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'buyerUid', 'updatedAt'])
-            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.spiritCoins
-              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.spiritCoins - existing().price
-            && itemCountFor(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data, existing().itemId)
-              == itemCountFor(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, existing().itemId) + 1
+            && exists(/databases/$(database)/documents/users_v2/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data.spiritCoins
+              == get(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data.spiritCoins - existing().price
+            && itemCountFor(getAfter(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data, existing().itemId)
+              == itemCountFor(get(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data, existing().itemId) + 1
           )
           ||
           // Action: Seller claims Spirit Coins from a sold listing atomically
@@ -355,9 +355,9 @@ service cloud.firestore {
             && incoming().status == 'claimed'
             && incoming().buyerUid == existing().buyerUid
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.spiritCoins
-              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.spiritCoins + existing().price
+            && exists(/databases/$(database)/documents/users_v2/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data.spiritCoins
+              == get(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data.spiritCoins + existing().price
           )
         );
 
@@ -365,9 +365,28 @@ service cloud.firestore {
         && isValidId(listingId)
         && existing().sellerUid == request.auth.uid
         && existing().status == 'active'
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && itemCountFor(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data, existing().itemId)
-          == itemCountFor(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, existing().itemId) + 1;
+        && exists(/databases/$(database)/documents/users_v2/$(request.auth.uid))
+        && itemCountFor(getAfter(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data, existing().itemId)
+          == itemCountFor(get(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data, existing().itemId) + 1;
+    }
+
+    // === Retired Pre-Reset Collections (Epoch v1 — Locked Down) ===
+    match /users/{userId} {
+      allow read, create, update: if false;
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+    }
+
+    match /leaderboard/{userId} {
+      allow read, create, update: if false;
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+    }
+
+    match /dailyLeaderboard/{entryId} {
+      allow read, write: if false;
+    }
+
+    match /marketListings/{listingId} {
+      allow read, write: if false;
     }
   }
 }

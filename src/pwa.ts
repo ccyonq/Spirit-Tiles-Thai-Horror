@@ -6,9 +6,7 @@ const SW_UPDATE_EVENT = 'spirit-tiles-sw-update';
 const UPDATE_POLL_INTERVAL_MS = 5 * 60 * 1000;
 const VERSION_CHECK_TIMEOUT_MS = 2500;
 
-export const CURRENT_APP_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
-export const CURRENT_BUILD_ID =
+const CURRENT_BUILD_ID =
   typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : 'dev';
 
 interface BeforeInstallPromptEvent extends Event {

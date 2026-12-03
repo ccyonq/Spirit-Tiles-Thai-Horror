@@ -37,11 +37,19 @@ export interface TranslationDict {
   appSubtitle: string;
   playContinue: string;
   playStart: string;
-  playGuest: string;
   signInGoogle: string;
   signOut: string;
   signedInAs: string;
-  guestMode: string;
+  authGateTitle: string;
+  authGateDesc: string;
+  authChecking: string;
+  authSyncing: string;
+  authSyncFailedTitle: string;
+  authSyncFailedDesc: string;
+  retrySync: string;
+  signInFailed: string;
+  signInOffline: string;
+  firebaseNotReady: string;
   leaderboard: string;
   settings: string;
   howToPlay: string;
@@ -65,9 +73,7 @@ export interface TranslationDict {
   bestLevel: string;
   tilesLeft: string;
   bossLevel: string;
-  breatherLevel: string;
   menu: string;
-  restart: string;
   retry: string;
   nextLevel: string;
   music: string;
@@ -84,7 +90,6 @@ export interface TranslationDict {
   thirdEyeDesc: string;
   spiritPocket: string;
   spiritPocketDesc: string;
-  pocketHoldHint: string;
   pocketReleaseHint: string;
   // Mechanics & Events
   saiSinTitle: string;
@@ -113,12 +118,9 @@ export interface TranslationDict {
   victoryTitle: string;
   victoryBossTitle: string;
   victorySub: string;
-  rewardEarned: string;
   starsLabel: string;
   gameOverTitle: string;
   gameOverSub: string;
-  rescueWithRewind: string;
-  rescueWithThirdEye: string;
   // Leaderboard
   lbTitle: string;
   lbTabAllTime: string;
@@ -132,17 +134,14 @@ export interface TranslationDict {
   lbOffline: string;
   lbLoading: string;
   lbYou: string;
-  lbSyncPrompt: string;
   // Compendium & Chapter Map
   banishedCountLabel: string;
   compendiumLocked: string;
-  compendiumProgress: string;
   chapterPrefix: string;
   chapterStarsReq: string;
   claimChest: string;
   chestClaimed: string;
   chestRewardToast: string;
-  replayLevel: string;
   lockedLevel: string;
   chapterNames: string[];
   // Profile / Settings
@@ -152,10 +151,6 @@ export interface TranslationDict {
   saved: string;
   syncing: string;
   progressMerged: string;
-  resetDemoProgress: string;
-  resetConfirm: string;
-  cancel: string;
-  confirm: string;
   // PWA & Connectivity
   updateBanner: string;
   offlineBanner: string;
@@ -173,13 +168,11 @@ export interface TranslationDict {
   rule6: string;
   rule7: string;
   // Timer & Combo
-  timeLeft: string;
   timeUrgent: string;
   timeoutTitle: string;
   timeoutSub: string;
   timeRemainingStat: string;
   maxComboStat: string;
-  comboLabel: string;
   comboFast: string;
   comboBlazing: string;
   comboFurious: string;
@@ -190,11 +183,9 @@ export interface TranslationDict {
   bossProtectedTag: string;
   bossIntroTip: string;
   spiritCoinsLabel: string;
-  bossTributeLabel: string;
   notEnoughCoinsTitle: string;
   notEnoughCoinsDesc: string;
   openChapters: string;
-  coinsEarnedLabel: string;
   // Hearts System
   heartsLabel: string;
   nextHeartIn: string;
@@ -233,7 +224,6 @@ export interface TranslationDict {
   ownedLabel: string;
   // Spirit Market
   market: string;
-  marketSub: string;
   marketBrowse: string;
   marketSell: string;
   marketSortLowHigh: string;
@@ -250,7 +240,6 @@ export interface TranslationDict {
   marketMyListings: string;
   marketEmpty: string;
   marketNoSellItems: string;
-  marketSignInRequired: string;
   marketOffline: string;
   marketLoading: string;
   marketBoughtToast: string;
@@ -277,11 +266,19 @@ export const i18n: Record<Lang, TranslationDict> = {
     appSubtitle: 'Thai Horror · Curse of the Three Realms',
     playContinue: 'Continue Ritual',
     playStart: 'Begin Ritual',
-    playGuest: 'Play as Guest',
     signInGoogle: 'Sign in with Google',
     signOut: 'Sign Out',
     signedInAs: 'Signed in',
-    guestMode: 'Guest Mode (Local)',
+    authGateTitle: 'Google Sign-In Required',
+    authGateDesc: 'Sign in with your Google account to enter the shrine. All stage progress, Spirit Coins, Hearts, and inventory are synced to your cloud account.',
+    authChecking: 'Checking Spirit Seal...',
+    authSyncing: 'Syncing your cloud progress...',
+    authSyncFailedTitle: 'Cloud Sync Failed',
+    authSyncFailedDesc: 'Could not load your cloud save right now. Check your connection and try again.',
+    retrySync: 'Retry Sync',
+    signInFailed: 'Google sign-in was cancelled or blocked. Please try again.',
+    signInOffline: 'Connect to the internet to sign in with Google.',
+    firebaseNotReady: 'Cloud authentication is currently unavailable.',
     leaderboard: 'Rankings',
     settings: 'Settings',
     howToPlay: 'How to Play',
@@ -305,9 +302,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     bestLevel: 'Best',
     tilesLeft: 'Tiles',
     bossLevel: 'Curse Boss',
-    breatherLevel: 'Calm Shrine',
     menu: 'Menu',
-    restart: 'Restart',
     retry: 'Retry Level',
     nextLevel: 'Next Level',
     music: 'Music',
@@ -323,7 +318,6 @@ export const i18n: Record<Lang, TranslationDict> = {
     thirdEyeDesc: 'Auto-match a valid set of 3 tiles',
     spiritPocket: 'Pocket',
     spiritPocketDesc: 'Hold 1 tile from tray in the Spirit Pocket, then tap to recall it',
-    pocketHoldHint: 'Stow',
     pocketReleaseHint: 'Recall',
     saiSinTitle: 'Sai Sin Bound',
     saiSinDesc: 'Clear an adjacent tile on the same layer to break the sacred thread.',
@@ -349,12 +343,9 @@ export const i18n: Record<Lang, TranslationDict> = {
     victoryTitle: 'Curse Broken',
     victoryBossTitle: 'Boss Spirit Banished',
     victorySub: 'The shrine falls silent once more.',
-    rewardEarned: 'Offering Earned',
     starsLabel: 'Mastery',
     gameOverTitle: 'Tray Sealed',
     gameOverSub: 'All 7 spirit slots filled before a match could be completed.',
-    rescueWithRewind: 'Use Rewind',
-    rescueWithThirdEye: 'Use Third Eye',
     lbTitle: 'Spirit Rankings',
     lbTabAllTime: 'All-Time Top 50',
     lbTabDaily: 'Daily Shrine',
@@ -367,16 +358,13 @@ export const i18n: Record<Lang, TranslationDict> = {
     lbOffline: 'Offline — Connect to view global rankings.',
     lbLoading: 'Summoning rankings...',
     lbYou: 'You',
-    lbSyncPrompt: 'Sign in with Google to save progress & join global rankings.',
     banishedCountLabel: 'Banished',
     compendiumLocked: 'Banish 1 triplet of this spirit to unlock its folklore entry.',
-    compendiumProgress: 'Unlocked',
     chapterPrefix: 'Chapter',
     chapterStarsReq: '15★ Chest',
     claimChest: 'Claim Offering',
     chestClaimed: 'Claimed',
     chestRewardToast: '+40 Coins, +1 Rewind, +1 Wind, +1 Eye, +1 Pocket!',
-    replayLevel: 'Play',
     lockedLevel: 'Locked',
     chapterNames: [
       'Abandoned Temple',
@@ -391,12 +379,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     saved: 'Saved',
     syncing: 'Syncing...',
     progressMerged: 'Cloud progress synced!',
-    resetDemoProgress: 'Reset Local Progress',
-    resetConfirm: 'Reset your local guest progress back to Level 1?',
-    cancel: 'Cancel',
-    confirm: 'Reset',
     updateBanner: 'New Update Ready — Tap to Refresh',
-    offlineBanner: 'Offline Mode — Playing locally',
+    offlineBanner: 'Offline — Cloud sync paused until reconnected',
     forceUpdateTitle: 'Update Required',
     forceUpdateDesc: 'A newer version of Spirit Tiles is live. Update now to continue playing.',
     forceUpdateButton: 'Update Now',
@@ -409,13 +393,11 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule5: 'Chain fast matches for Combos! Every 3 combos (x3, x6, x9...) restores +3s, and x5+ triggers Overdrive Fever.',
     rule6: 'Every 10th level is a Boss requiring a Spirit Coins tribute. Match 3 to recover time, and sustain a x8+ combo streak to keep Boss drain frozen until your combo timer expires!',
     rule7: 'Clear stages within 45s (30s for Bosses) for random loot drops & Spirit Coins (Bosses grant +15% drop chance on everything). Failing costs 1 Heart (recovers every 30 mins), heal with Potions in your Inventory, and trade items on the Spirit Market!',
-    timeLeft: 'Timer',
     timeUrgent: 'Hurry!',
     timeoutTitle: 'Midnight Toll',
     timeoutSub: 'The ritual candle burned out before all spirits could be banished.',
     timeRemainingStat: 'Time Left',
     maxComboStat: 'Best Combo',
-    comboLabel: 'COMBO',
     comboFast: 'SWIFT!',
     comboBlazing: 'BLAZING!',
     comboFurious: 'CURSE BREAKER!',
@@ -425,11 +407,9 @@ export const i18n: Record<Lang, TranslationDict> = {
     bossProtectedTag: 'Combo Freeze',
     bossIntroTip: 'Timer drains faster! Match 3 to regain time · Maintain x8+ combo to freeze Boss drain until the combo timer ends.',
     spiritCoinsLabel: 'Spirit Coins',
-    bossTributeLabel: 'Tribute',
     notEnoughCoinsTitle: 'Need More Spirit Coins',
     notEnoughCoinsDesc: 'This Boss stage requires {cost} Spirit Coins (you have {have}). Clear earlier stages on the Chapter Map or Daily Shrine to earn more!',
     openChapters: 'Open Chapters',
-    coinsEarnedLabel: '+{coins} Spirit Coins',
     heartsLabel: 'Hearts',
     nextHeartIn: 'Next ♥ in',
     heartsFull: 'Hearts Full',
@@ -464,7 +444,6 @@ export const i18n: Record<Lang, TranslationDict> = {
     healHighPotionToast: 'Drank Moonlight High Potion! Full 3 Hearts restored.',
     ownedLabel: 'Owned',
     market: 'Spirit Market',
-    marketSub: 'Trade relics & potions with other spirit hunters',
     marketBrowse: 'Browse Market',
     marketSell: 'Sell Item',
     marketSortLowHigh: 'Price: Low → High',
@@ -481,7 +460,6 @@ export const i18n: Record<Lang, TranslationDict> = {
     marketMyListings: 'Your Active Listings',
     marketEmpty: 'No items currently listed on the Spirit Market.',
     marketNoSellItems: 'You do not own any items to sell yet.',
-    marketSignInRequired: 'Sign in with Google to buy or sell items on the global Spirit Market.',
     marketOffline: 'Offline — Connect to access the Spirit Market.',
     marketLoading: 'Loading Spirit Market...',
     marketBoughtToast: 'Purchased {item} for {price} Spirit Coins!',
@@ -626,11 +604,19 @@ export const i18n: Record<Lang, TranslationDict> = {
     appSubtitle: 'คำสาปสามภพ · Spirit Tiles',
     playContinue: 'ดำเนินพิธีต่อ',
     playStart: 'เริ่มพิธีกรรม',
-    playGuest: 'เล่นแบบผู้เยี่ยมชม',
     signInGoogle: 'เข้าสู่ระบบด้วย Google',
     signOut: 'ออกจากระบบ',
     signedInAs: 'เข้าสู่ระบบแล้ว',
-    guestMode: 'โหมดทดลอง (บันทึกในเครื่อง)',
+    authGateTitle: 'ต้องเข้าสู่ระบบด้วย Google',
+    authGateDesc: 'กรุณาเข้าสู่ระบบด้วยบัญชี Google เพื่อเล่นเกม ความคืบหน้า เหรียญอาคม หัวใจ และไอเทมทั้งหมดจะถูกซิงค์ไว้บนคลาวด์แยกตามบัญชี',
+    authChecking: 'กำลังตรวจสอบผนึกวิญญาณ...',
+    authSyncing: 'กำลังซิงค์ข้อมูลจากคลาวด์...',
+    authSyncFailedTitle: 'ซิงค์ข้อมูลคลาวด์ไม่สำเร็จ',
+    authSyncFailedDesc: 'ไม่สามารถโหลดเซฟคลาวด์ได้ในขณะนี้ โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่',
+    retrySync: 'ลองซิงค์อีกครั้ง',
+    signInFailed: 'การเข้าสู่ระบบด้วย Google ถูกยกเลิกหรือถูกบล็อก กรุณาลองใหม่อีกครั้ง',
+    signInOffline: 'กรุณาเชื่อมต่ออินเทอร์เน็ตเพื่อเข้าสู่ระบบด้วย Google',
+    firebaseNotReady: 'ระบบยืนยันตัวตนคลาวด์ยังไม่พร้อมใช้งานในขณะนี้',
     leaderboard: 'อันดับ',
     settings: 'ตั้งค่า',
     howToPlay: 'วิธีเล่น',
@@ -654,9 +640,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     bestLevel: 'สูงสุด',
     tilesLeft: 'เหลือ',
     bossLevel: 'ด่านบอสคำสาป',
-    breatherLevel: 'ศาลสงบ',
     menu: 'เมนู',
-    restart: 'เริ่มใหม่',
     retry: 'ลองอีกครั้ง',
     nextLevel: 'ด่านถัดไป',
     music: 'ดนตรี',
@@ -672,7 +656,6 @@ export const i18n: Record<Lang, TranslationDict> = {
     thirdEyeDesc: 'จับคู่ทำลายไพ่ที่เหมือนกัน 3 ใบอัตโนมัติ',
     spiritPocket: 'ช่องเก็บ',
     spiritPocketDesc: 'ดึงไพ่ 1 ใบจากแท่นมาพักไว้ชั่วคราว แล้วแตะเพื่อเรียกคืน',
-    pocketHoldHint: 'พักไพ่',
     pocketReleaseHint: 'เรียกคืน',
     saiSinTitle: 'ไพ่พันสายสิญจน์',
     saiSinDesc: 'เคลียร์ไพ่ที่อยู่ติดกันในชั้นเดียวกันเพื่อคลายสายสิญจน์',
@@ -698,12 +681,9 @@ export const i18n: Record<Lang, TranslationDict> = {
     victoryTitle: 'ปลดคำสาปสำเร็จ',
     victoryBossTitle: 'ปราบวิญญาณบอสสำเร็จ',
     victorySub: 'ความเงียบสงบกลับคืนสู่ศาลเจ้าอีกครั้ง',
-    rewardEarned: 'ได้รับของขลัง',
     starsLabel: 'ระดับความสำเร็จ',
     gameOverTitle: 'แท่นบูชาเต็ม',
     gameOverSub: 'ไพ่ครบ 7 ช่องแล้วโดยไม่สามารถจับคู่ 3 ใบได้',
-    rescueWithRewind: 'ใช้ย้อนเวลา',
-    rescueWithThirdEye: 'ใช้ตาทิพย์',
     lbTitle: 'ทำเนียบผู้ปราบผี',
     lbTabAllTime: 'ทำเนียบ Top 50',
     lbTabDaily: 'รายวันวันนี้',
@@ -716,16 +696,13 @@ export const i18n: Record<Lang, TranslationDict> = {
     lbOffline: 'ออฟไลน์ — เชื่อมต่ออินเทอร์เน็ตเพื่อดูอันดับโลก',
     lbLoading: 'กำลังอัญเชิญรายชื่อ...',
     lbYou: 'คุณ',
-    lbSyncPrompt: 'เข้าสู่ระบบ Google เพื่อบันทึกความคืบหน้าและติดอันดับโลก',
     banishedCountLabel: 'ปราบแล้ว',
     compendiumLocked: 'จับคู่ทำลายวิญญาณนี้ 1 ครั้งเพื่อปลดล็อกตำนาน',
-    compendiumProgress: 'ปลดล็อกแล้ว',
     chapterPrefix: 'บทที่',
     chapterStarsReq: 'หีบ 15★',
     claimChest: 'เปิดหีบของขลัง',
     chestClaimed: 'รับแล้ว',
     chestRewardToast: '+40 เหรียญอาคม และของขลังอย่างละ +1!',
-    replayLevel: 'เล่นด่าน',
     lockedLevel: 'ล็อก',
     chapterNames: [
       'วัดร้างกลางดึก',
@@ -740,12 +717,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     saved: 'บันทึกแล้ว',
     syncing: 'กำลังซิงค์...',
     progressMerged: 'ซิงค์ความคืบหน้าคลาวด์แล้ว!',
-    resetDemoProgress: 'รีเซ็ตข้อมูลในเครื่อง',
-    resetConfirm: 'ต้องการรีเซ็ตข้อมูลโหมดทดลองกลับไปด่านที่ 1 หรือไม่?',
-    cancel: 'ยกเลิก',
-    confirm: 'รีเซ็ต',
     updateBanner: 'มีอัปเดตใหม่พร้อมใช้งาน — แตะเพื่อรีเฟรช',
-    offlineBanner: 'โหมดออฟไลน์ — กำลังเล่นบนเครื่อง',
+    offlineBanner: 'ออฟไลน์ — การซิงค์คลาวด์หยุดชั่วคราวจนกว่าจะเชื่อมต่อใหม่',
     forceUpdateTitle: 'จำเป็นต้องอัปเดตเกม',
     forceUpdateDesc: 'มีไพ่ผีไทยเวอร์ชันใหม่พร้อมใช้งานแล้ว กรุณาอัปเดตตอนนี้เพื่อเล่นต่อ',
     forceUpdateButton: 'อัปเดตทันที',
@@ -758,13 +731,11 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule5: 'จับคู่ต่อเนื่องเพื่อสะสมคอมโบ! ทุกๆ 3 คอมโบ (x3, x6, x9...) ฟื้นเวลา +3 วินาที และ x5+ เข้าสู่อาคมเดือด',
     rule6: 'ทุกๆ 10 ด่านคือบอสที่ต้องจ่ายเหรียญอาคมบูชา จับคู่ 3 เพื่อฟื้นเวลา และรักษาคอมโบ x8+ เพื่อแช่แข็งบอสจนกว่าเวลาคอมโบจะหมด!',
     rule7: 'เคลียร์ด่านให้ทัน 45 วินาที (บอส 30 วินาที) เพื่อลุ้นดรอปไอเทมและรับเหรียญอาคม (ด่านบอสเพิ่มโอกาสดรอปทุกชิ้น +15%) หากพลาดจะเสีย 1 หัวใจ (ฟื้นฟูทุก 30 นาที) ใช้ยาฟื้นหัวใจในคลังและซื้อขายกับผู้เล่นอื่นได้ที่ตลาดอาคม!',
-    timeLeft: 'เวลาพิธี',
     timeUrgent: 'เร่งมือ!',
     timeoutTitle: 'หมดเวลาพิธี',
     timeoutSub: 'เทียนพิธีดับลงก่อนจะปราบวิญญาณทั้งหมดสำเร็จ',
     timeRemainingStat: 'เวลาที่เหลือ',
     maxComboStat: 'คอมโบสูงสุด',
-    comboLabel: 'คอมโบ',
     comboFast: 'ว่องไว!',
     comboBlazing: 'ต่อเนื่อง!',
     comboFurious: 'สะบั้นคำสาป!',
@@ -774,11 +745,9 @@ export const i18n: Record<Lang, TranslationDict> = {
     bossProtectedTag: 'แช่แข็งคอมโบ',
     bossIntroTip: 'บอสดูดเวลาเร็วขึ้น! จับคู่ 3 ฟื้นเวลา · รักษาคอมโบ x8+ แช่แข็งบอสจนกว่าเวลาคอมโบจะหมด',
     spiritCoinsLabel: 'เหรียญอาคม',
-    bossTributeLabel: 'ค่าบูชา',
     notEnoughCoinsTitle: 'เหรียญอาคมไม่เพียงพอ',
     notEnoughCoinsDesc: 'ด่านบอสนี้ต้องใช้ {cost} เหรียญอาคม (คุณมี {have}) กลับไปเคลียร์ด่านในแผนที่หรือด่านรายวันเพื่อรับเหรียญเพิ่ม!',
     openChapters: 'เปิดแผนที่ด่าน',
-    coinsEarnedLabel: '+{coins} เหรียญอาคม',
     heartsLabel: 'หัวใจ',
     nextHeartIn: 'หัวใจถัดไปใน',
     heartsFull: 'หัวใจเต็มแล้ว',
@@ -813,7 +782,6 @@ export const i18n: Record<Lang, TranslationDict> = {
     healHighPotionToast: 'ดื่มมหาโอสถจันทรา! ฟื้นฟูครบ 3 หัวใจ',
     ownedLabel: 'มีอยู่',
     market: 'ตลาดอาคม',
-    marketSub: 'ซื้อขายของขลังและน้ำยาระหว่างผู้เล่นด้วยเหรียญอาคม',
     marketBrowse: 'เลือกซื้อ',
     marketSell: 'ลงขาย',
     marketSortLowHigh: 'ราคา: ต่ำ → สูง',
@@ -830,7 +798,6 @@ export const i18n: Record<Lang, TranslationDict> = {
     marketMyListings: 'รายการที่คุณกำลังขาย',
     marketEmpty: 'ยังไม่มีสินค้าวางขายในตลาดอาคมขณะนี้',
     marketNoSellItems: 'คุณยังไม่มีไอเทมในคลังสำหรับวางขาย',
-    marketSignInRequired: 'เข้าสู่ระบบ Google เพื่อซื้อขายไอเทมกับผู้เล่นอื่นในตลาดอาคม',
     marketOffline: 'ออฟไลน์ — เชื่อมต่ออินเทอร์เน็ตเพื่อใช้งานตลาดอาคม',
     marketLoading: 'กำลังเปิดแผงตลาดอาคม...',
     marketBoughtToast: 'ซื้อ {item} สำเร็จในราคา {price} เหรียญอาคม!',

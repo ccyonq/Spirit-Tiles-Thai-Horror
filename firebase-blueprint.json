@@ -352,29 +352,29 @@
     }
   },
   "firestore": {
-    "/users/{userId}": {
+    "/users_v2/{userId}": {
       "schema": {
         "$ref": "#/entities/UserProgress"
       },
-      "description": "Owner-private game progress, power-up inventory, hearts, compendium stats, chapter stars, and settings."
+      "description": "Owner-private game progress, power-up inventory, hearts, compendium stats, chapter stars, and settings (reset progression epoch v2)."
     },
-    "/leaderboard/{userId}": {
+    "/leaderboard_v2/{userId}": {
       "schema": {
         "$ref": "#/entities/LeaderboardEntry"
       },
-      "description": "Public non-PII leaderboard entries ranked by totalStars descending and earliest updatedAt."
+      "description": "Public non-PII leaderboard entries ranked by totalStars descending and earliest updatedAt (reset progression epoch v2)."
     },
-    "/dailyLeaderboard/{entryId}": {
+    "/dailyLeaderboard_v2/{entryId}": {
       "schema": {
         "$ref": "#/entities/DailyLeaderboardEntry"
       },
-      "description": "Public non-PII Daily Cursed Shrine speedrun rankings keyed by YYYY-MM-DD_uid."
+      "description": "Public non-PII Daily Cursed Shrine speedrun rankings keyed by YYYY-MM-DD_uid (reset progression epoch v2)."
     },
-    "/marketListings/{listingId}": {
+    "/marketListings_v2/{listingId}": {
       "schema": {
         "$ref": "#/entities/MarketListing"
       },
-      "description": "Player-to-player Spirit Market listings for trading inventory items for Spirit Coins."
+      "description": "Player-to-player Spirit Market listings for trading inventory items for Spirit Coins (reset progression epoch v2)."
     }
   }
 }

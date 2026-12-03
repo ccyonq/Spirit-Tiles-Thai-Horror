@@ -2,8 +2,8 @@ import React from 'react';
 import { HORROR_MENU_BACKDROP_IMG } from '../tileArt';
 
 interface HorrorMistAtmosphereProps {
-  /** 'menu' shows the full scary haunted graveyard backdrop + thick rolling fog; 'game' is darker and subtler for board clarity */
-  variant: 'menu' | 'game';
+  /** 'menu' shows the full scary haunted graveyard backdrop + thick rolling fog; 'gameover' adds blood-crimson fog; 'game' is darker for board clarity */
+  variant: 'menu' | 'game' | 'gameover';
   isTimerCritical?: boolean;
   isBossFrozen?: boolean;
   isFeverActive?: boolean;
@@ -35,6 +35,7 @@ const EMBER_MOTES: EmberMote[] = [
 export const HorrorMistAtmosphere: React.FC<HorrorMistAtmosphereProps> = React.memo(
   ({ variant, isTimerCritical = false, isBossFrozen = false, isFeverActive = false }) => {
     const isMenu = variant === 'menu';
+    const isGameOver = variant === 'gameover';
 
     return (
       <div className="pointer-events-none absolute inset-0 overflow-hidden select-none">
@@ -47,7 +48,9 @@ export const HorrorMistAtmosphere: React.FC<HorrorMistAtmosphereProps> = React.m
           className={`w-full h-full object-cover object-top transition-opacity duration-700 ${
             isMenu
               ? 'opacity-65 animate-horror-breathe brightness-[0.82] contrast-[1.12] saturate-[0.85]'
-              : 'opacity-20 brightness-[0.55] contrast-[1.15] saturate-[0.7]'
+              : isGameOver
+                ? 'opacity-36 animate-horror-breathe brightness-[0.58] contrast-[1.22] saturate-[0.65]'
+                : 'opacity-20 brightness-[0.55] contrast-[1.15] saturate-[0.7]'
           }`}
           onError={(e) => {
             (e.currentTarget as HTMLImageElement).style.display = 'none';
@@ -60,7 +63,9 @@ export const HorrorMistAtmosphere: React.FC<HorrorMistAtmosphereProps> = React.m
           style={{
             background: isMenu
               ? 'linear-gradient(180deg, rgba(3,2,5,0.78) 0%, rgba(5,4,8,0.42) 32%, rgba(6,4,9,0.74) 64%, rgba(3,2,5,0.97) 100%)'
-              : 'linear-gradient(180deg, rgba(4,3,7,0.9) 0%, rgba(7,5,11,0.86) 52%, rgba(3,2,6,0.97) 100%)',
+              : isGameOver
+                ? 'linear-gradient(180deg, rgba(8,2,4,0.84) 0%, rgba(12,3,6,0.68) 38%, rgba(5,2,4,0.92) 78%, rgba(2,1,3,0.98) 100%)'
+                : 'linear-gradient(180deg, rgba(4,3,7,0.9) 0%, rgba(7,5,11,0.86) 52%, rgba(3,2,6,0.97) 100%)',
           }}
         />
         <div
@@ -68,59 +73,65 @@ export const HorrorMistAtmosphere: React.FC<HorrorMistAtmosphereProps> = React.m
           style={{
             background: isMenu
               ? 'radial-gradient(ellipse 85% 65% at 50% 34%, transparent 25%, rgba(2,1,4,0.72) 78%, rgba(1,1,3,0.96) 100%)'
-              : 'radial-gradient(ellipse 90% 75% at 50% 45%, transparent 35%, rgba(2,1,4,0.78) 100%)',
+              : isGameOver
+                ? 'radial-gradient(ellipse 80% 62% at 50% 34%, rgba(127, 29, 29, 0.16) 15%, rgba(10, 2, 4, 0.78) 76%, rgba(2, 1, 3, 0.97) 100%)'
+                : 'radial-gradient(ellipse 90% 75% at 50% 45%, transparent 35%, rgba(2,1,4,0.78) 100%)',
           }}
         />
 
-        {/* 3. Subtle Flickering Candlelight & Dried-Blood Haze (Menu Late-Night Ambience) */}
-        {isMenu && (
+        {/* 3. Subtle Flickering Candlelight & Dried-Blood Haze */}
+        {(isMenu || isGameOver) && (
           <>
             <div
               className="absolute inset-0 animate-candle-ambience"
               style={{
-                background:
-                  'radial-gradient(circle at 46% 68%, rgba(185, 28, 28, 0.2), transparent 52%), radial-gradient(circle at 52% 76%, rgba(217, 119, 6, 0.14), transparent 44%)',
+                background: isGameOver
+                  ? 'radial-gradient(circle at 50% 32%, rgba(185, 28, 28, 0.28), transparent 55%), radial-gradient(circle at 50% 72%, rgba(127, 29, 29, 0.2), transparent 50%)'
+                  : 'radial-gradient(circle at 46% 68%, rgba(185, 28, 28, 0.2), transparent 52%), radial-gradient(circle at 52% 76%, rgba(217, 119, 6, 0.14), transparent 44%)',
               }}
             />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(circle at 75% 42%, rgba(148, 163, 184, 0.11), transparent 40%)',
-              }}
-            />
+            {isMenu && (
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(circle at 75% 42%, rgba(148, 163, 184, 0.11), transparent 40%)',
+                }}
+              />
+            )}
           </>
         )}
 
         {/* 4. Volumetric Creeping Smoke & Rolling Fog Layers (GPU transform + opacity only) */}
         <div
           className={`absolute -inset-x-[35%] bottom-[-10%] h-[68%] animate-smoke-drift-slow ${
-            isMenu ? 'opacity-75' : 'opacity-30'
+            isMenu ? 'opacity-75' : isGameOver ? 'opacity-58' : 'opacity-30'
           }`}
           style={{
-            background:
-              'radial-gradient(ellipse 46% 42% at 22% 72%, rgba(196, 206, 218, 0.24), transparent 72%), radial-gradient(ellipse 52% 46% at 62% 80%, rgba(148, 163, 184, 0.22), transparent 74%), radial-gradient(ellipse 44% 38% at 86% 65%, rgba(180, 190, 205, 0.18), transparent 70%)',
+            background: isGameOver
+              ? 'radial-gradient(ellipse 46% 42% at 22% 72%, rgba(185, 28, 28, 0.22), transparent 72%), radial-gradient(ellipse 52% 46% at 62% 80%, rgba(148, 163, 184, 0.2), transparent 74%), radial-gradient(ellipse 44% 38% at 86% 65%, rgba(153, 27, 27, 0.18), transparent 70%)'
+              : 'radial-gradient(ellipse 46% 42% at 22% 72%, rgba(196, 206, 218, 0.24), transparent 72%), radial-gradient(ellipse 52% 46% at 62% 80%, rgba(148, 163, 184, 0.22), transparent 74%), radial-gradient(ellipse 44% 38% at 86% 65%, rgba(180, 190, 205, 0.18), transparent 70%)',
             filter: 'blur(26px)',
           }}
         />
 
         <div
           className={`absolute -inset-x-[40%] top-[12%] h-[78%] animate-smoke-drift-reverse ${
-            isMenu ? 'opacity-65' : 'opacity-22'
+            isMenu ? 'opacity-65' : isGameOver ? 'opacity-52' : 'opacity-22'
           }`}
           style={{
             background:
-              'radial-gradient(ellipse 42% 32% at 28% 54%, rgba(203, 213, 225, 0.18), transparent 72%), radial-gradient(ellipse 48% 36% at 72% 48%, rgba(148, 163, 184, 0.16), transparent 70%), radial-gradient(ellipse 38% 30% at 50% 76%, rgba(127, 29, 29, 0.16), transparent 68%)',
+              'radial-gradient(ellipse 42% 32% at 28% 54%, rgba(203, 213, 225, 0.18), transparent 72%), radial-gradient(ellipse 48% 36% at 72% 48%, rgba(148, 163, 184, 0.16), transparent 70%), radial-gradient(ellipse 38% 30% at 50% 76%, rgba(127, 29, 29, 0.22), transparent 68%)',
             filter: 'blur(32px)',
           }}
         />
 
-        {isMenu && (
+        {(isMenu || isGameOver) && (
           <div
             className="absolute -inset-x-[30%] bottom-[-16%] h-[46%] animate-smoke-billow"
             style={{
               background:
-                'radial-gradient(ellipse 50% 55% at 18% 82%, rgba(226, 232, 240, 0.26), transparent 72%), radial-gradient(ellipse 55% 60% at 54% 92%, rgba(190, 200, 214, 0.28), transparent 74%), radial-gradient(ellipse 48% 50% at 85% 84%, rgba(203, 213, 225, 0.24), transparent 72%)',
+                'radial-gradient(ellipse 50% 55% at 18% 82%, rgba(226, 232, 240, 0.24), transparent 72%), radial-gradient(ellipse 55% 60% at 54% 92%, rgba(190, 200, 214, 0.25), transparent 74%), radial-gradient(ellipse 48% 50% at 85% 84%, rgba(203, 213, 225, 0.22), transparent 72%)',
               filter: 'blur(22px)',
             }}
           />
@@ -129,7 +140,7 @@ export const HorrorMistAtmosphere: React.FC<HorrorMistAtmosphereProps> = React.m
         {/* 5. Organic SVG Fractal Smoke Wisp Texture */}
         <svg
           className={`absolute inset-0 w-full h-full mix-blend-screen ${
-            isMenu ? 'opacity-[0.14]' : 'opacity-[0.05]'
+            isMenu ? 'opacity-[0.14]' : isGameOver ? 'opacity-[0.1]' : 'opacity-[0.05]'
           }`}
           aria-hidden="true"
         >
@@ -155,8 +166,8 @@ export const HorrorMistAtmosphere: React.FC<HorrorMistAtmosphereProps> = React.m
           />
         </svg>
 
-        {/* 6. Floating Candle Ash & Ember Motes (Menu Only) */}
-        {isMenu && (
+        {/* 6. Floating Candle Ash & Ember Motes (Menu & Game Over) */}
+        {(isMenu || isGameOver) && (
           <div className="absolute inset-0 overflow-hidden">
             {EMBER_MOTES.map((mote) => (
               <span

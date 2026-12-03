@@ -119,6 +119,7 @@ export interface TranslationDict {
   victoryBossTitle: string;
   victorySub: string;
   starsLabel: string;
+  youDiedHeadline: string;
   gameOverTitle: string;
   gameOverSub: string;
   // Leaderboard
@@ -344,6 +345,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     victoryBossTitle: 'Boss Spirit Banished',
     victorySub: 'The shrine falls silent once more.',
     starsLabel: 'Mastery',
+    youDiedHeadline: 'YOU DIED!',
     gameOverTitle: 'Tray Sealed',
     gameOverSub: 'All 7 spirit slots filled before a match could be completed.',
     lbTitle: 'Spirit Rankings',
@@ -682,6 +684,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     victoryBossTitle: 'ปราบวิญญาณบอสสำเร็จ',
     victorySub: 'ความเงียบสงบกลับคืนสู่ศาลเจ้าอีกครั้ง',
     starsLabel: 'ระดับความสำเร็จ',
+    youDiedHeadline: 'YOU DIED!',
     gameOverTitle: 'แท่นบูชาเต็ม',
     gameOverSub: 'ไพ่ครบ 7 ช่องแล้วโดยไม่สามารถจับคู่ 3 ใบได้',
     lbTitle: 'ทำเนียบผู้ปราบผี',

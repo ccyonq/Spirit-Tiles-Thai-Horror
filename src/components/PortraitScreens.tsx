@@ -368,6 +368,16 @@ interface GameOverScreenProps {
   onMenu: () => void;
 }
 
+const BLOOD_DRIPS = [
+  { x: 34, len: 24, width: 4.5, dropDelay: '0.25s', dropDur: '2.7s' },
+  { x: 68, len: 36, width: 5.5, dropDelay: '0.95s', dropDur: '2.4s' },
+  { x: 108, len: 18, width: 4, dropDelay: '1.65s', dropDur: '3.1s' },
+  { x: 156, len: 42, width: 6, dropDelay: '0.55s', dropDur: '2.3s' },
+  { x: 198, len: 28, width: 4.5, dropDelay: '1.35s', dropDur: '2.9s' },
+  { x: 242, len: 34, width: 5, dropDelay: '0.75s', dropDur: '2.6s' },
+  { x: 274, len: 22, width: 4, dropDelay: '1.85s', dropDur: '3.0s' },
+];
+
 export const GameOverView: React.FC<GameOverScreenProps> = ({
   lang,
   reason,
@@ -400,33 +410,137 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
 
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
+      {/* Sudden Arterial Blood-Vignette Flash on Loss */}
+      <div
+        className="pointer-events-none absolute inset-0 z-20 animate-blood-flash-vignette"
+        style={{
+          boxShadow: 'inset 0 0 96px 20px rgba(153, 27, 27, 0.85)',
+          background:
+            'radial-gradient(ellipse at 50% 34%, transparent 38%, rgba(127, 29, 29, 0.35) 100%)',
+        }}
+      />
+
       <PortraitTopBar
         title={isDaily ? t.dailyBannerLabel : `${t.level} ${level}`}
         backLabel={t.menu}
         onBack={onMenu}
-        icon={<AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />}
+        icon={<AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />}
       />
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center">
-          <div className="mx-auto mb-3.5 w-18 h-18 rounded-2xl bg-black border border-red-600/55 overflow-hidden flex items-center justify-center shadow-[0_0_32px_rgba(185,28,28,0.45)] shrink-0">
-            <img
-              src={SKULL_CANDLE_IMG}
-              alt={isTimeout ? t.timeoutTitle : t.gameOverTitle}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
+          {/* Haunted Skull & Melting Red Candle Portrait */}
+          <div className="relative mx-auto mb-2.5">
+            <div
+              className="pointer-events-none absolute -inset-4 rounded-full animate-candle-ambience"
+              style={{
+                background:
+                  'radial-gradient(circle at center, rgba(185, 28, 28, 0.55), transparent 68%)',
+                filter: 'blur(12px)',
+              }}
             />
+            <div className="relative w-20 h-20 rounded-2xl bg-black border border-red-600/65 overflow-hidden flex items-center justify-center shadow-[0_0_38px_rgba(185,28,28,0.6),0_14px_30px_rgba(0,0,0,0.96)] shrink-0">
+              <img
+                src={SKULL_CANDLE_IMG}
+                alt={t.youDiedHeadline}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover contrast-115"
+              />
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  boxShadow: 'inset 0 0 16px 3px rgba(12, 2, 4, 0.82)',
+                }}
+              />
+            </div>
           </div>
 
-          <h2 className="font-display text-2xl font-bold text-red-400 mb-1.5 text-balance">
+          {/* Animated "YOU DIED!" Headline with Dripping Blood & Falling Blood Drops */}
+          <div className="relative w-full max-w-[310px] flex flex-col items-center mb-2 select-none">
+            {/* Ghostly Blood Echo Behind Text */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 font-display text-[36px] sm:text-[40px] font-bold tracking-[0.14em] text-red-600/70 whitespace-nowrap animate-you-died-echo"
+              style={{ textShadow: '0 0 28px rgba(220,38,38,0.9)' }}
+            >
+              {t.youDiedHeadline}
+            </span>
+
+            <h2
+              className="relative z-10 font-display text-[36px] sm:text-[40px] font-bold tracking-[0.14em] leading-none whitespace-nowrap animate-you-died-slam bg-gradient-to-b from-red-200 via-red-500 to-red-900 bg-clip-text text-transparent"
+              style={{
+                filter:
+                  'drop-shadow(0 3px 6px rgba(0,0,0,0.98)) drop-shadow(0 0 22px rgba(220,38,38,0.72))',
+              }}
+            >
+              {t.youDiedHeadline}
+            </h2>
+
+            {/* SVG Blood Tendrils & Falling Glossy Blood Drops Hanging Off "YOU DIED!" */}
+            <svg
+              viewBox="0 0 300 92"
+              className="pointer-events-none -mt-1.5 w-[270px] sm:w-[296px] h-[74px] overflow-visible"
+              fill="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="bloodDripGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#7f1d1d" />
+                  <stop offset="45%" stopColor="#dc2626" />
+                  <stop offset="100%" stopColor="#ef4444" />
+                </linearGradient>
+                <radialGradient id="bloodDropSpec" cx="35%" cy="35%" r="65%">
+                  <stop offset="0%" stopColor="#fca5a5" />
+                  <stop offset="38%" stopColor="#dc2626" />
+                  <stop offset="100%" stopColor="#450a0a" />
+                </radialGradient>
+              </defs>
+
+              {/* Soft Crimson Pool Mist Underneath */}
+              <ellipse cx="150" cy="8" rx="126" ry="7" fill="rgba(153,27,27,0.35)" />
+
+              {BLOOD_DRIPS.map((drip, idx) => {
+                const half = drip.width / 2;
+                return (
+                  <g key={idx}>
+                    {/* Dripping Blood Strand Anchored to Bottom of Letters */}
+                    <g className="animate-blood-tendril">
+                      <path
+                        d={`M${drip.x - half * 1.45} 0 Q${drip.x - half * 0.4} 7 ${drip.x - half * 0.55} ${drip.len - 4} C${drip.x - half * 0.65} ${drip.len + 2}, ${drip.x + half * 0.65} ${drip.len + 2}, ${drip.x + half * 0.55} ${drip.len - 4} Q${drip.x + half * 0.4} 7 ${drip.x + half * 1.45} 0 Z`}
+                        fill="url(#bloodDripGrad)"
+                      />
+                      <circle cx={drip.x - 0.6} cy={drip.len - 1.5} r={0.9} fill="#fecaca" opacity="0.65" />
+                    </g>
+
+                    {/* Detaching & Falling Blood Droplet */}
+                    <g
+                      className="animate-blood-drop-fall"
+                      style={{
+                        animationDelay: drip.dropDelay,
+                        animationDuration: drip.dropDur,
+                      }}
+                    >
+                      <path
+                        d={`M${drip.x} ${drip.len - 2} C${drip.x + 2.8} ${drip.len + 4}, ${drip.x + 3.4} ${drip.len + 8.5}, ${drip.x} ${drip.len + 9.5} C${drip.x - 3.4} ${drip.len + 8.5}, ${drip.x - 2.8} ${drip.len + 4}, ${drip.x} ${drip.len - 2} Z`}
+                        fill="url(#bloodDropSpec)"
+                      />
+                      <circle cx={drip.x - 0.9} cy={drip.len + 5.8} r={0.85} fill="#fecaca" opacity="0.85" />
+                    </g>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          <div className="text-xs font-bold tracking-wider uppercase text-red-300/95 mb-1">
             {isTimeout ? t.timeoutTitle : t.gameOverTitle}
-          </h2>
-          <p className="text-sm text-stone-300 mb-5 max-w-[320px] leading-relaxed">
+          </div>
+          <p className="text-sm text-stone-300 mb-4 max-w-[320px] leading-relaxed">
             {isTimeout ? t.timeoutSub : t.gameOverSub}
           </p>
 
           {/* Hearts Status Row */}
-          <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#14111e] border border-rose-500/25 flex items-center justify-between gap-2 text-xs">
+          <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#0a0508]/88 backdrop-blur-md border border-red-900/45 flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5">
               {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
                 const filled = idx < hearts;
@@ -434,12 +548,12 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                   <Heart
                     key={idx}
                     className={`w-4 h-4 ${
-                      filled ? 'text-rose-500 fill-rose-500' : 'text-stone-700'
+                      filled ? 'text-red-600 fill-red-600' : 'text-stone-800'
                     }`}
                   />
                 );
               })}
-              <span className="font-semibold text-rose-300 ml-1 tabular-nums">
+              <span className="font-semibold text-red-300 ml-1 tabular-nums">
                 {heartLossCopy}
               </span>
             </div>
@@ -451,7 +565,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
           </div>
 
           {needsCoinsForRetry && !canAffordRetry && (
-            <div className="w-full mb-3 p-4 rounded-2xl bg-amber-950/45 border border-amber-500/40 text-left">
+            <div className="w-full mb-3 p-4 rounded-2xl bg-amber-950/45 backdrop-blur-md border border-amber-500/40 text-left">
               <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
                 <Coins className="w-4 h-4 text-amber-300 shrink-0" />
                 <span>{t.notEnoughCoinsTitle}</span>
@@ -464,8 +578,8 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
 
           {!hasHeartsForRetry && (
             <div className="w-full space-y-2.5 text-left">
-              <div className="w-full p-3.5 rounded-2xl bg-rose-950/45 border border-rose-500/40 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-bold text-rose-300">
+              <div className="w-full p-3.5 rounded-2xl bg-red-950/45 backdrop-blur-md border border-red-700/45 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-red-300">
                   <span>{t.outOfHeartsTitle}</span>
                   <span className="font-mono text-stone-200 tabular-nums">
                     {t.nextHeartIn} {formatRecoveryCountdown(nextHeartInMs)}
@@ -474,7 +588,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                 <p className="text-xs text-stone-300 leading-relaxed">{t.outOfHeartsDesc}</p>
               </div>
 
-              <div className="w-full p-3.5 rounded-2xl bg-amber-950/40 border border-amber-400/40 space-y-1.5">
+              <div className="w-full p-3.5 rounded-2xl bg-amber-950/40 backdrop-blur-md border border-amber-500/40 space-y-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
                   <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
                   <span>{t.endlessTipTitle}</span>
@@ -486,7 +600,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
+      <footer className="relative z-10 shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-red-950/60 bg-[#050306]/95 space-y-2">
         {!hasHeartsForRetry ? (
           <>
             <button
@@ -533,7 +647,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenInventory}
-                className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                className="min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-800 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               >
                 <Package className="w-4 h-4 text-emerald-300" />
                 <span>{t.inventory}</span>
@@ -541,7 +655,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMarket}
-                className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                className="min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-800 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               >
                 <Store className="w-4 h-4 text-amber-300" />
                 <span>{t.market}</span>
@@ -552,12 +666,12 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            className="w-full min-h-[48px] rounded-xl bg-red-800 hover:bg-red-700 text-white font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#45070c] via-[#7c0e17] to-[#34060a] hover:brightness-115 border border-red-500/45 text-white font-display font-bold text-base tracking-wider shadow-[0_10px_28px_rgba(127,29,29,0.5)] flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4 text-amber-300" />
             <span>{t.retry}</span>
             {needsCoinsForRetry && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/25 text-xs font-mono text-amber-300 tabular-nums">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/35 text-xs font-mono text-amber-300 tabular-nums">
                 <Coins className="w-3.5 h-3.5" />
                 {bossCost}
               </span>
@@ -577,7 +691,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
         <button
           type="button"
           onClick={onMenu}
-          className="w-full min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer"
+          className="w-full min-h-[42px] rounded-xl bg-black/75 hover:bg-stone-900 border border-stone-800 text-stone-300 font-medium text-sm transition cursor-pointer"
         >
           {t.menu}
         </button>

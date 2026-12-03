@@ -623,6 +623,90 @@
   }
 }
 
+@keyframes youDiedSlam {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(1.48);
+    filter: blur(4px) brightness(1.5);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(0.96);
+    filter: blur(0) brightness(1.15);
+  }
+  58% {
+    transform: translate3d(-2px, 0, 0) scale(1.03);
+  }
+  74% {
+    transform: translate3d(2px, 0, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0) brightness(1);
+  }
+}
+
+@keyframes youDiedEcho {
+  0% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes bloodFlashVignette {
+  0% {
+    opacity: 0.96;
+  }
+  35% {
+    opacity: 0.58;
+  }
+  100% {
+    opacity: 0.28;
+  }
+}
+
+@keyframes bloodTendrilGrow {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.12);
+  }
+  35% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0.96;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes bloodDropFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.55);
+  }
+  18% {
+    opacity: 0.98;
+    transform: translate3d(0, 4px, 0) scale(0.95);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0, 14px, 0) scale(0.9, 1.15);
+  }
+  88% {
+    opacity: 0.85;
+    transform: translate3d(0, 58px, 0) scale(0.85, 1.38);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 72px, 0) scale(0.7, 1.45);
+  }
+}
+
 .animate-horror-breathe {
   animation: horrorBreathe 22s ease-in-out infinite;
 }
@@ -655,6 +739,28 @@
   animation: ghostHover 4.6s ease-in-out infinite;
 }
 
+.animate-you-died-slam {
+  animation: youDiedSlam 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-you-died-echo {
+  animation: youDiedEcho 900ms cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards;
+}
+
+.animate-blood-flash-vignette {
+  animation: bloodFlashVignette 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-blood-tendril {
+  transform-origin: top center;
+  animation: bloodTendrilGrow 1100ms cubic-bezier(0.16, 1, 0.3, 1) 240ms backwards;
+}
+
+.animate-blood-drop-fall {
+  transform-origin: top center;
+  animation: bloodDropFall 2.8s cubic-bezier(0.45, 0, 0.9, 0.65) infinite backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-micro-shake,
   .animate-jumpscare-shake,
@@ -679,7 +785,12 @@
   .animate-smoke-billow,
   .animate-fog-veil,
   .animate-ember-rise,
-  .animate-ghost-hover {
+  .animate-ghost-hover,
+  .animate-you-died-slam,
+  .animate-you-died-echo,
+  .animate-blood-flash-vignette,
+  .animate-blood-tendril,
+  .animate-blood-drop-fall {
     animation: none;
   }
 }

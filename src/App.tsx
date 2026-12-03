@@ -2465,7 +2465,13 @@ export default function App() {
       >
         {/* Dark haunted shrine backdrop, creeping volumetric smoke/mist & candlelight */}
         <HorrorMistAtmosphere
-          variant={!isAuthenticatedAndSynced || screen === 'MENU' ? 'menu' : 'game'}
+          variant={
+            !isAuthenticatedAndSynced || screen === 'MENU'
+              ? 'menu'
+              : screen === 'GAME_OVER'
+                ? 'gameover'
+                : 'game'
+          }
           isTimerCritical={isTimerCritical}
           isBossFrozen={screen === 'PLAYING' && levelData.config.isBoss && bossFreezeRemainingMs > 0}
           isFeverActive={isFeverActive}

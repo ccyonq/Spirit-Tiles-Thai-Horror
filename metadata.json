@@ -1,0 +1,6 @@
+{
+  "name": "Spirit Tiles: Thai Horror",
+  "description": "A dark Thai horror 3-match tile puzzle PWA featuring custom glowing SVG spirit tiles, procedural Web Audio horror soundtrack, solvable layered levels, bilingual Thai/English support, and Firebase leaderboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

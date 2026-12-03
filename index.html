@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Spirit Tiles: Thai Horror · ไพ่ผีไทย: คำสาปสามภพ</title>
+    <meta
+      name="description"
+      content="A dark Thai horror 3-match tile puzzle PWA featuring custom glowing SVG spirit tiles, procedural Web Audio horror soundtrack, solvable layered levels, bilingual Thai/English support, and Firebase leaderboard."
+    />
+    <meta property="og:title" content="Spirit Tiles: Thai Horror" />
+    <meta
+      property="og:description"
+      content="Banish cursed Thai spirits in a dark horror 3-match tile puzzle PWA with procedural audio and global rankings."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- PWA & Mobile Full-Screen Meta (Relative ./ paths for GitHub Pages) -->
+    <meta name="theme-color" content="#0a0a0f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Spirit Tiles" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+
+    <!-- Intentional Domain Fonts: Cinzel + Noto Serif Thai (Display) & Plus Jakarta Sans + Noto Sans Thai (UI) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Noto+Serif+Thai:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#07070c] text-stone-100 antialiased selection:bg-amber-500/30">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

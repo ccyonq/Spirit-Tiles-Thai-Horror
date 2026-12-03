@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Private player progression, power-up inventory, and preferences stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the player."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Player display name."
+        },
+        "avatarBadge": {
+          "type": "string",
+          "enum": ["krasue", "phitakhon", "kuman", "sanphraphum", "yant", "lotus", "lantern", "crow"],
+          "description": "Selected ghost badge identifier."
+        },
+        "highestLevel": {
+          "type": "integer",
+          "description": "Highest level reached or cleared by the player (1 to 9999)."
+        },
+        "currentLevel": {
+          "type": "integer",
+          "description": "Current active level number (1 to 9999)."
+        },
+        "totalClears": {
+          "type": "integer",
+          "description": "Total number of levels cleared."
+        },
+        "rewindCount": {
+          "type": "integer",
+          "description": "Available Rewind (Undo) power-up charges."
+        },
+        "shuffleCount": {
+          "type": "integer",
+          "description": "Available Spirit Wind (Shuffle) power-up charges."
+        },
+        "thirdEyeCount": {
+          "type": "integer",
+          "description": "Available Third Eye (Auto-Match) power-up charges."
+        },
+        "musicEnabled": {
+          "type": "boolean",
+          "description": "Ambient music preference."
+        },
+        "sfxEnabled": {
+          "type": "boolean",
+          "description": "Sound effects preference."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["en", "th"],
+          "description": "Preferred UI language."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "avatarBadge",
+        "highestLevel",
+        "currentLevel",
+        "totalClears",
+        "rewindCount",
+        "shuffleCount",
+        "thirdEyeCount",
+        "musicEnabled",
+        "sfxEnabled",
+        "lang",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public leaderboard ranking document containing non-PII player stats.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public player display name."
+        },
+        "avatarBadge": {
+          "type": "string",
+          "enum": ["krasue", "phitakhon", "kuman", "sanphraphum", "yant", "lotus", "lantern", "crow"],
+          "description": "Public ghost badge icon identifier."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional HTTPS avatar image URL or empty string."
+        },
+        "highestLevel": {
+          "type": "integer",
+          "description": "Highest level achieved (1 to 9999)."
+        },
+        "totalClears": {
+          "type": "integer",
+          "description": "Total levels cleared."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp used for leaderboard tie-breaking."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "avatarBadge",
+        "photoURL",
+        "highestLevel",
+        "totalClears",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProgress"
+      },
+      "description": "Owner-private game progress, power-up inventory, and settings."
+    },
+    "/leaderboard/{userId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
+      "description": "Public non-PII leaderboard entries ranked by highestLevel descending and earliest updatedAt."
+    }
+  }
+}

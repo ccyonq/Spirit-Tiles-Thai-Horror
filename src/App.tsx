@@ -2618,7 +2618,7 @@ export default function App() {
           <div className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col justify-between pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
             {/* Compact Top HUD Bar */}
             <header className="px-3 h-12 flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-1.5 min-w-0">
+              <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => resetToScreen('MENU')}
@@ -2628,8 +2628,8 @@ export default function App() {
                   <ChevronLeft className="w-5 h-5" />
                 </button>
 
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-sm font-bold text-stone-50 leading-tight tabular-nums">
+                <div className="flex-1 min-w-0 overflow-hidden">
+                  <div className="flex items-center gap-1.5 text-sm font-bold text-stone-50 leading-tight tabular-nums min-w-0">
                     {levelData.config.isEndless ? (
                       <InfinityIcon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                     ) : levelData.config.isDaily ? (
@@ -2637,17 +2637,17 @@ export default function App() {
                     ) : levelData.config.isBoss ? (
                       <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     ) : null}
-                    <span className="whitespace-nowrap">
+                    <span className="truncate">
                       {levelData.config.isEndless
                         ? `${t.endlessWaveLabel} ${levelData.config.endlessWave ?? levelData.config.level}`
                         : levelData.config.isDaily
                           ? t.dailyShrine
                           : `${t.level} ${levelData.config.level}`}
                     </span>
-                    <span aria-hidden="true" className="text-stone-600">
+                    <span aria-hidden="true" className="text-stone-600 shrink-0">
                       ·
                     </span>
-                    <span className="text-xs font-medium text-stone-400 whitespace-nowrap">
+                    <span className="text-xs font-medium text-stone-400 whitespace-nowrap shrink-0">
                       {boardTiles.length} {t.tilesLeft}
                     </span>
                   </div>
@@ -2667,11 +2667,11 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Hearts (or Live Farmed Gold in Endless), Audio, Language & Settings */}
-              <div className="flex items-center gap-1 shrink-0">
+              {/* Hearts (or Live Farmed Gold in Endless) & Settings */}
+              <div className="flex items-center gap-1.5 shrink-0">
                 {levelData.config.isEndless ? (
                   <div
-                    className="min-h-[38px] px-2 rounded-lg bg-amber-950/75 border border-amber-400/45 flex items-center gap-1 text-xs font-mono font-bold text-amber-300 tabular-nums"
+                    className="min-h-[38px] px-2.5 rounded-lg bg-amber-950/75 border border-amber-400/45 flex items-center gap-1 text-xs font-mono font-bold text-amber-300 tabular-nums"
                     aria-label={t.endlessGoldLabel}
                   >
                     <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -2681,45 +2681,13 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => pushScreen('INVENTORY')}
-                    className="min-h-[38px] px-2 rounded-lg bg-stone-950/75 border border-stone-800 flex items-center gap-1 text-xs font-mono font-bold text-rose-300 hover:border-rose-400/50 transition cursor-pointer tabular-nums"
+                    className="min-h-[38px] px-2.5 rounded-lg bg-stone-950/75 border border-stone-800 flex items-center gap-1 text-xs font-mono font-bold text-rose-300 hover:border-rose-400/50 transition cursor-pointer tabular-nums"
                     aria-label={t.heartsLabel}
                   >
                     <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
                     <span>{heartStatus.hearts}</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={handleToggleMusic}
-                  className="min-w-[38px] min-h-[38px] rounded-lg bg-stone-950/75 border border-stone-800 flex items-center justify-center transition cursor-pointer"
-                  aria-label={t.music}
-                >
-                  <Music
-                    className={`w-4 h-4 ${
-                      progress.musicEnabled ? 'text-cyan-300' : 'text-stone-600'
-                    }`}
-                  />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleSfx}
-                  className="min-w-[38px] min-h-[38px] rounded-lg bg-stone-950/75 border border-stone-800 flex items-center justify-center transition cursor-pointer"
-                  aria-label={t.sfx}
-                >
-                  {progress.sfxEnabled ? (
-                    <Volume2 className="w-4 h-4 text-amber-300" />
-                  ) : (
-                    <VolumeX className="w-4 h-4 text-stone-600" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSetLang(lang === 'th' ? 'en' : 'th')}
-                  className="min-w-[38px] min-h-[38px] px-2 rounded-lg bg-stone-950/75 border border-stone-800 text-[11px] font-bold text-amber-300 transition cursor-pointer"
-                  aria-label={t.language}
-                >
-                  {lang === 'th' ? 'EN' : 'ไทย'}
-                </button>
                 <button
                   type="button"
                   onClick={() => pushScreen('SETTINGS')}

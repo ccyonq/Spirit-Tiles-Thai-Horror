@@ -59,6 +59,22 @@
           "type": "integer",
           "description": "Available Spirit Pocket (8th temporary altar slot) charges."
         },
+        "potionCount": {
+          "type": "integer",
+          "description": "Owned Sacred Herb Potions (green border, heals 1 heart)."
+        },
+        "highPotionCount": {
+          "type": "integer",
+          "description": "Owned Moonlight High Potions (purple border, heals 3 hearts)."
+        },
+        "hearts": {
+          "type": "integer",
+          "description": "Remaining player hearts (0 to 3)."
+        },
+        "heartsUpdatedAtMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds anchor for 30-minute heart recovery timer (0 when full)."
+        },
         "banishedCounts": {
           "type": "object",
           "description": "Per-spirit count of banished triplets for the Spirit Compendium."
@@ -118,6 +134,10 @@
         "shuffleCount",
         "thirdEyeCount",
         "pocketCount",
+        "potionCount",
+        "highPotionCount",
+        "hearts",
+        "heartsUpdatedAtMs",
         "banishedCounts",
         "levelStars",
         "claimedChapters",
@@ -258,6 +278,72 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "MarketListing": {
+      "title": "MarketListing",
+      "description": "Player-to-player Spirit Market item listing with seller-defined Spirit Coin price.",
+      "type": "object",
+      "properties": {
+        "sellerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the seller."
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display name of the seller."
+        },
+        "sellerBadge": {
+          "type": "string",
+          "enum": ["krasue", "phitakhon", "kuman", "sanphraphum", "yant", "lotus", "lantern", "crow"],
+          "description": "Public ghost badge icon of the seller."
+        },
+        "itemId": {
+          "type": "string",
+          "enum": ["rewind", "shuffle", "thirdEye", "pocket", "potion", "highPotion"],
+          "description": "Catalog identifier of the listed item."
+        },
+        "price": {
+          "type": "integer",
+          "description": "Seller-defined price in Spirit Coins (1 to 99999)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "sold", "claimed"],
+          "description": "Lifecycle status of the market listing."
+        },
+        "buyerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the buyer once sold, or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when listing was posted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest listing state transition."
+        }
+      },
+      "required": [
+        "sellerUid",
+        "sellerName",
+        "sellerBadge",
+        "itemId",
+        "price",
+        "status",
+        "buyerUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -265,7 +351,7 @@
       "schema": {
         "$ref": "#/entities/UserProgress"
       },
-      "description": "Owner-private game progress, power-up inventory, compendium stats, chapter stars, and settings."
+      "description": "Owner-private game progress, power-up inventory, hearts, compendium stats, chapter stars, and settings."
     },
     "/leaderboard/{userId}": {
       "schema": {
@@ -278,6 +364,12 @@
         "$ref": "#/entities/DailyLeaderboardEntry"
       },
       "description": "Public non-PII Daily Cursed Shrine speedrun rankings keyed by YYYY-MM-DD_uid."
+    },
+    "/marketListings/{listingId}": {
+      "schema": {
+        "$ref": "#/entities/MarketListing"
+      },
+      "description": "Player-to-player Spirit Market listings for trading inventory items for Spirit Coins."
     }
   }
 }

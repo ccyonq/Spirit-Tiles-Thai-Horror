@@ -24,11 +24,33 @@ import {
   Gift,
   Calendar,
   Coins,
+  Heart,
+  Package,
+  Store,
+  ArrowUpDown,
 } from 'lucide-react';
-import { getBossEntryCost } from '../game';
+import {
+  ALL_INVENTORY_ITEMS,
+  MAX_HEARTS,
+  getBossEntryCost,
+  isUsablePotionItem,
+  type InventoryItemId,
+} from '../game';
 import { getChapterTitle, i18n, type Lang } from '../i18n';
-import { ALL_TILE_TYPES, GHOST_BADGES, TileIcon, type GhostBadge } from '../tileArt';
-import type { DailyLeaderboardRow, LeaderboardRow, PlayerProgress } from '../firebase';
+import {
+  ALL_TILE_TYPES,
+  GHOST_BADGES,
+  ItemIcon,
+  TileIcon,
+  type GhostBadge,
+} from '../tileArt';
+import {
+  getItemCountFromProgress,
+  type DailyLeaderboardRow,
+  type LeaderboardRow,
+  type MarketListing,
+  type PlayerProgress,
+} from '../firebase';
 import type { User } from 'firebase/auth';
 
 interface ModalBackdropProps {
@@ -60,13 +82,23 @@ interface VictoryModalProps {
   isDaily: boolean;
   stars: number;
   coinsEarned: number;
-  rewardText: string;
+  droppedItems: InventoryItemId[];
   timeRemainingSec: number;
   clearTimeMs: number;
   maxCombo: number;
   onNextLevel: () => void;
   onOpenDailyRankings: () => void;
   onMenu: () => void;
+}
+
+function getItemCardBorderClass(itemId: InventoryItemId): string {
+  if (itemId === 'potion') {
+    return 'border-2 border-emerald-400/85 bg-emerald-950/25 shadow-[0_0_14px_rgba(16,185,129,0.2)]';
+  }
+  if (itemId === 'highPotion') {
+    return 'border-2 border-purple-400/90 bg-purple-950/25 shadow-[0_0_16px_rgba(192,132,252,0.24)]';
+  }
+  return 'border border-stone-700/80 bg-[#171322]';
 }
 
 function formatSeconds(totalSec: number): string {
@@ -84,6 +116,13 @@ export function formatDurationMs(ms: number): string {
   return `${mins}:${rem}`;
 }
 
+export function formatRecoveryCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export const VictoryModal: React.FC<VictoryModalProps> = ({
   lang,
   level,
@@ -91,7 +130,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   isDaily,
   stars,
   coinsEarned,
-  rewardText,
+  droppedItems,
   timeRemainingSec,
   clearTimeMs,
   maxCombo,
@@ -172,7 +211,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
         </div>
 
-        <div className="mb-5 py-3 px-4 rounded-xl bg-[#191624] border border-amber-500/20 space-y-1.5 text-sm">
+        {/* Spirit Coins + Stage-End Dropped Loot */}
+        <div className="mb-5 py-3 px-4 rounded-xl bg-[#191624] border border-amber-500/20 space-y-3 text-sm text-left">
           <div className="flex items-center justify-between gap-2">
             <span className="text-stone-400 shrink-0">{t.spiritCoinsLabel}</span>
             <span className="font-mono font-bold text-amber-300 flex items-center gap-1 tabular-nums">
@@ -180,9 +220,54 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               +{coinsEarned}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-stone-400 shrink-0">{t.rewardEarned}</span>
-            <span className="font-semibold text-cyan-200 text-right">{rewardText}</span>
+
+          <div className="pt-2.5 border-t border-stone-800/80">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-semibold text-stone-300 flex items-center gap-1.5">
+                <Package className="w-3.5 h-3.5 text-cyan-300" />
+                <span>{t.droppedLoot}</span>
+              </span>
+              {droppedItems.length > 0 && (
+                <span className="text-[11px] font-mono font-bold text-cyan-300 tabular-nums">
+                  +{droppedItems.length}
+                </span>
+              )}
+            </div>
+
+            {droppedItems.length === 0 ? (
+              <p className="text-xs text-stone-500 py-1">{t.noLootDropped}</p>
+            ) : (
+              <div className="space-y-2">
+                {droppedItems.map((itemId, idx) => {
+                  const meta = t.items[itemId];
+                  return (
+                    <div
+                      key={`${itemId}_${idx}`}
+                      className={`p-2.5 rounded-xl flex items-center gap-2.5 ${getItemCardBorderClass(
+                        itemId
+                      )}`}
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-[#0c0914] p-1 shrink-0 flex items-center justify-center">
+                        <ItemIcon itemId={itemId} className="w-full h-full" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-stone-100 truncate">
+                            {meta.name}
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-amber-300 shrink-0">
+                            +1
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-stone-400 leading-snug line-clamp-2">
+                          {meta.desc}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
@@ -235,9 +320,15 @@ interface GameOverModalProps {
   isDaily: boolean;
   bossCost: number;
   spiritCoins: number;
+  hearts: number;
+  nextHeartInMs: number;
+  potionCount: number;
+  highPotionCount: number;
   rewindCount: number;
   thirdEyeCount: number;
   canThirdEye: boolean;
+  onUsePotion: (itemId: 'potion' | 'highPotion') => void;
+  onOpenInventory: () => void;
   onRescueRewind: () => void;
   onRescueThirdEye: () => void;
   onRetry: () => void;
@@ -252,9 +343,15 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   isDaily,
   bossCost,
   spiritCoins,
+  hearts,
+  nextHeartInMs,
+  potionCount,
+  highPotionCount,
   rewindCount,
   thirdEyeCount,
   canThirdEye,
+  onUsePotion,
+  onOpenInventory,
   onRescueRewind,
   onRescueThirdEye,
   onRetry,
@@ -265,9 +362,11 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   const isTimeout = reason === 'timeout';
   const needsCoinsForRetry = isBoss && !isDaily && bossCost > 0;
   const canAffordRetry = !needsCoinsForRetry || spiritCoins >= bossCost;
+  const hasHeartsForRetry = hearts > 0;
   const shortageCopy = t.notEnoughCoinsDesc
     .replace('{cost}', String(bossCost))
     .replace('{have}', String(spiritCoins));
+  const heartLossCopy = t.heartLostNotice.replace('{hearts}', String(hearts));
 
   return (
     <ModalBackdrop>
@@ -279,12 +378,37 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         <h2 className="font-display text-2xl font-bold text-red-400 mb-1.5 text-balance">
           {isTimeout ? t.timeoutTitle : t.gameOverTitle}
         </h2>
-        <p className="text-sm text-stone-300 mb-4">
+        <p className="text-sm text-stone-300 mb-3">
           {isTimeout ? t.timeoutSub : t.gameOverSub}
         </p>
 
+        {/* Hearts Status Row */}
+        <div className="mb-4 py-2.5 px-3 rounded-xl bg-[#191422] border border-rose-500/25 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
+              const filled = idx < hearts;
+              return (
+                <Heart
+                  key={idx}
+                  className={`w-4 h-4 ${
+                    filled ? 'text-rose-500 fill-rose-500' : 'text-stone-700'
+                  }`}
+                />
+              );
+            })}
+            <span className="font-semibold text-rose-300 ml-1 tabular-nums">
+              {heartLossCopy}
+            </span>
+          </div>
+          {hearts < MAX_HEARTS && nextHeartInMs > 0 && (
+            <span className="font-mono text-[11px] text-stone-400 tabular-nums whitespace-nowrap">
+              {formatRecoveryCountdown(nextHeartInMs)}
+            </span>
+          )}
+        </div>
+
         {needsCoinsForRetry && !canAffordRetry && (
-          <div className="mb-5 p-3.5 rounded-xl bg-amber-950/45 border border-amber-500/40 text-left">
+          <div className="mb-4 p-3.5 rounded-xl bg-amber-950/45 border border-amber-500/40 text-left">
             <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
               <Coins className="w-4 h-4 text-amber-300 shrink-0" />
               <span>{t.notEnoughCoinsTitle}</span>
@@ -292,6 +416,18 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             <p className="mt-1 text-xs text-stone-200 leading-relaxed tabular-nums">
               {shortageCopy}
             </p>
+          </div>
+        )}
+
+        {!hasHeartsForRetry && (
+          <div className="mb-4 p-3.5 rounded-xl bg-rose-950/45 border border-rose-500/40 text-left space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-rose-300">
+              <span>{t.outOfHeartsTitle}</span>
+              <span className="font-mono text-stone-200 tabular-nums">
+                {t.nextHeartIn} {formatRecoveryCountdown(nextHeartInMs)}
+              </span>
+            </div>
+            <p className="text-xs text-stone-300 leading-relaxed">{t.outOfHeartsDesc}</p>
           </div>
         )}
 
@@ -321,7 +457,42 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             </button>
           )}
 
-          {canAffordRetry ? (
+          {!hasHeartsForRetry ? (
+            <>
+              {potionCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onUsePotion('potion')}
+                  className="w-full min-h-[46px] rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border-2 border-emerald-400/85 text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                >
+                  <ItemIcon itemId="potion" className="w-5 h-5" />
+                  <span>
+                    {t.usePotionBtn} ({potionCount})
+                  </span>
+                </button>
+              )}
+              {highPotionCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onUsePotion('highPotion')}
+                  className="w-full min-h-[46px] rounded-xl bg-purple-950/75 hover:bg-purple-900/80 border-2 border-purple-400/90 text-purple-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                >
+                  <ItemIcon itemId="highPotion" className="w-5 h-5" />
+                  <span>
+                    {t.useHighPotionBtn} ({highPotionCount})
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenInventory}
+                className="w-full min-h-[44px] rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+              >
+                <Package className="w-4 h-4 text-emerald-300" />
+                <span>{t.inventory}</span>
+              </button>
+            </>
+          ) : canAffordRetry ? (
             <button
               type="button"
               onClick={onRetry}
@@ -1381,3 +1552,661 @@ export const ForceUpdateModal: React.FC<ForceUpdateModalProps> = ({
     </div>
   );
 };
+
+/* === INVENTORY MODAL === */
+interface InventoryModalProps {
+  lang: Lang;
+  progress: PlayerProgress;
+  nextHeartInMs: number;
+  onUsePotion: (itemId: 'potion' | 'highPotion') => void;
+  onOpenMarket: () => void;
+  onClose: () => void;
+}
+
+export const InventoryModal: React.FC<InventoryModalProps> = ({
+  lang,
+  progress,
+  nextHeartInMs,
+  onUsePotion,
+  onOpenMarket,
+  onClose,
+}) => {
+  const t = i18n[lang];
+  const ownedItems = ALL_INVENTORY_ITEMS.filter(
+    (itemId) => getItemCountFromProgress(progress, itemId) > 0
+  );
+
+  return (
+    <ModalBackdrop onClose={onClose}>
+      <div className="p-5 space-y-4">
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-stone-800">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Package className="w-5 h-5 text-emerald-300 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="font-display text-lg font-bold text-stone-50 truncate">
+                {t.inventory}
+              </h2>
+              <p className="text-[11px] text-stone-400 truncate">{t.inventorySub}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-stone-400 hover:text-stone-100 hover:bg-stone-800/70 transition cursor-pointer shrink-0"
+            aria-label={t.close}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Hearts Status Banner */}
+        <div className="p-3 rounded-xl bg-[#171323] border border-rose-500/25 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
+              const filled = idx < progress.hearts;
+              return (
+                <Heart
+                  key={idx}
+                  className={`w-4 h-4 ${
+                    filled ? 'text-rose-500 fill-rose-500' : 'text-stone-700'
+                  }`}
+                />
+              );
+            })}
+            <span className="ml-1.5 text-xs font-bold text-stone-100 tabular-nums">
+              {progress.hearts}/{MAX_HEARTS} {t.heartsLabel}
+            </span>
+          </div>
+          <span className="text-[11px] font-mono text-stone-400 tabular-nums whitespace-nowrap">
+            {progress.hearts >= MAX_HEARTS
+              ? t.heartsFull
+              : `${t.nextHeartIn} ${formatRecoveryCountdown(nextHeartInMs)}`}
+          </span>
+        </div>
+
+        {/* Owned Items List (only shows items player currently owns, each with description) */}
+        {ownedItems.length === 0 ? (
+          <div className="py-10 px-4 text-center text-sm text-stone-400 bg-stone-950/50 rounded-xl border border-stone-800/70">
+            {t.inventoryEmpty}
+          </div>
+        ) : (
+          <div className="space-y-2.5 max-h-[46dvh] overflow-y-auto pr-1">
+            {ownedItems.map((itemId) => {
+              const count = getItemCountFromProgress(progress, itemId);
+              const meta = t.items[itemId];
+              const isPotion = isUsablePotionItem(itemId);
+              const canDrink = isPotion && progress.hearts < MAX_HEARTS && count > 0;
+
+              return (
+                <div
+                  key={itemId}
+                  className={`p-3 rounded-xl flex items-start gap-3 ${getItemCardBorderClass(
+                    itemId
+                  )}`}
+                >
+                  <div className="w-12 h-12 rounded-xl bg-[#0b0913] border border-white/10 p-1.5 shrink-0 flex items-center justify-center">
+                    <ItemIcon itemId={itemId} className="w-full h-full" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-stone-100 truncate">
+                        {meta.name}
+                      </span>
+                      <span className="font-mono text-xs font-extrabold text-amber-300 tabular-nums whitespace-nowrap">
+                        x{count}
+                      </span>
+                    </div>
+                    <div
+                      className={`text-[11px] font-medium mt-0.5 ${
+                        itemId === 'potion'
+                          ? 'text-emerald-300'
+                          : itemId === 'highPotion'
+                            ? 'text-purple-300'
+                            : 'text-cyan-300/85'
+                      }`}
+                    >
+                      {meta.tag}
+                    </div>
+                    <p className="text-xs text-stone-300/90 mt-1 leading-relaxed">{meta.desc}</p>
+
+                    {isPotion && (
+                      <div className="mt-2.5">
+                        <button
+                          type="button"
+                          disabled={!canDrink}
+                          onClick={() => onUsePotion(itemId as 'potion' | 'highPotion')}
+                          className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                            canDrink
+                              ? itemId === 'highPotion'
+                                ? 'bg-purple-500 hover:bg-purple-400 text-white cursor-pointer'
+                                : 'bg-emerald-500 hover:bg-emerald-400 text-stone-950 cursor-pointer'
+                              : 'bg-stone-800 text-stone-500 cursor-not-allowed'
+                          }`}
+                        >
+                          {progress.hearts >= MAX_HEARTS ? t.heartsFull : t.useItem}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenMarket();
+            }}
+            className="flex-1 min-h-[44px] rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+          >
+            <Store className="w-4 h-4 text-amber-300" />
+            <span>{t.market}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 min-h-[44px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-sm transition cursor-pointer whitespace-nowrap"
+          >
+            {t.close}
+          </button>
+        </div>
+      </div>
+    </ModalBackdrop>
+  );
+};
+
+/* === SPIRIT MARKET MODAL (Player-to-Player Item Marketplace) === */
+interface MarketModalProps {
+  lang: Lang;
+  progress: PlayerProgress;
+  listings: MarketListing[];
+  sortDir: 'asc' | 'desc';
+  loading: boolean;
+  actionPendingId: string | null;
+  error: string | null;
+  isOnline: boolean;
+  currentUser: User | null;
+  onChangeSort: (dir: 'asc' | 'desc') => void;
+  onRefresh: () => void;
+  onSignIn: () => void;
+  onBuyListing: (listing: MarketListing) => Promise<void>;
+  onCreateListing: (itemId: InventoryItemId, price: number) => Promise<boolean>;
+  onCancelListing: (listing: MarketListing) => Promise<void>;
+  onClose: () => void;
+}
+
+export const MarketModal: React.FC<MarketModalProps> = ({
+  lang,
+  progress,
+  listings,
+  sortDir,
+  loading,
+  actionPendingId,
+  error,
+  isOnline,
+  currentUser,
+  onChangeSort,
+  onRefresh,
+  onSignIn,
+  onBuyListing,
+  onCreateListing,
+  onCancelListing,
+  onClose,
+}) => {
+  const t = i18n[lang];
+  const [tab, setTab] = useState<'browse' | 'sell'>('browse');
+  const ownedItems = ALL_INVENTORY_ITEMS.filter(
+    (itemId) => getItemCountFromProgress(progress, itemId) > 0
+  );
+  const [selectedSellItem, setSelectedSellItem] = useState<InventoryItemId>(
+    () => ownedItems[0] ?? 'rewind'
+  );
+  const [priceInput, setPriceInput] = useState<string>('25');
+  const [localErr, setLocalErr] = useState<string | null>(null);
+
+  const effectiveSelectedItem: InventoryItemId | null =
+    ownedItems.includes(selectedSellItem) ? selectedSellItem : ownedItems[0] ?? null;
+
+  const myActiveListings = currentUser
+    ? listings.filter((l) => l.sellerUid === currentUser.uid)
+    : [];
+
+  const handleListSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalErr(null);
+    if (!effectiveSelectedItem) return;
+    const parsedPrice = Math.floor(Number(priceInput));
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 1 || parsedPrice > 99999) {
+      setLocalErr(t.marketInvalidPrice);
+      return;
+    }
+    const ok = await onCreateListing(effectiveSelectedItem, parsedPrice);
+    if (ok) {
+      setPriceInput('25');
+    }
+  };
+
+  return (
+    <ModalBackdrop onClose={onClose}>
+      <div className="p-5 space-y-3.5">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-stone-800">
+          <div className="flex items-center gap-2 min-w-0">
+            <Store className="w-5 h-5 text-amber-400 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="font-display text-lg font-bold text-stone-50 truncate">
+                {t.market}
+              </h2>
+              <p className="text-[11px] text-amber-300 font-mono font-semibold flex items-center gap-1 tabular-nums">
+                <Coins className="w-3 h-3" />
+                <span>
+                  {progress.spiritCoins} {t.marketCoinsUnit}
+                </span>
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-stone-400 hover:text-stone-100 hover:bg-stone-800/70 transition cursor-pointer"
+              aria-label="Refresh"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-stone-400 hover:text-stone-100 hover:bg-stone-800/70 transition cursor-pointer"
+              aria-label={t.close}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Mode Switcher Tabs: Browse vs Sell */}
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-stone-950 border border-stone-800">
+          <button
+            type="button"
+            onClick={() => {
+              setLocalErr(null);
+              setTab('browse');
+            }}
+            className={`min-h-[38px] rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap px-2 ${
+              tab === 'browse'
+                ? 'bg-amber-500 text-stone-950'
+                : 'text-stone-400 hover:text-stone-100'
+            }`}
+          >
+            {t.marketBrowse}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLocalErr(null);
+              setTab('sell');
+            }}
+            className={`min-h-[38px] rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap px-2 ${
+              tab === 'sell'
+                ? 'bg-emerald-500 text-stone-950'
+                : 'text-stone-400 hover:text-stone-100'
+            }`}
+          >
+            {t.marketSell}
+          </button>
+        </div>
+
+        {!currentUser && (
+          <div className="p-3.5 rounded-xl bg-[#1a1626] border border-amber-500/25 flex flex-col gap-2.5">
+            <p className="text-xs text-stone-300 leading-relaxed">{t.marketSignInRequired}</p>
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="w-full min-h-[42px] rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>{t.signInGoogle}</span>
+            </button>
+          </div>
+        )}
+
+        {(error || localErr) && (
+          <div className="p-2.5 rounded-xl bg-red-950/60 border border-red-500/40 text-xs text-red-200 break-words">
+            {localErr || error}
+          </div>
+        )}
+
+        {!isOnline ? (
+          <div className="py-10 text-center text-sm text-stone-400">{t.marketOffline}</div>
+        ) : tab === 'browse' ? (
+          <div className="space-y-2.5">
+            {/* Simple Price Sort Control */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-stone-400 flex items-center gap-1 whitespace-nowrap">
+                <ArrowUpDown className="w-3.5 h-3.5 text-amber-300" />
+                <span>{t.marketPriceLabel}</span>
+              </span>
+              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-stone-950 border border-stone-800">
+                <button
+                  type="button"
+                  onClick={() => onChangeSort('asc')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                    sortDir === 'asc'
+                      ? 'bg-amber-500 text-stone-950'
+                      : 'text-stone-400 hover:text-stone-200'
+                  }`}
+                >
+                  {t.marketSortLowHigh}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeSort('desc')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                    sortDir === 'desc'
+                      ? 'bg-amber-500 text-stone-950'
+                      : 'text-stone-400 hover:text-stone-200'
+                  }`}
+                >
+                  {t.marketSortHighLow}
+                </button>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="py-10 text-center text-sm text-stone-400">{t.marketLoading}</div>
+            ) : listings.length === 0 ? (
+              <div className="py-10 text-center text-sm text-stone-400 bg-stone-950/40 rounded-xl border border-stone-800/70">
+                {t.marketEmpty}
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[42dvh] overflow-y-auto pr-1">
+                {listings.map((listing) => {
+                  const meta = t.items[listing.itemId];
+                  const isMine = Boolean(currentUser && listing.sellerUid === currentUser.uid);
+                  const canAfford = progress.spiritCoins >= listing.price;
+                  const isBusy = actionPendingId === listing.id;
+
+                  return (
+                    <div
+                      key={listing.id}
+                      className={`p-3 rounded-xl flex items-center gap-3 ${getItemCardBorderClass(
+                        listing.itemId
+                      )}`}
+                    >
+                      <div className="w-11 h-11 rounded-xl bg-[#0b0913] border border-white/10 p-1.5 shrink-0 flex items-center justify-center">
+                        <ItemIcon itemId={listing.itemId} className="w-full h-full" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold text-stone-100 truncate">{meta.name}</div>
+                        <p className="text-[11px] text-stone-400 line-clamp-1">{meta.desc}</p>
+                        <div className="mt-1 flex items-center gap-2 text-[11px] text-stone-400">
+                          <span className="truncate">
+                            {isMine ? t.marketYourListing : `${t.marketSellerLabel}: ${listing.sellerName}`}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 font-mono text-sm font-extrabold text-amber-300 tabular-nums">
+                          <Coins className="w-3.5 h-3.5" />
+                          <span>{listing.price}</span>
+                        </div>
+                        {isMine ? (
+                          <button
+                            type="button"
+                            disabled={Boolean(actionPendingId)}
+                            onClick={() => void onCancelListing(listing)}
+                            className="min-h-[34px] px-3 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          >
+                            {isBusy ? '...' : t.marketCancelBtn}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!currentUser || !canAfford || Boolean(actionPendingId)}
+                            onClick={() => void onBuyListing(listing)}
+                            className={`min-h-[34px] px-3.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                              currentUser && canAfford
+                                ? 'bg-amber-500 hover:bg-amber-400 text-stone-950 cursor-pointer'
+                                : 'bg-stone-800 text-stone-500 cursor-not-allowed'
+                            }`}
+                          >
+                            {isBusy ? '...' : t.marketBuyBtn}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3 max-h-[48dvh] overflow-y-auto pr-1">
+            {ownedItems.length === 0 ? (
+              <div className="py-8 px-4 text-center text-sm text-stone-400 bg-stone-950/40 rounded-xl border border-stone-800/70">
+                {t.marketNoSellItems}
+              </div>
+            ) : (
+              <form onSubmit={(e) => void handleListSubmit(e)} className="space-y-3">
+                <div>
+                  <div className="text-xs font-medium text-stone-400 mb-2">
+                    {t.marketSelectItem}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ownedItems.map((itemId) => {
+                      const count = getItemCountFromProgress(progress, itemId);
+                      const meta = t.items[itemId];
+                      const selected = effectiveSelectedItem === itemId;
+                      return (
+                        <button
+                          key={itemId}
+                          type="button"
+                          onClick={() => setSelectedSellItem(itemId)}
+                          className={`p-2.5 rounded-xl text-left flex items-center gap-2 transition cursor-pointer ${getItemCardBorderClass(
+                            itemId
+                          )} ${selected ? 'ring-2 ring-amber-400' : 'opacity-85 hover:opacity-100'}`}
+                        >
+                          <div className="w-8 h-8 rounded-lg bg-[#0b0913] p-1 shrink-0">
+                            <ItemIcon itemId={itemId} className="w-full h-full" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-stone-100 truncate">
+                              {meta.name}
+                            </div>
+                            <div className="text-[11px] font-mono text-amber-300 tabular-nums">
+                              {t.ownedLabel}: {count}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {effectiveSelectedItem && (
+                  <p className="text-xs text-stone-400 px-1">
+                    {t.items[effectiveSelectedItem].desc}
+                  </p>
+                )}
+
+                <div className="flex items-end gap-2">
+                  <label className="flex-1 block">
+                    <span className="text-xs font-medium text-stone-400">{t.marketSetPrice}</span>
+                    <div className="mt-1 relative">
+                      <input
+                        type="number"
+                        min={1}
+                        max={99999}
+                        step={1}
+                        value={priceInput}
+                        onChange={(e) => setPriceInput(e.target.value)}
+                        className="w-full h-11 pl-3 pr-9 rounded-xl bg-[#09080f] border border-stone-700 focus:border-amber-400 focus:outline-none font-mono text-sm font-bold text-amber-300 tabular-nums"
+                      />
+                      <Coins className="w-4 h-4 text-amber-400/80 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={!currentUser || !effectiveSelectedItem || Boolean(actionPendingId)}
+                    className="h-11 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-stone-800 disabled:text-stone-500 text-stone-950 font-bold text-xs transition cursor-pointer whitespace-nowrap"
+                  >
+                    {actionPendingId === 'create' ? '...' : t.marketListBtn}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {myActiveListings.length > 0 && (
+              <div className="pt-3 border-t border-stone-800 space-y-2">
+                <div className="text-xs font-semibold text-stone-300">{t.marketMyListings}</div>
+                {myActiveListings.map((listing) => (
+                  <div
+                    key={listing.id}
+                    className={`p-2.5 rounded-xl flex items-center justify-between gap-2 ${getItemCardBorderClass(
+                      listing.itemId
+                    )}`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-[#0b0913] p-1 shrink-0">
+                        <ItemIcon itemId={listing.itemId} className="w-full h-full" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-stone-100 truncate">
+                          {t.items[listing.itemId].name}
+                        </div>
+                        <div className="text-[11px] font-mono text-amber-300 tabular-nums">
+                          {listing.price} {t.marketCoinsUnit}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={Boolean(actionPendingId)}
+                      onClick={() => void onCancelListing(listing)}
+                      className="min-h-[34px] px-3 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    >
+                      {actionPendingId === listing.id ? '...' : t.marketCancelBtn}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </ModalBackdrop>
+  );
+};
+
+/* === OUT OF HEARTS MODAL === */
+interface OutOfHeartsModalProps {
+  lang: Lang;
+  nextHeartInMs: number;
+  potionCount: number;
+  highPotionCount: number;
+  onUsePotion: (itemId: 'potion' | 'highPotion') => void;
+  onOpenInventory: () => void;
+  onOpenMarket: () => void;
+  onClose: () => void;
+}
+
+export const OutOfHeartsModal: React.FC<OutOfHeartsModalProps> = ({
+  lang,
+  nextHeartInMs,
+  potionCount,
+  highPotionCount,
+  onUsePotion,
+  onOpenInventory,
+  onOpenMarket,
+  onClose,
+}) => {
+  const t = i18n[lang];
+
+  return (
+    <ModalBackdrop onClose={onClose}>
+      <div className="p-6 text-center space-y-4">
+        <div className="mx-auto w-16 h-16 rounded-2xl bg-rose-950/70 border border-rose-500/45 flex items-center justify-center text-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.28)]">
+          <Heart className="w-8 h-8" />
+        </div>
+
+        <div>
+          <h2 className="font-display text-xl font-bold text-rose-300">{t.outOfHeartsTitle}</h2>
+          <p className="mt-1.5 text-sm text-stone-300 leading-relaxed">{t.outOfHeartsDesc}</p>
+        </div>
+
+        <div className="py-2.5 px-4 rounded-xl bg-[#191422] border border-rose-500/25 flex items-center justify-between text-xs">
+          <span className="text-stone-400">{t.nextHeartIn}</span>
+          <span className="font-mono text-sm font-bold text-rose-300 tabular-nums">
+            {formatRecoveryCountdown(nextHeartInMs)}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          {potionCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onUsePotion('potion')}
+              className="w-full min-h-[46px] rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border-2 border-emerald-400/85 text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+            >
+              <ItemIcon itemId="potion" className="w-5 h-5" />
+              <span>
+                {t.usePotionBtn} ({potionCount})
+              </span>
+            </button>
+          )}
+          {highPotionCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onUsePotion('highPotion')}
+              className="w-full min-h-[46px] rounded-xl bg-purple-950/75 hover:bg-purple-900/80 border-2 border-purple-400/90 text-purple-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+            >
+              <ItemIcon itemId="highPotion" className="w-5 h-5" />
+              <span>
+                {t.useHighPotionBtn} ({highPotionCount})
+              </span>
+            </button>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenInventory();
+              }}
+              className="min-h-[44px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            >
+              <Package className="w-4 h-4 text-emerald-300" />
+              <span>{t.inventory}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenMarket();
+              }}
+              className="min-h-[44px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            >
+              <Store className="w-4 h-4 text-amber-300" />
+              <span>{t.market}</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer"
+          >
+            {t.close}
+          </button>
+        </div>
+      </div>
+    </ModalBackdrop>
+  );
+};
+

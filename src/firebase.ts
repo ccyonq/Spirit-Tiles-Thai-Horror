@@ -21,6 +21,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   where,
@@ -29,6 +30,12 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import firebaseAppletConfig from '../firebase-applet-config.json';
+import {
+  ALL_INVENTORY_ITEMS,
+  MAX_HEARTS,
+  computeHeartState,
+  type InventoryItemId,
+} from './game';
 import { ALL_TILE_TYPES, GHOST_BADGES, type GhostBadge, type TileType } from './tileArt';
 import type { Lang } from './i18n';
 
@@ -147,6 +154,10 @@ export interface PlayerProgress {
   shuffleCount: number;
   thirdEyeCount: number;
   pocketCount: number;
+  potionCount: number;
+  highPotionCount: number;
+  hearts: number;
+  heartsUpdatedAtMs: number;
   banishedCounts: BanishedCounts;
   levelStars: Record<string, number>;
   claimedChapters: number[];
@@ -177,6 +188,18 @@ export interface DailyLeaderboardRow {
   maxCombo: number;
   stars: number;
   updatedAtMs: number;
+}
+
+export interface MarketListing {
+  id: string;
+  sellerUid: string;
+  sellerName: string;
+  sellerBadge: GhostBadge;
+  itemId: InventoryItemId;
+  price: number;
+  status: 'active' | 'sold' | 'claimed';
+  buyerUid: string;
+  createdAtMs: number;
 }
 
 const LOCAL_PROGRESS_KEY = 'spirit_tiles_progress_v1';
@@ -211,6 +234,10 @@ export function getDefaultProgress(lang: Lang): PlayerProgress {
     shuffleCount: 2,
     thirdEyeCount: 2,
     pocketCount: 2,
+    potionCount: 0,
+    highPotionCount: 0,
+    hearts: MAX_HEARTS,
+    heartsUpdatedAtMs: 0,
     banishedCounts: createEmptyBanishedCounts(),
     levelStars: {},
     claimedChapters: [],
@@ -320,6 +347,9 @@ export function loadLocalProgress(defaultLang: Lang): PlayerProgress {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
     const levelStars = sanitizeLevelStars(parsed.levelStars);
+    const rawHearts = clampInt(parsed.hearts, 0, MAX_HEARTS, defaults.hearts);
+    const rawHeartsUpdated = clampInt(parsed.heartsUpdatedAtMs, 0, 9999999999999, 0);
+    const recovered = computeHeartState(rawHearts, rawHeartsUpdated, Date.now());
     return {
       displayName: sanitizeDisplayName(parsed.displayName, defaults.displayName),
       avatarBadge: sanitizeBadge(parsed.avatarBadge),
@@ -335,6 +365,10 @@ export function loadLocalProgress(defaultLang: Lang): PlayerProgress {
       shuffleCount: clampInt(parsed.shuffleCount, 0, 999, defaults.shuffleCount),
       thirdEyeCount: clampInt(parsed.thirdEyeCount, 0, 999, defaults.thirdEyeCount),
       pocketCount: clampInt(parsed.pocketCount, 0, 999, defaults.pocketCount),
+      potionCount: clampInt(parsed.potionCount, 0, 999, defaults.potionCount),
+      highPotionCount: clampInt(parsed.highPotionCount, 0, 999, defaults.highPotionCount),
+      hearts: recovered.hearts,
+      heartsUpdatedAtMs: recovered.heartsUpdatedAtMs,
       banishedCounts: sanitizeBanishedCounts(parsed.banishedCounts),
       levelStars,
       claimedChapters: sanitizeClaimedChapters(parsed.claimedChapters),
@@ -460,6 +494,19 @@ export async function mergeAndSyncCloudProgress(
       ? sanitizeDisplayName(existingUserDoc.displayName)
       : sanitizeDisplayName(user.displayName || localProgress.displayName);
 
+  const remoteHearts = existingUserDoc
+    ? clampInt(existingUserDoc.hearts, 0, MAX_HEARTS, MAX_HEARTS)
+    : localProgress.hearts;
+  const remoteHeartsAt = existingUserDoc
+    ? clampInt(existingUserDoc.heartsUpdatedAtMs, 0, 9999999999999, 0)
+    : localProgress.heartsUpdatedAtMs;
+  const useRemoteHearts = existingUserDoc && localProgress.totalClears === 0;
+  const heartAnchor = computeHeartState(
+    useRemoteHearts ? remoteHearts : Math.min(localProgress.hearts, remoteHearts),
+    useRemoteHearts ? remoteHeartsAt : Math.max(localProgress.heartsUpdatedAtMs, remoteHeartsAt),
+    Date.now()
+  );
+
   const merged: PlayerProgress = {
     displayName: preferredName,
     avatarBadge: existingUserDoc
@@ -493,6 +540,16 @@ export async function mergeAndSyncCloudProgress(
       localProgress.pocketCount,
       existingUserDoc ? clampInt(existingUserDoc.pocketCount, 0, 999, 2) : 2
     ),
+    potionCount: Math.max(
+      localProgress.potionCount,
+      existingUserDoc ? clampInt(existingUserDoc.potionCount, 0, 999, 0) : 0
+    ),
+    highPotionCount: Math.max(
+      localProgress.highPotionCount,
+      existingUserDoc ? clampInt(existingUserDoc.highPotionCount, 0, 999, 0) : 0
+    ),
+    hearts: heartAnchor.hearts,
+    heartsUpdatedAtMs: heartAnchor.heartsUpdatedAtMs,
     banishedCounts: mergedBanished,
     levelStars: mergedStarsMap,
     claimedChapters: mergedChapters,
@@ -508,6 +565,58 @@ export async function mergeAndSyncCloudProgress(
   // Sync atomically to both /users/{uid} and /leaderboard/{uid}
   await writeCloudProgress(user, merged, existingUserDoc?.createdAt, existingLbDoc?.createdAt);
   return merged;
+}
+
+function buildUserPayload(
+  uid: string,
+  progress: PlayerProgress,
+  fallbackDisplayName: string,
+  createdAt: unknown
+) {
+  const displayName = sanitizeDisplayName(progress.displayName, fallbackDisplayName);
+  const avatarBadge = sanitizeBadge(progress.avatarBadge);
+  const highestLevel = clampInt(progress.highestLevel, 1, 9999, 1);
+  const currentLevel = clampInt(progress.currentLevel, 1, 9999, 1);
+  const totalClears = clampInt(progress.totalClears, 0, 1000000, 0);
+  const levelStars = sanitizeLevelStars(progress.levelStars);
+  const totalStars = Math.max(
+    computeTotalStars(levelStars),
+    clampInt(progress.totalStars, 0, 50000, 0)
+  );
+  const recovered = computeHeartState(
+    clampInt(progress.hearts, 0, MAX_HEARTS, MAX_HEARTS),
+    clampInt(progress.heartsUpdatedAtMs, 0, 9999999999999, 0),
+    Date.now()
+  );
+
+  return {
+    uid,
+    displayName,
+    avatarBadge,
+    highestLevel,
+    currentLevel,
+    totalClears,
+    totalStars,
+    spiritCoins: clampInt(progress.spiritCoins, 0, 1000000, 30),
+    rewindCount: clampInt(progress.rewindCount, 0, 999, 0),
+    shuffleCount: clampInt(progress.shuffleCount, 0, 999, 0),
+    thirdEyeCount: clampInt(progress.thirdEyeCount, 0, 999, 0),
+    pocketCount: clampInt(progress.pocketCount, 0, 999, 0),
+    potionCount: clampInt(progress.potionCount, 0, 999, 0),
+    highPotionCount: clampInt(progress.highPotionCount, 0, 999, 0),
+    hearts: recovered.hearts,
+    heartsUpdatedAtMs: recovered.heartsUpdatedAtMs,
+    banishedCounts: sanitizeBanishedCounts(progress.banishedCounts),
+    levelStars,
+    claimedChapters: sanitizeClaimedChapters(progress.claimedChapters),
+    dailyBestDate: sanitizeDateKey(progress.dailyBestDate),
+    dailyBestTimeMs: clampInt(progress.dailyBestTimeMs, 0, 3600000, 0),
+    musicEnabled: Boolean(progress.musicEnabled),
+    sfxEnabled: Boolean(progress.sfxEnabled),
+    lang: progress.lang === 'th' ? 'th' : 'en',
+    createdAt: createdAt || serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
 }
 
 /** Persist sanitized player progress & leaderboard entry to Firestore */
@@ -548,50 +657,21 @@ export async function writeCloudProgress(
     }
   }
 
-  const displayName = sanitizeDisplayName(progress.displayName, user.displayName || 'Spirit Hunter');
-  const avatarBadge = sanitizeBadge(progress.avatarBadge);
-  const photoURL = sanitizePhotoURL(user.photoURL || '');
-  const highestLevel = clampInt(progress.highestLevel, 1, 9999, 1);
-  const currentLevel = clampInt(progress.currentLevel, 1, 9999, 1);
-  const totalClears = clampInt(progress.totalClears, 0, 1000000, 0);
-  const levelStars = sanitizeLevelStars(progress.levelStars);
-  const totalStars = Math.max(
-    computeTotalStars(levelStars),
-    clampInt(progress.totalStars, 0, 50000, 0)
+  const userPayload = buildUserPayload(
+    user.uid,
+    progress,
+    user.displayName || 'Spirit Hunter',
+    userCreatedAt
   );
-
-  const userPayload = {
-    uid: user.uid,
-    displayName,
-    avatarBadge,
-    highestLevel,
-    currentLevel,
-    totalClears,
-    totalStars,
-    spiritCoins: clampInt(progress.spiritCoins, 0, 1000000, 30),
-    rewindCount: clampInt(progress.rewindCount, 0, 999, 0),
-    shuffleCount: clampInt(progress.shuffleCount, 0, 999, 0),
-    thirdEyeCount: clampInt(progress.thirdEyeCount, 0, 999, 0),
-    pocketCount: clampInt(progress.pocketCount, 0, 999, 0),
-    banishedCounts: sanitizeBanishedCounts(progress.banishedCounts),
-    levelStars,
-    claimedChapters: sanitizeClaimedChapters(progress.claimedChapters),
-    dailyBestDate: sanitizeDateKey(progress.dailyBestDate),
-    dailyBestTimeMs: clampInt(progress.dailyBestTimeMs, 0, 3600000, 0),
-    musicEnabled: Boolean(progress.musicEnabled),
-    sfxEnabled: Boolean(progress.sfxEnabled),
-    lang: progress.lang === 'th' ? 'th' : 'en',
-    createdAt: userCreatedAt || serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  };
+  const photoURL = sanitizePhotoURL(user.photoURL || '');
 
   const lbPayload = {
     uid: user.uid,
-    displayName,
-    avatarBadge,
+    displayName: userPayload.displayName,
+    avatarBadge: userPayload.avatarBadge,
     photoURL,
-    highestLevel,
-    totalClears,
+    highestLevel: userPayload.highestLevel,
+    totalClears: userPayload.totalClears,
     createdAt: lbCreatedAt || serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -744,3 +824,442 @@ export async function fetchDailyLeaderboard(dateKey: string): Promise<DailyLeade
     handleFirestoreError(err, OperationType.LIST, path);
   }
 }
+
+// === Spirit Market (Player-to-Player Item Trading) ===
+
+function sanitizeItemId(val: unknown): InventoryItemId {
+  if (typeof val === 'string' && (ALL_INVENTORY_ITEMS as string[]).includes(val)) {
+    return val as InventoryItemId;
+  }
+  return 'rewind';
+}
+
+export function getItemCountFromProgress(progress: PlayerProgress, itemId: InventoryItemId): number {
+  switch (itemId) {
+    case 'rewind':
+      return progress.rewindCount;
+    case 'shuffle':
+      return progress.shuffleCount;
+    case 'thirdEye':
+      return progress.thirdEyeCount;
+    case 'pocket':
+      return progress.pocketCount;
+    case 'potion':
+      return progress.potionCount;
+    case 'highPotion':
+      return progress.highPotionCount;
+  }
+}
+
+export function applyItemDeltaToProgress(
+  progress: PlayerProgress,
+  itemId: InventoryItemId,
+  delta: number
+): PlayerProgress {
+  const nextVal = Math.max(0, Math.min(999, getItemCountFromProgress(progress, itemId) + delta));
+  switch (itemId) {
+    case 'rewind':
+      return { ...progress, rewindCount: nextVal };
+    case 'shuffle':
+      return { ...progress, shuffleCount: nextVal };
+    case 'thirdEye':
+      return { ...progress, thirdEyeCount: nextVal };
+    case 'pocket':
+      return { ...progress, pocketCount: nextVal };
+    case 'potion':
+      return { ...progress, potionCount: nextVal };
+    case 'highPotion':
+      return { ...progress, highPotionCount: nextVal };
+  }
+}
+
+function hydrateProgressFromRemoteDoc(
+  remote: Record<string, unknown>,
+  fallback: PlayerProgress
+): PlayerProgress {
+  const levelStars = sanitizeLevelStars(remote.levelStars ?? fallback.levelStars);
+  const hearts = clampInt(remote.hearts, 0, MAX_HEARTS, fallback.hearts);
+  const heartsUpdatedAtMs = clampInt(
+    remote.heartsUpdatedAtMs,
+    0,
+    9999999999999,
+    fallback.heartsUpdatedAtMs
+  );
+  const recovered = computeHeartState(hearts, heartsUpdatedAtMs, Date.now());
+  return {
+    displayName: sanitizeDisplayName(remote.displayName, fallback.displayName),
+    avatarBadge: sanitizeBadge(remote.avatarBadge ?? fallback.avatarBadge),
+    highestLevel: Math.max(
+      fallback.highestLevel,
+      clampInt(remote.highestLevel, 1, 9999, fallback.highestLevel)
+    ),
+    currentLevel: clampInt(remote.currentLevel, 1, 9999, fallback.currentLevel),
+    totalClears: Math.max(
+      fallback.totalClears,
+      clampInt(remote.totalClears, 0, 1000000, fallback.totalClears)
+    ),
+    totalStars: Math.max(
+      computeTotalStars(levelStars),
+      clampInt(remote.totalStars, 0, 50000, fallback.totalStars)
+    ),
+    spiritCoins: clampInt(remote.spiritCoins, 0, 1000000, fallback.spiritCoins),
+    rewindCount: clampInt(remote.rewindCount, 0, 999, fallback.rewindCount),
+    shuffleCount: clampInt(remote.shuffleCount, 0, 999, fallback.shuffleCount),
+    thirdEyeCount: clampInt(remote.thirdEyeCount, 0, 999, fallback.thirdEyeCount),
+    pocketCount: clampInt(remote.pocketCount, 0, 999, fallback.pocketCount),
+    potionCount: clampInt(remote.potionCount, 0, 999, fallback.potionCount),
+    highPotionCount: clampInt(remote.highPotionCount, 0, 999, fallback.highPotionCount),
+    hearts: recovered.hearts,
+    heartsUpdatedAtMs: recovered.heartsUpdatedAtMs,
+    banishedCounts: sanitizeBanishedCounts(remote.banishedCounts ?? fallback.banishedCounts),
+    levelStars,
+    claimedChapters: sanitizeClaimedChapters(remote.claimedChapters ?? fallback.claimedChapters),
+    dailyBestDate: sanitizeDateKey(remote.dailyBestDate ?? fallback.dailyBestDate),
+    dailyBestTimeMs: clampInt(remote.dailyBestTimeMs, 0, 3600000, fallback.dailyBestTimeMs),
+    musicEnabled:
+      typeof remote.musicEnabled === 'boolean' ? remote.musicEnabled : fallback.musicEnabled,
+    sfxEnabled: typeof remote.sfxEnabled === 'boolean' ? remote.sfxEnabled : fallback.sfxEnabled,
+    lang: remote.lang === 'th' || remote.lang === 'en' ? remote.lang : fallback.lang,
+  };
+}
+
+/** Fetch up to 60 active Spirit Market listings, sorted by price client-side & via query */
+export async function fetchActiveMarketListings(
+  sortDir: 'asc' | 'desc' = 'asc'
+): Promise<MarketListing[]> {
+  if (!db) return [];
+  const path = 'marketListings';
+  try {
+    const q = query(
+      collection(db, path),
+      where('status', '==', 'active'),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    const list: MarketListing[] = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data();
+      const ts = d.createdAt as Timestamp | undefined;
+      const createdAtMs = ts && typeof ts.toMillis === 'function' ? ts.toMillis() : 0;
+      list.push({
+        id: docSnap.id,
+        sellerUid: String(d.sellerUid || ''),
+        sellerName: sanitizeDisplayName(d.sellerName),
+        sellerBadge: sanitizeBadge(d.sellerBadge),
+        itemId: sanitizeItemId(d.itemId),
+        price: clampInt(d.price, 1, 99999, 10),
+        status: 'active',
+        buyerUid: String(d.buyerUid || ''),
+        createdAtMs,
+      });
+    });
+    list.sort((a, b) => (sortDir === 'asc' ? a.price - b.price : b.price - a.price));
+    return list;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+/**
+ * Post 1 item from player inventory onto the Spirit Market at a custom price.
+ * Atomically deducts 1 item from /users/{uid} and creates /marketListings/{listingId}.
+ */
+export async function createMarketListing(
+  user: User,
+  localProgress: PlayerProgress,
+  itemId: InventoryItemId,
+  rawPrice: number
+): Promise<{ listingId: string; updatedProgress: PlayerProgress }> {
+  if (!db) {
+    throw new Error('Firebase is unavailable.');
+  }
+  const price = clampInt(rawPrice, 1, 99999, 0);
+  if (price < 1) {
+    throw new Error('Invalid price.');
+  }
+
+  const userRef = doc(db, 'users', user.uid);
+  const listingId = `mkt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const listingRef = doc(db, 'marketListings', listingId);
+
+  // Ensure user document exists before transactional decrement
+  try {
+    const preSnap = await getDoc(userRef);
+    if (!preSnap.exists()) {
+      await writeCloudProgress(user, localProgress);
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+  }
+
+  let nextProgress = localProgress;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const uSnap = await tx.get(userRef);
+      if (!uSnap.exists()) {
+        throw new Error('Player profile not initialized.');
+      }
+      const remoteData = uSnap.data() as Record<string, unknown>;
+      const baseProgress = hydrateProgressFromRemoteDoc(remoteData, localProgress);
+      const owned = getItemCountFromProgress(baseProgress, itemId);
+      if (owned < 1) {
+        throw new Error('You do not own any of this item.');
+      }
+
+      nextProgress = applyItemDeltaToProgress(baseProgress, itemId, -1);
+      const userPayload = buildUserPayload(
+        user.uid,
+        nextProgress,
+        user.displayName || 'Spirit Hunter',
+        remoteData.createdAt
+      );
+
+      tx.set(userRef, userPayload);
+      tx.set(listingRef, {
+        sellerUid: user.uid,
+        sellerName: userPayload.displayName,
+        sellerBadge: userPayload.avatarBadge,
+        itemId,
+        price,
+        status: 'active',
+        buyerUid: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+  } catch (err) {
+    if (err instanceof Error && (err.message.includes('not own') || err.message.includes('Invalid'))) {
+      throw err;
+    }
+    handleFirestoreError(err, OperationType.WRITE, `marketListings/${listingId}`);
+  }
+
+  saveLocalProgress(nextProgress);
+  return { listingId, updatedProgress: nextProgress };
+}
+
+/**
+ * Atomically purchase an active Spirit Market listing from another player.
+ */
+export async function buyMarketListing(
+  user: User,
+  localProgress: PlayerProgress,
+  listingId: string
+): Promise<{ itemId: InventoryItemId; price: number; updatedProgress: PlayerProgress }> {
+  if (!db) {
+    throw new Error('Firebase is unavailable.');
+  }
+  const userRef = doc(db, 'users', user.uid);
+  const listingRef = doc(db, 'marketListings', listingId);
+
+  try {
+    const preSnap = await getDoc(userRef);
+    if (!preSnap.exists()) {
+      await writeCloudProgress(user, localProgress);
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+  }
+
+  let boughtItem: InventoryItemId = 'rewind';
+  let boughtPrice = 0;
+  let nextProgress = localProgress;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const [uSnap, lSnap] = await Promise.all([tx.get(userRef), tx.get(listingRef)]);
+      if (!uSnap.exists()) {
+        throw new Error('Player profile not found.');
+      }
+      if (!lSnap.exists()) {
+        throw new Error('Listing no longer exists.');
+      }
+      const lData = lSnap.data();
+      if (lData.status !== 'active') {
+        throw new Error('This listing has already been sold.');
+      }
+      if (lData.sellerUid === user.uid) {
+        throw new Error('You cannot buy your own listing.');
+      }
+
+      const itemId = sanitizeItemId(lData.itemId);
+      const price = clampInt(lData.price, 1, 99999, 1);
+      const remoteData = uSnap.data() as Record<string, unknown>;
+      const baseProgress = hydrateProgressFromRemoteDoc(remoteData, localProgress);
+
+      if (baseProgress.spiritCoins < price) {
+        throw new Error('Not enough Spirit Coins.');
+      }
+
+      const withItem = applyItemDeltaToProgress(baseProgress, itemId, 1);
+      nextProgress = {
+        ...withItem,
+        spiritCoins: baseProgress.spiritCoins - price,
+      };
+      const userPayload = buildUserPayload(
+        user.uid,
+        nextProgress,
+        user.displayName || 'Spirit Hunter',
+        remoteData.createdAt
+      );
+
+      tx.set(userRef, userPayload);
+      tx.update(listingRef, {
+        status: 'sold',
+        buyerUid: user.uid,
+        updatedAt: serverTimestamp(),
+      });
+
+      boughtItem = itemId;
+      boughtPrice = price;
+    });
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('Not enough') ||
+        err.message.includes('already been sold') ||
+        err.message.includes('no longer exists') ||
+        err.message.includes('own listing'))
+    ) {
+      throw err;
+    }
+    handleFirestoreError(err, OperationType.WRITE, `marketListings/${listingId}`);
+  }
+
+  saveLocalProgress(nextProgress);
+  return { itemId: boughtItem, price: boughtPrice, updatedProgress: nextProgress };
+}
+
+/**
+ * Cancel your own active Spirit Market listing and return 1 item back to inventory.
+ */
+export async function cancelMarketListing(
+  user: User,
+  localProgress: PlayerProgress,
+  listingId: string
+): Promise<PlayerProgress> {
+  if (!db) {
+    throw new Error('Firebase is unavailable.');
+  }
+  const userRef = doc(db, 'users', user.uid);
+  const listingRef = doc(db, 'marketListings', listingId);
+  let nextProgress = localProgress;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const [uSnap, lSnap] = await Promise.all([tx.get(userRef), tx.get(listingRef)]);
+      if (!uSnap.exists() || !lSnap.exists()) {
+        throw new Error('Listing not found.');
+      }
+      const lData = lSnap.data();
+      if (lData.sellerUid !== user.uid || lData.status !== 'active') {
+        throw new Error('Cannot cancel this listing.');
+      }
+
+      const itemId = sanitizeItemId(lData.itemId);
+      const remoteData = uSnap.data() as Record<string, unknown>;
+      const baseProgress = hydrateProgressFromRemoteDoc(remoteData, localProgress);
+      nextProgress = applyItemDeltaToProgress(baseProgress, itemId, 1);
+
+      const userPayload = buildUserPayload(
+        user.uid,
+        nextProgress,
+        user.displayName || 'Spirit Hunter',
+        remoteData.createdAt
+      );
+
+      tx.set(userRef, userPayload);
+      tx.delete(listingRef);
+    });
+  } catch (err) {
+    if (err instanceof Error && (err.message.includes('not found') || err.message.includes('Cannot cancel'))) {
+      throw err;
+    }
+    handleFirestoreError(err, OperationType.DELETE, `marketListings/${listingId}`);
+  }
+
+  saveLocalProgress(nextProgress);
+  return nextProgress;
+}
+
+/**
+ * Auto-claim Spirit Coins from any sold listings belonging to the signed-in seller.
+ */
+export async function claimSoldMarketListings(
+  user: User,
+  localProgress: PlayerProgress
+): Promise<{ claimedCoins: number; claimedCount: number; updatedProgress: PlayerProgress }> {
+  if (!db) {
+    return { claimedCoins: 0, claimedCount: 0, updatedProgress: localProgress };
+  }
+  const path = 'marketListings';
+  let soldIds: string[] = [];
+  try {
+    const q = query(
+      collection(db, path),
+      where('sellerUid', '==', user.uid),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    soldIds = snap.docs.filter((d) => d.data().status === 'sold').map((d) => d.id);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+
+  if (soldIds.length === 0) {
+    return { claimedCoins: 0, claimedCount: 0, updatedProgress: localProgress };
+  }
+
+  let totalClaimedCoins = 0;
+  let claimedCount = 0;
+  let runningProgress = localProgress;
+  const userRef = doc(db, 'users', user.uid);
+
+  for (const listingId of soldIds) {
+    const listingRef = doc(db, 'marketListings', listingId);
+    try {
+      await runTransaction(db, async (tx) => {
+        const [uSnap, lSnap] = await Promise.all([tx.get(userRef), tx.get(listingRef)]);
+        if (!uSnap.exists() || !lSnap.exists()) return;
+        const lData = lSnap.data();
+        if (lData.sellerUid !== user.uid || lData.status !== 'sold') return;
+
+        const price = clampInt(lData.price, 1, 99999, 0);
+        const remoteData = uSnap.data() as Record<string, unknown>;
+        const baseProgress = hydrateProgressFromRemoteDoc(remoteData, runningProgress);
+        runningProgress = {
+          ...baseProgress,
+          spiritCoins: Math.min(1000000, baseProgress.spiritCoins + price),
+        };
+        const userPayload = buildUserPayload(
+          user.uid,
+          runningProgress,
+          user.displayName || 'Spirit Hunter',
+          remoteData.createdAt
+        );
+
+        tx.set(userRef, userPayload);
+        tx.update(listingRef, {
+          status: 'claimed',
+          updatedAt: serverTimestamp(),
+        });
+
+        totalClaimedCoins += price;
+        claimedCount += 1;
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `marketListings/${listingId}`);
+    }
+  }
+
+  if (claimedCount > 0) {
+    saveLocalProgress(runningProgress);
+  }
+  return {
+    claimedCoins: totalClaimedCoins,
+    claimedCount,
+    updatedProgress: runningProgress,
+  };
+}
+

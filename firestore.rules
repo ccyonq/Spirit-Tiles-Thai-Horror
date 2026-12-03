@@ -74,19 +74,38 @@ service cloud.firestore {
         && (chapters.size() == 0 || chapters[0] is int);
     }
 
+    function isValidItemId(itemId) {
+      return itemId is string && itemId in ['rewind', 'shuffle', 'thirdEye', 'pocket', 'potion', 'highPotion'];
+    }
+
+    function isValidMarketStatus(status) {
+      return status is string && status in ['active', 'sold', 'claimed'];
+    }
+
+    function itemCountFor(userData, itemId) {
+      return itemId == 'rewind' ? userData.rewindCount
+        : itemId == 'shuffle' ? userData.shuffleCount
+        : itemId == 'thirdEye' ? userData.thirdEyeCount
+        : itemId == 'pocket' ? userData.pocketCount
+        : itemId == 'potion' ? userData.potionCount
+        : userData.highPotionCount;
+    }
+
     // === Validation Blueprints ===
     function isValidUserProgress(data) {
       return data.keys().hasAll([
           'uid', 'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
           'totalClears', 'totalStars', 'spiritCoins', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
-          'pocketCount', 'banishedCounts', 'levelStars', 'claimedChapters',
+          'pocketCount', 'potionCount', 'highPotionCount', 'hearts', 'heartsUpdatedAtMs',
+          'banishedCounts', 'levelStars', 'claimedChapters',
           'dailyBestDate', 'dailyBestTimeMs',
           'musicEnabled', 'sfxEnabled', 'lang', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'uid', 'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
           'totalClears', 'totalStars', 'spiritCoins', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
-          'pocketCount', 'banishedCounts', 'levelStars', 'claimedChapters',
+          'pocketCount', 'potionCount', 'highPotionCount', 'hearts', 'heartsUpdatedAtMs',
+          'banishedCounts', 'levelStars', 'claimedChapters',
           'dailyBestDate', 'dailyBestTimeMs',
           'musicEnabled', 'sfxEnabled', 'lang', 'createdAt', 'updatedAt'
         ])
@@ -103,6 +122,10 @@ service cloud.firestore {
         && data.shuffleCount is int && data.shuffleCount >= 0 && data.shuffleCount <= 999
         && data.thirdEyeCount is int && data.thirdEyeCount >= 0 && data.thirdEyeCount <= 999
         && data.pocketCount is int && data.pocketCount >= 0 && data.pocketCount <= 999
+        && data.potionCount is int && data.potionCount >= 0 && data.potionCount <= 999
+        && data.highPotionCount is int && data.highPotionCount >= 0 && data.highPotionCount <= 999
+        && data.hearts is int && data.hearts >= 0 && data.hearts <= 3
+        && data.heartsUpdatedAtMs is int && data.heartsUpdatedAtMs >= 0 && data.heartsUpdatedAtMs <= 9999999999999
         && isValidBanishedCounts(data.banishedCounts)
         && isValidLevelStars(data.levelStars)
         && isValidClaimedChapters(data.claimedChapters)
@@ -157,6 +180,26 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidMarketListing(data) {
+      return data.keys().hasAll([
+          'sellerUid', 'sellerName', 'sellerBadge', 'itemId', 'price',
+          'status', 'buyerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sellerUid', 'sellerName', 'sellerBadge', 'itemId', 'price',
+          'status', 'buyerUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.sellerUid)
+        && data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 40
+        && isValidBadge(data.sellerBadge)
+        && isValidItemId(data.itemId)
+        && data.price is int && data.price >= 1 && data.price <= 99999
+        && isValidMarketStatus(data.status)
+        && data.buyerUid is string && data.buyerUid.size() <= 128 && (data.buyerUid == '' || isValidId(data.buyerUid))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // === Collection: /users/{userId} (Owner-Private Progress) ===
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -177,11 +220,12 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().highestLevel >= existing().highestLevel
         && (
-          // Action: Sync game progress, compendium, stars, daily best & power-ups
+          // Action: Sync game progress, hearts, inventory, compendium, stars, daily best & market trades
           incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
             'totalClears', 'totalStars', 'spiritCoins', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
-            'pocketCount', 'banishedCounts', 'levelStars', 'claimedChapters',
+            'pocketCount', 'potionCount', 'highPotionCount', 'hearts', 'heartsUpdatedAtMs',
+            'banishedCounts', 'levelStars', 'claimedChapters',
             'dailyBestDate', 'dailyBestTimeMs',
             'musicEnabled', 'sfxEnabled', 'lang', 'updatedAt'
           ])
@@ -251,6 +295,77 @@ service cloud.firestore {
         );
 
       allow delete: if isValidId(entryId) && isVerifiedUser() && existing().uid == request.auth.uid;
+    }
+
+    // === Collection: /marketListings/{listingId} (Player-to-Player Spirit Market) ===
+    match /marketListings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        resource == null
+        || existing().status == 'active'
+        || (isSignedIn() && (existing().sellerUid == request.auth.uid || existing().buyerUid == request.auth.uid))
+      );
+
+      allow list: if request.query.limit != null && request.query.limit <= 60 && (
+        existing().status == 'active'
+        || (isSignedIn() && existing().sellerUid == request.auth.uid)
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidMarketListing(incoming())
+        && incoming().sellerUid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().buyerUid == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && itemCountFor(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data, incoming().itemId)
+          == itemCountFor(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, incoming().itemId) - 1;
+
+      allow update: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidMarketListing(incoming())
+        && existing().status != 'claimed'
+        && incoming().sellerUid == existing().sellerUid
+        && incoming().itemId == existing().itemId
+        && incoming().price == existing().price
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Buyer purchases an active listing atomically
+          (
+            existing().status == 'active'
+            && existing().sellerUid != request.auth.uid
+            && incoming().status == 'sold'
+            && incoming().buyerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'buyerUid', 'updatedAt'])
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.spiritCoins
+              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.spiritCoins - existing().price
+            && itemCountFor(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data, existing().itemId)
+              == itemCountFor(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, existing().itemId) + 1
+          )
+          ||
+          // Action: Seller claims Spirit Coins from a sold listing atomically
+          (
+            existing().status == 'sold'
+            && existing().sellerUid == request.auth.uid
+            && incoming().status == 'claimed'
+            && incoming().buyerUid == existing().buyerUid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.spiritCoins
+              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.spiritCoins + existing().price
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(listingId)
+        && existing().sellerUid == request.auth.uid
+        && existing().status == 'active'
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && itemCountFor(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data, existing().itemId)
+          == itemCountFor(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, existing().itemId) + 1;
     }
   }
 }

@@ -25,6 +25,9 @@ import {
   Archive,
   Zap,
   Coins,
+  Heart,
+  Package,
+  Store,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -43,10 +46,12 @@ import {
   type Lang,
 } from './i18n';
 import {
+  MAX_HEARTS,
   MAX_TRAY_SLOTS,
   applyHolySealBonus,
   calculateLevelStars,
   calculateStageCoinReward,
+  computeHeartState,
   findThirdEyeTriplet,
   findTrayMatchIndices,
   generateDailyShrineLevel,
@@ -56,16 +61,23 @@ import {
   getTodayDateKey,
   isTileCovered,
   isTilePlayable,
+  rollStageLoot,
   shroudUncoveredTiles,
   shuffleBoardTiles,
   swapUncoveredTiles,
   updateBoardAfterRemoval,
   type BoardTile,
   type GeneratedLevel,
+  type InventoryItemId,
   type TrayTile,
 } from './game';
 import {
+  buyMarketListing,
+  cancelMarketListing,
+  claimSoldMarketListings,
   computeTotalStars,
+  createMarketListing,
+  fetchActiveMarketListings,
   fetchDailyLeaderboard,
   fetchTop50Leaderboard,
   getDefaultProgress,
@@ -80,6 +92,7 @@ import {
   writeCloudProgress,
   type DailyLeaderboardRow,
   type LeaderboardRow,
+  type MarketListing,
   type PlayerProgress,
 } from './firebase';
 import { useAutoUpdater, useOnlineStatus, usePWAInstall } from './pwa';
@@ -91,10 +104,14 @@ import {
   HowToPlayModal,
   IOSInstallModal,
   InsufficientCoinsModal,
+  InventoryModal,
   LeaderboardModal,
+  MarketModal,
+  OutOfHeartsModal,
   SettingsModal,
   VictoryModal,
   formatDurationMs,
+  formatRecoveryCountdown,
 } from './components/Modals';
 
 type ScreenState = 'MENU' | 'PLAYING' | 'VICTORY' | 'GAME_OVER';
@@ -173,13 +190,23 @@ export default function App() {
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
 
-  // === Modals ===
+  // === Modals & Market ===
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const [compendiumOpen, setCompendiumOpen] = useState(false);
   const [chapterMapOpen, setChapterMapOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [marketOpen, setMarketOpen] = useState(false);
+  const [outOfHeartsOpen, setOutOfHeartsOpen] = useState(false);
   const [insufficientCoinsCost, setInsufficientCoinsCost] = useState<number | null>(null);
+  const [heartNowMs, setHeartNowMs] = useState<number>(() => Date.now());
+
+  const [marketListings, setMarketListings] = useState<MarketListing[]>([]);
+  const [marketSortDir, setMarketSortDir] = useState<'asc' | 'desc'>('asc');
+  const [marketLoading, setMarketLoading] = useState(false);
+  const [marketActionPendingId, setMarketActionPendingId] = useState<string | null>(null);
+  const [marketError, setMarketError] = useState<string | null>(null);
 
   // === Core Game State ===
   const [screen, setScreen] = useState<ScreenState>('MENU');
@@ -204,6 +231,9 @@ export default function App() {
       !iosGuideOpen &&
       !compendiumOpen &&
       !chapterMapOpen &&
+      !inventoryOpen &&
+      !marketOpen &&
+      !outOfHeartsOpen &&
       insufficientCoinsCost === null,
   });
   const firebaseReady = isFirebaseAvailable();
@@ -215,7 +245,7 @@ export default function App() {
   const [tray, setTray] = useState<TrayTile[]>([]);
   const [pocketTile, setPocketTile] = useState<TrayTile | null>(null);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
-  const [rewardSummary, setRewardSummary] = useState<string>('');
+  const [droppedLoot, setDroppedLoot] = useState<InventoryItemId[]>([]);
   const [coinsEarned, setCoinsEarned] = useState<number>(0);
   const [earnedStars, setEarnedStars] = useState<number>(3);
   const [clearTimeMs, setClearTimeMs] = useState<number>(0);
@@ -273,6 +303,7 @@ export default function App() {
   const initialTileCountRef = useRef<number>(levelData.tiles.length);
   const levelStartTimeMsRef = useRef<number>(Date.now());
   const powerUpsUsedRef = useRef<number>(0);
+  const heartLostThisAttemptRef = useRef<boolean>(false);
   const matchingInProgressRef = useRef(false);
   const lastWholeSecRef = useRef<number>(levelData.config.timeLimitSec);
   const warningPlayedRef = useRef<boolean>(false);
@@ -287,6 +318,7 @@ export default function App() {
   progressRef.current = progress;
   const userRef = useRef(currentUser);
   userRef.current = currentUser;
+  const authToastTimerRef = useRef<number | null>(null);
 
   // Clean up pending timers on unmount
   useEffect(() => {
@@ -329,20 +361,45 @@ export default function App() {
     return () => ro.disconnect();
   }, [screen]);
 
+  const showStatusToast = useCallback((message: string, durationMs = 2600) => {
+    setAuthToast(message);
+    if (authToastTimerRef.current !== null) {
+      clearTimeout(authToastTimerRef.current);
+    }
+    authToastTimerRef.current = window.setTimeout(() => {
+      authToastTimerRef.current = null;
+      setAuthToast(null);
+    }, durationMs);
+  }, []);
+
   // Subscribe to Firebase Auth & merge Guest progress with Cloud profile on sign-in
   useEffect(() => {
     const unsubscribe = subscribeToAuth((user) => {
       setCurrentUser(user);
       if (user) {
         mergeAndSyncCloudProgress(user, progressRef.current)
-          .then((merged) => {
+          .then(async (merged) => {
             setProgress(merged);
             setLang(merged.lang);
             saveLang(merged.lang);
             audioEngine.setMusicEnabled(merged.musicEnabled);
             audioEngine.setSfxEnabled(merged.sfxEnabled);
-            setAuthToast(i18n[merged.lang].progressMerged);
-            setTimeout(() => setAuthToast(null), 2600);
+
+            try {
+              const claimRes = await claimSoldMarketListings(user, merged);
+              if (claimRes.claimedCount > 0) {
+                setProgress(claimRes.updatedProgress);
+                const msg = i18n[merged.lang].marketSalesClaimedToast
+                  .replace('{coins}', String(claimRes.claimedCoins))
+                  .replace('{count}', String(claimRes.claimedCount));
+                showStatusToast(msg, 3200);
+                return;
+              }
+            } catch (claimErr) {
+              console.warn('Market sales claim skipped:', claimErr);
+            }
+
+            showStatusToast(i18n[merged.lang].progressMerged);
           })
           .catch((err) => {
             console.warn('Cloud progress merge skipped:', err);
@@ -350,7 +407,7 @@ export default function App() {
       }
     });
     return unsubscribe;
-  }, []);
+  }, [showStatusToast]);
 
   // Sync helper: persists locally immediately and syncs to Firestore if signed in
   const commitProgress = useCallback((updater: (prev: PlayerProgress) => PlayerProgress) => {
@@ -366,6 +423,68 @@ export default function App() {
       return next;
     });
   }, []);
+
+  // === 3 Hearts Recovery Live Ticker (1 heart every 30 minutes) ===
+  useEffect(() => {
+    if (progress.hearts >= MAX_HEARTS) return;
+    setHeartNowMs(Date.now());
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setHeartNowMs(now);
+      const p = progressRef.current;
+      const computed = computeHeartState(p.hearts, p.heartsUpdatedAtMs, now);
+      if (computed.hearts !== p.hearts || computed.heartsUpdatedAtMs !== p.heartsUpdatedAtMs) {
+        commitProgress((prev) => {
+          const latest = computeHeartState(prev.hearts, prev.heartsUpdatedAtMs, now);
+          return {
+            ...prev,
+            hearts: latest.hearts,
+            heartsUpdatedAtMs: latest.heartsUpdatedAtMs,
+          };
+        });
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [commitProgress, progress.hearts]);
+
+  const heartStatus = useMemo(
+    () => computeHeartState(progress.hearts, progress.heartsUpdatedAtMs, heartNowMs),
+    [heartNowMs, progress.hearts, progress.heartsUpdatedAtMs]
+  );
+
+  const deductHeartOnFail = useCallback(() => {
+    if (heartLostThisAttemptRef.current) return;
+    heartLostThisAttemptRef.current = true;
+    const now = Date.now();
+    setHeartNowMs(now);
+    commitProgress((prev) => {
+      const current = computeHeartState(prev.hearts, prev.heartsUpdatedAtMs, now);
+      const nextHearts = Math.max(0, current.hearts - 1);
+      const nextUpdatedAtMs =
+        current.hearts >= MAX_HEARTS ? now : current.heartsUpdatedAtMs || now;
+      return {
+        ...prev,
+        hearts: nextHearts,
+        heartsUpdatedAtMs: nextUpdatedAtMs,
+      };
+    });
+  }, [commitProgress]);
+
+  const refundHeartOnRescue = useCallback(() => {
+    if (!heartLostThisAttemptRef.current) return;
+    heartLostThisAttemptRef.current = false;
+    const now = Date.now();
+    setHeartNowMs(now);
+    commitProgress((prev) => {
+      const current = computeHeartState(prev.hearts, prev.heartsUpdatedAtMs, now);
+      const restored = Math.min(MAX_HEARTS, current.hearts + 1);
+      return {
+        ...prev,
+        hearts: restored,
+        heartsUpdatedAtMs: restored >= MAX_HEARTS ? 0 : current.heartsUpdatedAtMs,
+      };
+    });
+  }, [commitProgress]);
 
   // === Helper Effects: Toasts, Jumpscare Flash, Board Highlights ===
   const showEventToast = useCallback((message: string, durationMs = 2400) => {
@@ -442,6 +561,7 @@ export default function App() {
     }
 
     matchingInProgressRef.current = false;
+    heartLostThisAttemptRef.current = false;
     initialTileCountRef.current = generated.tiles.length;
     levelStartTimeMsRef.current = Date.now();
     powerUpsUsedRef.current = 0;
@@ -469,6 +589,7 @@ export default function App() {
     setJumpscareFlash(null);
     setEventToast(null);
     setGameOverReason('tray');
+    setDroppedLoot([]);
     setCoinsEarned(0);
     setEarnedStars(3);
     setClearTimeMs(0);
@@ -551,6 +672,18 @@ export default function App() {
       const hasUpdate = await checkForUpdate();
       if (hasUpdate) return;
 
+      const currentHearts = computeHeartState(
+        progressRef.current.hearts,
+        progressRef.current.heartsUpdatedAtMs,
+        Date.now()
+      );
+      if (currentHearts.hearts <= 0) {
+        audioEngine.playBlockedTap();
+        triggerHaptic('danger');
+        setOutOfHeartsOpen(true);
+        return;
+      }
+
       const bossCost = getBossEntryCost(lvl);
       if (bossCost > 0) {
         if (progressRef.current.spiritCoins < bossCost) {
@@ -574,6 +707,19 @@ export default function App() {
     if (updateAvailable) return;
     const hasUpdate = await checkForUpdate();
     if (hasUpdate) return;
+
+    const currentHearts = computeHeartState(
+      progressRef.current.hearts,
+      progressRef.current.heartsUpdatedAtMs,
+      Date.now()
+    );
+    if (currentHearts.hearts <= 0) {
+      audioEngine.playBlockedTap();
+      triggerHaptic('danger');
+      setOutOfHeartsOpen(true);
+      return;
+    }
+
     startDailyShrine();
   }, [checkForUpdate, startDailyShrine, updateAvailable]);
 
@@ -586,6 +732,9 @@ export default function App() {
     iosGuideOpen ||
     compendiumOpen ||
     chapterMapOpen ||
+    inventoryOpen ||
+    marketOpen ||
+    outOfHeartsOpen ||
     insufficientCoinsCost !== null;
 
   useEffect(() => {
@@ -853,6 +1002,7 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'PLAYING') return;
     if (timeRemainingMs <= 0) {
+      deductHeartOnFail();
       setGameOverReason('timeout');
       setScreen('GAME_OVER');
       if (levelData.config.isBoss && !levelData.config.isDaily) {
@@ -862,7 +1012,7 @@ export default function App() {
       }
       triggerHaptic('danger');
     }
-  }, [levelData.config.isBoss, levelData.config.isDaily, screen, timeRemainingMs]);
+  }, [deductHeartOnFail, levelData.config.isBoss, levelData.config.isDaily, screen, timeRemainingMs]);
 
   // === Particle, Shockwave & Floating Combo Spawners ===
   const spawnMatchBurst = useCallback(
@@ -950,7 +1100,7 @@ export default function App() {
     [lang]
   );
 
-  // === Handle Level Clear (Campaign + Daily Cursed Shrine + 3 Stars) ===
+  // === Handle Level Clear (Campaign + Daily Cursed Shrine + 3 Stars + Stage Loot Drops) ===
   const triggerVictory = useCallback(
     (clearedLevel: number, isBoss: boolean, isDaily: boolean, dailyKey?: string) => {
       setScreen('VICTORY');
@@ -968,6 +1118,24 @@ export default function App() {
       const earnedCoinReward = calculateStageCoinReward(clearedLevel, isBoss, isDaily, stars);
       setCoinsEarned(earnedCoinReward);
 
+      const lootDrops = rollStageLoot();
+      setDroppedLoot(lootDrops);
+
+      let addRewind = 0;
+      let addShuffle = 0;
+      let addThirdEye = 0;
+      let addPocket = 0;
+      let addPotion = 0;
+      let addHighPotion = 0;
+      for (const itemId of lootDrops) {
+        if (itemId === 'rewind') addRewind += 1;
+        else if (itemId === 'shuffle') addShuffle += 1;
+        else if (itemId === 'thirdEye') addThirdEye += 1;
+        else if (itemId === 'pocket') addPocket += 1;
+        else if (itemId === 'potion') addPotion += 1;
+        else if (itemId === 'highPotion') addHighPotion += 1;
+      }
+
       for (let s = 1; s <= stars; s++) {
         window.setTimeout(() => {
           audioEngine.playStarChime(s);
@@ -984,14 +1152,10 @@ export default function App() {
         );
       }
 
-      const dict = i18n[lang];
-
       if (isDaily) {
         const elapsedMs = Math.max(1000, Date.now() - levelStartTimeMsRef.current);
         setClearTimeMs(elapsedMs);
         const key = dailyKey || getTodayDateKey();
-        const rewardLabel = `+1 ${dict.spiritPocket}, +1 ${dict.thirdEye}`;
-        setRewardSummary(rewardLabel);
 
         let nextSnapshot: PlayerProgress | null = null;
         commitProgress((prev) => {
@@ -1005,8 +1169,12 @@ export default function App() {
             ...prev,
             totalClears: prev.totalClears + 1,
             spiritCoins: Math.min(1000000, prev.spiritCoins + earnedCoinReward),
-            pocketCount: Math.min(999, prev.pocketCount + 1),
-            thirdEyeCount: Math.min(999, prev.thirdEyeCount + 1),
+            rewindCount: Math.min(999, prev.rewindCount + addRewind),
+            shuffleCount: Math.min(999, prev.shuffleCount + addShuffle),
+            thirdEyeCount: Math.min(999, prev.thirdEyeCount + addThirdEye),
+            pocketCount: Math.min(999, prev.pocketCount + addPocket),
+            potionCount: Math.min(999, prev.potionCount + addPotion),
+            highPotionCount: Math.min(999, prev.highPotionCount + addHighPotion),
             dailyBestDate: key,
             dailyBestTimeMs: nextBestTime,
           };
@@ -1026,36 +1194,6 @@ export default function App() {
       }
 
       const nextLevelNum = clearedLevel + 1;
-      let addRewind = 0;
-      let addShuffle = 0;
-      let addThirdEye = 0;
-      let addPocket = 0;
-      let rewardLabel = '';
-
-      if (isBoss) {
-        addRewind = 1;
-        addShuffle = 1;
-        addThirdEye = 1;
-        addPocket = 1;
-        rewardLabel = `+1 ${dict.rewind}, +1 ${dict.spiritWind}, +1 ${dict.thirdEye}, +1 ${dict.spiritPocket}`;
-      } else {
-        if (clearedLevel % 3 === 1) {
-          addRewind = 1;
-          rewardLabel = `+1 ${dict.rewind}`;
-        } else if (clearedLevel % 3 === 2) {
-          addShuffle = 1;
-          rewardLabel = `+1 ${dict.spiritWind}`;
-        } else {
-          addThirdEye = 1;
-          rewardLabel = `+1 ${dict.thirdEye}`;
-        }
-        if (clearedLevel % 5 === 0) {
-          addPocket = 1;
-          rewardLabel = `${rewardLabel}, +1 ${dict.spiritPocket}`;
-        }
-      }
-
-      setRewardSummary(rewardLabel);
       commitProgress((prev) => {
         const levelKey = String(clearedLevel);
         const nextLevelStars = {
@@ -1076,10 +1214,12 @@ export default function App() {
           shuffleCount: Math.min(999, prev.shuffleCount + addShuffle),
           thirdEyeCount: Math.min(999, prev.thirdEyeCount + addThirdEye),
           pocketCount: Math.min(999, prev.pocketCount + addPocket),
+          potionCount: Math.min(999, prev.potionCount + addPotion),
+          highPotionCount: Math.min(999, prev.highPotionCount + addHighPotion),
         };
       });
     },
-    [commitProgress, lang, levelData.config.timeLimitSec, maxCombo, spawnMatchBurst, timeRemainingMs]
+    [commitProgress, levelData.config.timeLimitSec, maxCombo, spawnMatchBurst, timeRemainingMs]
   );
 
   // === Reactive Match-3 & Loss Evaluator ===
@@ -1255,6 +1395,7 @@ export default function App() {
 
     // Loss check: all 7 tray slots filled, nothing flying, and no match
     if (tray.length >= MAX_TRAY_SLOTS && flyingTiles.length === 0) {
+      deductHeartOnFail();
       setGameOverReason('tray');
       setScreen('GAME_OVER');
       if (levelData.config.isBoss && !levelData.config.isDaily) {
@@ -1267,6 +1408,7 @@ export default function App() {
   }, [
     boardTiles.length,
     commitProgress,
+    deductHeartOnFail,
     flyingTiles,
     lang,
     levelData.config.dailyDateKey,
@@ -1421,6 +1563,7 @@ export default function App() {
       { ...tileToReturn.originTile, revealed: true, cursed: false, mirageType: undefined },
     ]);
     if (screen === 'GAME_OVER') {
+      refundHeartOnRescue();
       setScreen('PLAYING');
     }
 
@@ -1434,6 +1577,7 @@ export default function App() {
     matchingIds.size,
     moveHistory,
     progress.rewindCount,
+    refundHeartOnRescue,
     screen,
     tray,
   ]);
@@ -1494,6 +1638,7 @@ export default function App() {
     setMoveHistory((prev) => prev.filter((id) => !removedTraySet.has(id)));
 
     if (screen === 'GAME_OVER') {
+      refundHeartOnRescue();
       setScreen('PLAYING');
     }
 
@@ -1511,6 +1656,7 @@ export default function App() {
     flyingTiles.length,
     matchingIds.size,
     progress.thirdEyeCount,
+    refundHeartOnRescue,
     screen,
     spawnMatchBurst,
     tray,
@@ -1665,6 +1811,183 @@ export default function App() {
       void attemptStartLevel(1);
     }
   }, [attemptStartLevel, lang, screen]);
+
+  // === Healing Potions (Inventory Usage) ===
+  const handleUsePotion = useCallback(
+    (itemId: 'potion' | 'highPotion') => {
+      const now = Date.now();
+      const currentHearts = computeHeartState(
+        progressRef.current.hearts,
+        progressRef.current.heartsUpdatedAtMs,
+        now
+      );
+      if (currentHearts.hearts >= MAX_HEARTS) return;
+
+      const owned =
+        itemId === 'potion' ? progressRef.current.potionCount : progressRef.current.highPotionCount;
+      if (owned <= 0) return;
+
+      audioEngine.unlock();
+      audioEngine.playHealPotion(itemId === 'highPotion');
+      triggerHaptic('unlock');
+
+      const healAmount = itemId === 'highPotion' ? 3 : 1;
+      const healedHearts = Math.min(MAX_HEARTS, currentHearts.hearts + healAmount);
+      const nextUpdatedAtMs = healedHearts >= MAX_HEARTS ? 0 : currentHearts.heartsUpdatedAtMs;
+
+      setHeartNowMs(now);
+      commitProgress((prev) => ({
+        ...prev,
+        hearts: healedHearts,
+        heartsUpdatedAtMs: nextUpdatedAtMs,
+        potionCount: itemId === 'potion' ? Math.max(0, prev.potionCount - 1) : prev.potionCount,
+        highPotionCount:
+          itemId === 'highPotion' ? Math.max(0, prev.highPotionCount - 1) : prev.highPotionCount,
+      }));
+
+      setOutOfHeartsOpen(false);
+      showStatusToast(
+        itemId === 'highPotion' ? i18n[lang].healHighPotionToast : i18n[lang].healPotionToast
+      );
+    },
+    [commitProgress, lang, showStatusToast]
+  );
+
+  // === Spirit Market Handlers ===
+  const loadMarketListings = useCallback(
+    async (sortDir: 'asc' | 'desc' = marketSortDir) => {
+      if (!isOnline || !firebaseReady) {
+        setMarketListings([]);
+        return;
+      }
+      setMarketLoading(true);
+      setMarketError(null);
+      try {
+        const rows = await fetchActiveMarketListings(sortDir);
+        setMarketListings(rows);
+      } catch (err) {
+        setMarketError(err instanceof Error ? err.message : 'Failed to load market.');
+      } finally {
+        setMarketLoading(false);
+      }
+    },
+    [firebaseReady, isOnline, marketSortDir]
+  );
+
+  const handleOpenMarket = useCallback(() => {
+    audioEngine.unlock();
+    setMarketError(null);
+    setMarketOpen(true);
+    void loadMarketListings(marketSortDir);
+
+    const u = userRef.current;
+    if (u && isOnline && firebaseReady) {
+      claimSoldMarketListings(u, progressRef.current)
+        .then((res) => {
+          if (res.claimedCount > 0) {
+            setProgress(res.updatedProgress);
+            audioEngine.playMarketTrade();
+            const msg = i18n[lang].marketSalesClaimedToast
+              .replace('{coins}', String(res.claimedCoins))
+              .replace('{count}', String(res.claimedCount));
+            showStatusToast(msg, 3200);
+          }
+        })
+        .catch((err) => {
+          console.warn('Market claim check failed:', err);
+        });
+    }
+  }, [firebaseReady, isOnline, lang, loadMarketListings, marketSortDir, showStatusToast]);
+
+  const handleChangeMarketSort = useCallback(
+    (dir: 'asc' | 'desc') => {
+      setMarketSortDir(dir);
+      setMarketListings((prev) =>
+        [...prev].sort((a, b) => (dir === 'asc' ? a.price - b.price : b.price - a.price))
+      );
+      void loadMarketListings(dir);
+    },
+    [loadMarketListings]
+  );
+
+  const handleCreateMarketListing = useCallback(
+    async (itemId: InventoryItemId, price: number): Promise<boolean> => {
+      const u = userRef.current;
+      if (!u) return false;
+      setMarketActionPendingId('create');
+      setMarketError(null);
+      try {
+        const res = await createMarketListing(u, progressRef.current, itemId, price);
+        setProgress(res.updatedProgress);
+        audioEngine.playMarketTrade();
+        triggerHaptic('unlock');
+        const msg = i18n[lang].marketListedToast
+          .replace('{item}', i18n[lang].items[itemId].name)
+          .replace('{price}', String(price));
+        showStatusToast(msg);
+        await loadMarketListings(marketSortDir);
+        return true;
+      } catch (err) {
+        setMarketError(err instanceof Error ? err.message : 'Failed to list item.');
+        return false;
+      } finally {
+        setMarketActionPendingId(null);
+      }
+    },
+    [lang, loadMarketListings, marketSortDir, showStatusToast]
+  );
+
+  const handleBuyMarketListing = useCallback(
+    async (listing: MarketListing) => {
+      const u = userRef.current;
+      if (!u) return;
+      if (progressRef.current.spiritCoins < listing.price) {
+        setMarketError(i18n[lang].marketNotEnoughCoins);
+        return;
+      }
+      setMarketActionPendingId(listing.id);
+      setMarketError(null);
+      try {
+        const res = await buyMarketListing(u, progressRef.current, listing.id);
+        setProgress(res.updatedProgress);
+        audioEngine.playMarketTrade();
+        triggerHaptic('match');
+        const msg = i18n[lang].marketBoughtToast
+          .replace('{item}', i18n[lang].items[res.itemId].name)
+          .replace('{price}', String(res.price));
+        showStatusToast(msg);
+        await loadMarketListings(marketSortDir);
+      } catch (err) {
+        setMarketError(err instanceof Error ? err.message : 'Failed to buy listing.');
+        await loadMarketListings(marketSortDir);
+      } finally {
+        setMarketActionPendingId(null);
+      }
+    },
+    [lang, loadMarketListings, marketSortDir, showStatusToast]
+  );
+
+  const handleCancelMarketListing = useCallback(
+    async (listing: MarketListing) => {
+      const u = userRef.current;
+      if (!u) return;
+      setMarketActionPendingId(listing.id);
+      setMarketError(null);
+      try {
+        const updated = await cancelMarketListing(u, progressRef.current, listing.id);
+        setProgress(updated);
+        audioEngine.playMarketTrade();
+        showStatusToast(i18n[lang].marketCancelledToast);
+        await loadMarketListings(marketSortDir);
+      } catch (err) {
+        setMarketError(err instanceof Error ? err.message : 'Failed to cancel listing.');
+        await loadMarketListings(marketSortDir);
+      } finally {
+        setMarketActionPendingId(null);
+      }
+    },
+    [lang, loadMarketListings, marketSortDir, showStatusToast]
+  );
 
   // === Compute Board Geometry & Tile Cover States ===
   const unitSize = useMemo(() => {
@@ -1881,28 +2204,55 @@ export default function App() {
                 {t.appSubtitle}
               </p>
 
-              {/* Clean unboxed player metadata */}
-              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-stone-300 tabular-nums flex-wrap">
-                <span>
-                  {t.bestLevel} {progress.highestLevel}
-                </span>
-                <span aria-hidden="true" className="text-stone-600">
-                  ·
-                </span>
-                <span className="text-amber-300 font-semibold">{progress.totalStars} ★</span>
-                <span aria-hidden="true" className="text-stone-600">
-                  ·
-                </span>
-                <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                  <Coins className="w-3.5 h-3.5 text-amber-300" />
-                  <span>{progress.spiritCoins}</span>
-                </span>
-                <span aria-hidden="true" className="text-stone-600">
-                  ·
-                </span>
-                <span className="truncate max-w-[130px]">
-                  {currentUser ? currentUser.displayName || progress.displayName : t.guestMode}
-                </span>
+              {/* Clean unboxed player metadata + 3 Hearts Bar */}
+              <div className="mt-4 flex flex-col items-center gap-2">
+                <div className="flex items-center justify-center gap-2 text-xs text-stone-300 tabular-nums flex-wrap">
+                  <span>
+                    {t.bestLevel} {progress.highestLevel}
+                  </span>
+                  <span aria-hidden="true" className="text-stone-600">
+                    ·
+                  </span>
+                  <span className="text-amber-300 font-semibold">{progress.totalStars} ★</span>
+                  <span aria-hidden="true" className="text-stone-600">
+                    ·
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                    <Coins className="w-3.5 h-3.5 text-amber-300" />
+                    <span>{progress.spiritCoins}</span>
+                  </span>
+                  <span aria-hidden="true" className="text-stone-600">
+                    ·
+                  </span>
+                  <span className="truncate max-w-[130px]">
+                    {currentUser ? currentUser.displayName || progress.displayName : t.guestMode}
+                  </span>
+                </div>
+
+                {/* 3 Hearts Indicator & Recovery Countdown */}
+                <div className="flex items-center justify-center gap-1.5 text-xs tabular-nums">
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
+                      const filled = idx < heartStatus.hearts;
+                      return (
+                        <Heart
+                          key={idx}
+                          className={`w-4 h-4 transition-transform ${
+                            filled ? 'text-rose-500 fill-rose-500' : 'text-stone-700'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <span className="text-stone-300 font-semibold">
+                    {heartStatus.hearts}/{MAX_HEARTS}
+                  </span>
+                  {heartStatus.hearts < MAX_HEARTS && heartStatus.nextHeartInMs > 0 && (
+                    <span className="font-mono text-[11px] text-rose-300/90">
+                      · {formatRecoveryCountdown(heartStatus.nextHeartInMs)}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1959,12 +2309,12 @@ export default function App() {
                 </button>
               )}
 
-              {/* 4 Compact Utility Buttons: Chapters, Bestiary, Rankings, Settings */}
+              {/* 6 Utility Buttons: Chapters, Bestiary, Inventory, Market, Rankings, Settings */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setChapterMapOpen(true)}
-                  className="min-h-[44px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
                   <MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />
                   <span className="truncate">{t.chapterMap}</span>
@@ -1972,15 +2322,31 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setCompendiumOpen(true)}
-                  className="min-h-[44px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
                   <Ghost className="w-4 h-4 text-rose-300 shrink-0" />
                   <span className="truncate">{t.compendium}</span>
                 </button>
                 <button
                   type="button"
+                  onClick={() => setInventoryOpen(true)}
+                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                >
+                  <Package className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="truncate">{t.inventory}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenMarket}
+                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                >
+                  <Store className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span className="truncate">{t.market}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleOpenLeaderboard('allTime')}
-                  className="min-h-[44px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
                   <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
                   <span className="truncate">{t.leaderboard}</span>
@@ -1988,7 +2354,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
-                  className="min-h-[44px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
                   <Settings className="w-4 h-4 text-cyan-300 shrink-0" />
                   <span className="truncate">{t.settings}</span>
@@ -2046,8 +2412,17 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Audio, Language & Settings */}
+              {/* Hearts, Audio, Language & Settings */}
               <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setInventoryOpen(true)}
+                  className="min-h-[38px] px-2 rounded-lg bg-stone-950/75 border border-stone-800 flex items-center gap-1 text-xs font-mono font-bold text-rose-300 hover:border-rose-400/50 transition cursor-pointer tabular-nums"
+                  aria-label={t.heartsLabel}
+                >
+                  <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+                  <span>{heartStatus.hearts}</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleToggleMusic}
@@ -2811,7 +3186,7 @@ export default function App() {
 
         {/* === NON-INTRUSIVE STATUS TOASTS & BANNERS === */}
         {authToast && (
-          <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-cyan-950/95 border border-cyan-400/50 text-xs font-semibold text-cyan-200 shadow-lg whitespace-nowrap animate-fade-in">
+          <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-xl bg-cyan-950/95 border border-cyan-400/50 text-xs font-semibold text-cyan-200 shadow-lg whitespace-nowrap animate-fade-in">
             {authToast}
           </div>
         )}
@@ -2843,7 +3218,7 @@ export default function App() {
             isDaily={levelData.config.isDaily}
             stars={earnedStars}
             coinsEarned={coinsEarned}
-            rewardText={rewardSummary}
+            droppedItems={droppedLoot}
             timeRemainingSec={Math.ceil(timeRemainingMs / 1000)}
             clearTimeMs={clearTimeMs}
             maxCombo={maxCombo}
@@ -2869,9 +3244,15 @@ export default function App() {
                 : 0
             }
             spiritCoins={progress.spiritCoins}
+            hearts={heartStatus.hearts}
+            nextHeartInMs={heartStatus.nextHeartInMs}
+            potionCount={progress.potionCount}
+            highPotionCount={progress.highPotionCount}
             rewindCount={progress.rewindCount}
             thirdEyeCount={progress.thirdEyeCount}
             canThirdEye={canUseThirdEye}
+            onUsePotion={handleUsePotion}
+            onOpenInventory={() => setInventoryOpen(true)}
             onRescueRewind={handleRewind}
             onRescueThirdEye={handleThirdEye}
             onRetry={() =>
@@ -2884,6 +3265,55 @@ export default function App() {
               setChapterMapOpen(true);
             }}
             onMenu={() => setScreen('MENU')}
+          />
+        )}
+
+        {inventoryOpen && (
+          <InventoryModal
+            lang={lang}
+            progress={{
+              ...progress,
+              hearts: heartStatus.hearts,
+              heartsUpdatedAtMs: heartStatus.heartsUpdatedAtMs,
+            }}
+            nextHeartInMs={heartStatus.nextHeartInMs}
+            onUsePotion={handleUsePotion}
+            onOpenMarket={handleOpenMarket}
+            onClose={() => setInventoryOpen(false)}
+          />
+        )}
+
+        {marketOpen && (
+          <MarketModal
+            lang={lang}
+            progress={progress}
+            listings={marketListings}
+            sortDir={marketSortDir}
+            loading={marketLoading}
+            actionPendingId={marketActionPendingId}
+            error={marketError}
+            isOnline={isOnline}
+            currentUser={currentUser}
+            onChangeSort={handleChangeMarketSort}
+            onRefresh={() => void loadMarketListings(marketSortDir)}
+            onSignIn={() => void handleGoogleSignIn()}
+            onBuyListing={handleBuyMarketListing}
+            onCreateListing={handleCreateMarketListing}
+            onCancelListing={handleCancelMarketListing}
+            onClose={() => setMarketOpen(false)}
+          />
+        )}
+
+        {outOfHeartsOpen && (
+          <OutOfHeartsModal
+            lang={lang}
+            nextHeartInMs={heartStatus.nextHeartInMs}
+            potionCount={progress.potionCount}
+            highPotionCount={progress.highPotionCount}
+            onUsePotion={handleUsePotion}
+            onOpenInventory={() => setInventoryOpen(true)}
+            onOpenMarket={handleOpenMarket}
+            onClose={() => setOutOfHeartsOpen(false)}
           />
         )}
 

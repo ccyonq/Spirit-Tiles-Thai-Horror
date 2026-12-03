@@ -1201,6 +1201,54 @@ class SpiritAudioEngine {
       osc.stop(t + 1.5);
     });
   }
+
+  /** Warm soothing herbal/elixir chime when drinking a Potion or High Potion */
+  public playHealPotion(isHigh: boolean = false): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const freqs = isHigh
+      ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+      : [440.0, 554.37, 659.25, 880.0];
+
+    freqs.forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.055;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.24, t + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.58);
+    });
+  }
+
+  /** Crisp metallic coin clink when buying, listing, or claiming Spirit Market trades */
+  public playMarketTrade(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    [1318.5, 1760.0, 2349.3].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.04;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.22, t + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.38);
+    });
+  }
 }
 
 export const audioEngine = new SpiritAudioEngine();

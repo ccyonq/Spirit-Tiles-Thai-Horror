@@ -193,24 +193,8 @@ export function getLevelConfig(level: number): LevelConfig {
     ? Math.max(2.0, Number((2.8 - (bossTier - 1) * 0.2).toFixed(1)))
     : 0;
 
-  let timeLimitSec: number;
-  if (safeLevel === 1) {
-    timeLimitSec = 42;
-  } else if (safeLevel === 2) {
-    timeLimitSec = 54;
-  } else if (safeLevel === 3) {
-    timeLimitSec = 64;
-  } else if (safeLevel === 4) {
-    timeLimitSec = 74;
-  } else if (safeLevel === 5) {
-    timeLimitSec = 82;
-  } else if (isBoss) {
-    timeLimitSec = Math.max(52, Math.round(50 + 28 * Math.pow(0.82, bossTier - 1)));
-  } else {
-    const secPerTriplet = Math.max(3.2, 4.4 - cycle * 0.16);
-    const mechBonus = (saiSinCount > 0 ? 6 : 0) + (shadowRatio > 0 ? 8 : 0);
-    timeLimitSec = Math.max(45, Math.min(150, Math.round(triplets * secPerTriplet + mechBonus + 4)));
-  }
+  // All normal stages have 45s timer; Boss stages have 30s timer
+  const timeLimitSec = isBoss ? 30 : 45;
 
   const patterns = ['pagoda', 'cross', 'pillars', 'diamond', 'altar', 'crypt'];
   const patternName = isBoss ? 'boss_shrine' : patterns[(safeLevel - 1) % patterns.length];
@@ -601,7 +585,7 @@ export function generateDailyShrineLevel(dateKey: string = getTodayDateKey()): G
     cursedCount: 2,
     mirageCount: 3,
     krasueRoam: true,
-    timeLimitSec: 120,
+    timeLimitSec: 45,
     patternName: patterns[dayHash % patterns.length],
   };
 
@@ -874,3 +858,102 @@ export function calculateStageCoinReward(
   }
   return 10 + safeStars * 2;
 }
+
+// === 3 Hearts System ===
+export const MAX_HEARTS = 3;
+export const HEART_RECOVERY_MS = 30 * 60 * 1000; // 30 minutes per heart
+
+export interface HeartState {
+  hearts: number;
+  heartsUpdatedAtMs: number;
+  nextHeartInMs: number;
+}
+
+export function computeHeartState(
+  rawHearts: number,
+  rawUpdatedAtMs: number,
+  nowMs: number = Date.now()
+): HeartState {
+  const clampedHearts = Math.max(0, Math.min(MAX_HEARTS, Math.floor(rawHearts)));
+  if (clampedHearts >= MAX_HEARTS) {
+    return { hearts: MAX_HEARTS, heartsUpdatedAtMs: 0, nextHeartInMs: 0 };
+  }
+
+  const anchorMs = rawUpdatedAtMs > 0 ? rawUpdatedAtMs : nowMs;
+  const elapsed = Math.max(0, nowMs - anchorMs);
+  const gained = Math.floor(elapsed / HEART_RECOVERY_MS);
+
+  if (gained > 0) {
+    const nextHearts = Math.min(MAX_HEARTS, clampedHearts + gained);
+    if (nextHearts >= MAX_HEARTS) {
+      return { hearts: MAX_HEARTS, heartsUpdatedAtMs: 0, nextHeartInMs: 0 };
+    }
+    const nextUpdatedAtMs = anchorMs + gained * HEART_RECOVERY_MS;
+    return {
+      hearts: nextHearts,
+      heartsUpdatedAtMs: nextUpdatedAtMs,
+      nextHeartInMs: Math.max(0, HEART_RECOVERY_MS - (nowMs - nextUpdatedAtMs)),
+    };
+  }
+
+  return {
+    hearts: clampedHearts,
+    heartsUpdatedAtMs: anchorMs,
+    nextHeartInMs: Math.max(0, HEART_RECOVERY_MS - elapsed),
+  };
+}
+
+// === Inventory Items & Stage Loot Drop Table ===
+export type InventoryItemId =
+  | 'rewind'
+  | 'shuffle'
+  | 'thirdEye'
+  | 'pocket'
+  | 'potion'
+  | 'highPotion';
+
+export const ALL_INVENTORY_ITEMS: InventoryItemId[] = [
+  'rewind',
+  'shuffle',
+  'thirdEye',
+  'pocket',
+  'potion',
+  'highPotion',
+];
+
+export const TOOL_DROP_ITEMS: InventoryItemId[] = [
+  'rewind',
+  'shuffle',
+  'thirdEye',
+  'pocket',
+];
+
+export function isUsablePotionItem(itemId: InventoryItemId): boolean {
+  return itemId === 'potion' || itemId === 'highPotion';
+}
+
+/**
+ * Roll stage-clear loot:
+ * - Rewind, Spirit Wind, Third Eye, Pocket share a single 25% drop roll (max 1 of them drops).
+ * - Potion has a 20% drop chance (green border, heals 1 heart).
+ * - High Potion has a 5% drop chance (purple border, heals 3 hearts).
+ */
+export function rollStageLoot(): InventoryItemId[] {
+  const dropped: InventoryItemId[] = [];
+
+  if (Math.random() < 0.25) {
+    const picked = TOOL_DROP_ITEMS[Math.floor(Math.random() * TOOL_DROP_ITEMS.length)];
+    dropped.push(picked);
+  }
+
+  if (Math.random() < 0.20) {
+    dropped.push('potion');
+  }
+
+  if (Math.random() < 0.05) {
+    dropped.push('highPotion');
+  }
+
+  return dropped;
+}
+

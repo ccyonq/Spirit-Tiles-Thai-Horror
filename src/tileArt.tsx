@@ -390,3 +390,144 @@ export const RitualCandle: React.FC<RitualCandleProps> = ({ ratio, urgent, froze
   );
 };
 
+export type VisualItemKind =
+  | 'rewind'
+  | 'shuffle'
+  | 'thirdEye'
+  | 'pocket'
+  | 'potion'
+  | 'highPotion';
+
+interface ItemIconProps {
+  itemId: VisualItemKind;
+  className?: string;
+}
+
+export const ItemIcon: React.FC<ItemIconProps> = ({ itemId, className = 'w-full h-full' }) => {
+  switch (itemId) {
+    case 'rewind':
+      return (
+        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
+          <circle cx="24" cy="24" r="17" stroke="#fbbf24" strokeWidth="2.5" strokeDasharray="4 3" opacity="0.7" />
+          <path
+            d="M15 20 A11 11 0 1 1 16 31"
+            stroke="#fde047"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <polygon points="10,16 19,15 15,24" fill="#fbbf24" />
+          <path d="M24 18 V24 L28 27" stroke="#fef3c7" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'shuffle':
+      return (
+        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
+          <path
+            d="M8 18 C16 18, 22 10, 31 12 C36 13, 39 17, 36 21 C34 24, 29 23, 29 20"
+            stroke="#22d3ee"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M8 26 H34 C39 26, 42 30, 39 34 C37 37, 32 36, 32 33"
+            stroke="#67e8f9"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M12 34 H24 C27 34, 29 37, 27 40"
+            stroke="#a5f3fc"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case 'thirdEye':
+      return (
+        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
+          <path
+            d="M6 24 C13 13, 35 13, 42 24 C35 35, 13 35, 6 24 Z"
+            fill="#1e1b4b"
+            stroke="#38bdf8"
+            strokeWidth="2.4"
+          />
+          <circle cx="24" cy="24" r="7" fill="#0ea5e9" stroke="#bae6fd" strokeWidth="1.8" />
+          <circle cx="24" cy="24" r="3" fill="#09090b" />
+          <circle cx="26" cy="22" r="1.3" fill="#f8fafc" />
+          <path d="M24 9 V12 M24 36 V39 M14 12 L16 15 M34 12 L32 15" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'pocket':
+      return (
+        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
+          <path
+            d="M12 15 H36 L34 36 C33.5 39, 30 41, 24 41 C18 41, 14.5 39, 14 36 Z"
+            fill="#064e3b"
+            stroke="#34d399"
+            strokeWidth="2.2"
+          />
+          <path d="M16 15 C16 10, 32 10, 32 15" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" />
+          <polygon points="24,20 30,27 24,34 18,27" fill="#10b981" stroke="#a7f3d0" strokeWidth="1.5" />
+          <circle cx="24" cy="27" r="2.2" fill="#ecfdf5" />
+        </svg>
+      );
+
+    case 'potion':
+      // Green border healing vial (+1 Heart)
+      return (
+        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
+          {/* Cork & neck */}
+          <rect x="20" y="6" width="8" height="5" rx="1.5" fill="#b45309" stroke="#fde047" strokeWidth="1.2" />
+          <rect x="19" y="11" width="10" height="5" rx="1" fill="#065f46" stroke="#6ee7b7" strokeWidth="1.5" />
+          {/* Emerald glass bulb */}
+          <path
+            d="M19 16 L12 25 C10 29, 11 39, 18 41 H30 C37 39, 38 29, 36 25 L29 16 Z"
+            fill="#022c22"
+            stroke="#34d399"
+            strokeWidth="2.2"
+          />
+          {/* Glowing green herbal elixir */}
+          <path
+            d="M13.5 28 C16 26, 20 29, 24 27.5 C28 26, 32 28.5, 34.5 28 C35.5 34, 33 38.5, 29 39.5 H19 C15 38.5, 12.5 34, 13.5 28 Z"
+            fill="#10b981"
+          />
+          {/* Sacred leaf / sparkle */}
+          <circle cx="20" cy="33" r="1.6" fill="#a7f3d0" />
+          <circle cx="27" cy="35" r="1.2" fill="#ecfdf5" />
+          <path d="M16 23 L19 19" stroke="#a7f3d0" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+        </svg>
+      );
+
+    case 'highPotion':
+      // Purple border royal high potion (+3 Hearts)
+      return (
+        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
+          {/* Crown stopper */}
+          <path d="M19 6 L22 10 L24 5 L26 10 L29 6 L28 11 H20 Z" fill="#facc15" />
+          <rect x="19" y="11" width="10" height="5" rx="1" fill="#4c1d95" stroke="#d8b4fe" strokeWidth="1.5" />
+          {/* Ornate crystal body */}
+          <path
+            d="M19 16 L10 26 L16 41 H32 L38 26 L29 16 Z"
+            fill="#1e1038"
+            stroke="#c084fc"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {/* Luminous violet elixir */}
+          <path
+            d="M12.5 27 C17 25, 21 28, 24 26.5 C27 25, 31 28, 35.5 27 L31 39 H17 Z"
+            fill="#9333ea"
+          />
+          {/* Golden crescent emblem inside */}
+          <path
+            d="M25.5 28 A4.5 4.5 0 1 0 28.5 35.5 A3.5 3.5 0 1 1 25.5 28 Z"
+            fill="#fde047"
+          />
+          <circle cx="19" cy="31" r="1.4" fill="#e9d5ff" />
+        </svg>
+      );
+  }
+};

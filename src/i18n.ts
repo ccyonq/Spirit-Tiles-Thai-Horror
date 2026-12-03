@@ -1,4 +1,5 @@
 import type { TileType } from './tileArt';
+import type { InventoryItemId } from './game';
 
 export type Lang = 'en' | 'th';
 
@@ -193,6 +194,55 @@ export interface TranslationDict {
   notEnoughCoinsDesc: string;
   openChapters: string;
   coinsEarnedLabel: string;
+  // Hearts System
+  heartsLabel: string;
+  nextHeartIn: string;
+  heartsFull: string;
+  outOfHeartsTitle: string;
+  outOfHeartsDesc: string;
+  heartLostNotice: string;
+  usePotionBtn: string;
+  useHighPotionBtn: string;
+  // Inventory & Loot Drops
+  inventory: string;
+  inventorySub: string;
+  inventoryEmpty: string;
+  droppedLoot: string;
+  noLootDropped: string;
+  useItem: string;
+  healPotionToast: string;
+  healHighPotionToast: string;
+  ownedLabel: string;
+  // Spirit Market
+  market: string;
+  marketSub: string;
+  marketBrowse: string;
+  marketSell: string;
+  marketSortLowHigh: string;
+  marketSortHighLow: string;
+  marketPriceLabel: string;
+  marketCoinsUnit: string;
+  marketSetPrice: string;
+  marketSelectItem: string;
+  marketListBtn: string;
+  marketBuyBtn: string;
+  marketCancelBtn: string;
+  marketSellerLabel: string;
+  marketYourListing: string;
+  marketMyListings: string;
+  marketEmpty: string;
+  marketNoSellItems: string;
+  marketSignInRequired: string;
+  marketOffline: string;
+  marketLoading: string;
+  marketBoughtToast: string;
+  marketListedToast: string;
+  marketCancelledToast: string;
+  marketSalesClaimedToast: string;
+  marketInvalidPrice: string;
+  marketNotEnoughCoins: string;
+  // Item Metadata & Descriptions
+  items: Record<InventoryItemId, { name: string; desc: string; tag: string }>;
   // Danger
   dangerWarning: string;
   // Tile names & lore
@@ -339,7 +389,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule4: 'Use the Spirit Pocket beside the tray to temporarily hold 1 awkward tile.',
     rule5: 'Chain fast matches for x1..x5+ Combos! x5+ activates Overdrive Fever (+1s per match).',
     rule6: 'Every 10th level is a Boss requiring a Spirit Coins tribute. Match 3 to recover time, and sustain a x8+ combo streak to keep Boss drain frozen until your combo timer expires!',
-    rule7: 'Clear stages to earn Spirit Coins, and play the Daily Cursed Shrine to compete globally for the fastest daily speedrun!',
+    rule7: 'Clear stages within 45s (30s for Bosses) for random loot drops & Spirit Coins. Failing costs 1 Heart (recovers every 30 mins), heal with Potions in your Inventory, and trade items on the Spirit Market!',
     timeLeft: 'Timer',
     timeUrgent: 'Hurry!',
     timeoutTitle: 'Midnight Toll',
@@ -361,6 +411,82 @@ export const i18n: Record<Lang, TranslationDict> = {
     notEnoughCoinsDesc: 'This Boss stage requires {cost} Spirit Coins (you have {have}). Clear earlier stages on the Chapter Map or Daily Shrine to earn more!',
     openChapters: 'Open Chapters',
     coinsEarnedLabel: '+{coins} Spirit Coins',
+    heartsLabel: 'Hearts',
+    nextHeartIn: 'Next ♥ in',
+    heartsFull: 'Hearts Full',
+    outOfHeartsTitle: 'No Hearts Left',
+    outOfHeartsDesc: 'You have 0 Hearts remaining. Wait for a heart to recover (every 30 mins) or drink a healing potion from your Inventory.',
+    heartLostNotice: '-1 Heart · {hearts}/3 remaining',
+    usePotionBtn: 'Drink Sacred Herb Potion (+1 ♥)',
+    useHighPotionBtn: 'Drink Moonlight High Potion (+3 ♥)',
+    inventory: 'Inventory',
+    inventorySub: 'Owned relics & elixirs · Drink healing potions or trade items on the Spirit Market',
+    inventoryEmpty: 'Your ritual satchel is empty. Clear stages to find dropped items!',
+    droppedLoot: 'Dropped Loot',
+    noLootDropped: 'No items dropped from this ritual.',
+    useItem: 'Use',
+    healPotionToast: 'Drank Sacred Herb Potion! +1 Heart restored.',
+    healHighPotionToast: 'Drank Moonlight High Potion! Full 3 Hearts restored.',
+    ownedLabel: 'Owned',
+    market: 'Spirit Market',
+    marketSub: 'Trade relics & potions with other spirit hunters',
+    marketBrowse: 'Browse Market',
+    marketSell: 'Sell Item',
+    marketSortLowHigh: 'Price: Low → High',
+    marketSortHighLow: 'Price: High → Low',
+    marketPriceLabel: 'Price',
+    marketCoinsUnit: 'Coins',
+    marketSetPrice: 'Set Price (Spirit Coins)',
+    marketSelectItem: 'Choose Item to Sell',
+    marketListBtn: 'List for Sale',
+    marketBuyBtn: 'Buy',
+    marketCancelBtn: 'Cancel',
+    marketSellerLabel: 'Seller',
+    marketYourListing: 'Your Listing',
+    marketMyListings: 'Your Active Listings',
+    marketEmpty: 'No items currently listed on the Spirit Market.',
+    marketNoSellItems: 'You do not own any items to sell yet.',
+    marketSignInRequired: 'Sign in with Google to buy or sell items on the global Spirit Market.',
+    marketOffline: 'Offline — Connect to access the Spirit Market.',
+    marketLoading: 'Loading Spirit Market...',
+    marketBoughtToast: 'Purchased {item} for {price} Spirit Coins!',
+    marketListedToast: 'Listed {item} on the market for {price} Spirit Coins!',
+    marketCancelledToast: 'Listing cancelled and item returned to Inventory.',
+    marketSalesClaimedToast: 'Collected +{coins} Spirit Coins from {count} market sale(s)!',
+    marketInvalidPrice: 'Enter a valid price between 1 and 99,999 Spirit Coins.',
+    marketNotEnoughCoins: 'Not enough Spirit Coins to buy this item.',
+    items: {
+      rewind: {
+        name: 'Rewind',
+        desc: 'Returns the last placed tile from your altar tray back onto the board.',
+        tag: 'Relic Tool',
+      },
+      shuffle: {
+        name: 'Spirit Wind',
+        desc: 'Swirls remaining board tiles into fresh positions and clears Mirage illusions.',
+        tag: 'Relic Tool',
+      },
+      thirdEye: {
+        name: 'Third Eye',
+        desc: 'Automatically finds and banishes 3 matching spirit tiles at once.',
+        tag: 'Relic Tool',
+      },
+      pocket: {
+        name: 'Spirit Pocket',
+        desc: 'Holds 1 awkward tile from your altar tray aside until you recall it.',
+        tag: 'Relic Tool',
+      },
+      potion: {
+        name: 'Sacred Herb Potion',
+        desc: 'Consecrated green elixir brewed from temple herbs. Restores 1 Heart when used from Inventory.',
+        tag: 'Heals +1 ♥',
+      },
+      highPotion: {
+        name: 'Moonlight High Potion',
+        desc: 'Rare violet full-moon elixir. Restores up to 3 Hearts (full recovery) when used from Inventory.',
+        tag: 'Heals +3 ♥',
+      },
+    },
     dangerWarning: 'Altar nearly full',
     tiles: {
       krasue: 'Krasue',
@@ -595,7 +721,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule4: 'ใช้ช่องเก็บวิญญาณข้างแท่นบูชาเพื่อพักไพ่ที่ไม่เข้าพวกไว้ชั่วคราว 1 ใบ',
     rule5: 'จับคู่ต่อเนื่องเพื่อสะสมคอมโบ x1..x5+! เมื่อถึง x5+ จะเข้าสู่อาคมเดือด (+1 วินาทีต่อการจับคู่)',
     rule6: 'ทุกๆ 10 ด่านคือบอสที่ต้องจ่ายเหรียญอาคมบูชา จับคู่ 3 เพื่อฟื้นเวลา และรักษาคอมโบ x8+ เพื่อแช่แข็งบอสจนกว่าเวลาคอมโบจะหมด!',
-    rule7: 'เคลียร์ด่านเพื่อสะสมเหรียญอาคม และท้าทายด่านอาถรรพ์รายวันเพื่อชิงอันดับโลก!',
+    rule7: 'เคลียร์ด่านให้ทัน 45 วินาที (บอส 30 วินาที) เพื่อลุ้นดรอปไอเทมและรับเหรียญอาคม หากพลาดจะเสีย 1 หัวใจ (ฟื้นฟูทุก 30 นาที) ใช้ยาฟื้นหัวใจในคลังและซื้อขายกับผู้เล่นอื่นได้ที่ตลาดอาคม!',
     timeLeft: 'เวลาพิธี',
     timeUrgent: 'เร่งมือ!',
     timeoutTitle: 'หมดเวลาพิธี',
@@ -617,6 +743,82 @@ export const i18n: Record<Lang, TranslationDict> = {
     notEnoughCoinsDesc: 'ด่านบอสนี้ต้องใช้ {cost} เหรียญอาคม (คุณมี {have}) กลับไปเคลียร์ด่านในแผนที่หรือด่านรายวันเพื่อรับเหรียญเพิ่ม!',
     openChapters: 'เปิดแผนที่ด่าน',
     coinsEarnedLabel: '+{coins} เหรียญอาคม',
+    heartsLabel: 'หัวใจ',
+    nextHeartIn: 'หัวใจถัดไปใน',
+    heartsFull: 'หัวใจเต็มแล้ว',
+    outOfHeartsTitle: 'หัวใจหมดแล้ว',
+    outOfHeartsDesc: 'คุณเหลือหัวใจ 0 ดวง รอหัวใจฟื้นฟู (ทุก 30 นาที) หรือดื่มน้ำยาฟื้นหัวใจจากคลังไอเทม',
+    heartLostNotice: 'เสีย 1 หัวใจ · เหลือ {hearts}/3 ดวง',
+    usePotionBtn: 'ดื่มยาสมุนไพรศักดิ์สิทธิ์ (+1 ♥)',
+    useHighPotionBtn: 'ดื่มมหาโอสถจันทรา (+3 ♥)',
+    inventory: 'คลังไอเทม',
+    inventorySub: 'ของขลังและน้ำยาที่คุณครอบครอง · กดใช้น้ำยาเพื่อฟื้นฟูหัวใจหรือนำไปขายในตลาดอาคม',
+    inventoryEmpty: 'ยังไม่มีไอเทมในคลัง ลองเคลียร์ด่านเพื่อสุ่มรับของดรอป!',
+    droppedLoot: 'ไอเทมที่ดรอป',
+    noLootDropped: 'ไม่มีไอเทมดรอปในรอบนี้',
+    useItem: 'ใช้งาน',
+    healPotionToast: 'ดื่มยาสมุนไพรศักดิ์สิทธิ์! ฟื้นฟู +1 หัวใจ',
+    healHighPotionToast: 'ดื่มมหาโอสถจันทรา! ฟื้นฟูครบ 3 หัวใจ',
+    ownedLabel: 'มีอยู่',
+    market: 'ตลาดอาคม',
+    marketSub: 'ซื้อขายของขลังและน้ำยาระหว่างผู้เล่นด้วยเหรียญอาคม',
+    marketBrowse: 'เลือกซื้อ',
+    marketSell: 'ลงขาย',
+    marketSortLowHigh: 'ราคา: ต่ำ → สูง',
+    marketSortHighLow: 'ราคา: สูง → ต่ำ',
+    marketPriceLabel: 'ราคา',
+    marketCoinsUnit: 'เหรียญ',
+    marketSetPrice: 'ตั้งราคาขาย (เหรียญอาคม)',
+    marketSelectItem: 'เลือกไอเทมที่จะขาย',
+    marketListBtn: 'วางขายในตลาด',
+    marketBuyBtn: 'ซื้อเลย',
+    marketCancelBtn: 'ยกเลิก',
+    marketSellerLabel: 'ผู้ขาย',
+    marketYourListing: 'สินค้าของคุณ',
+    marketMyListings: 'รายการที่คุณกำลังขาย',
+    marketEmpty: 'ยังไม่มีสินค้าวางขายในตลาดอาคมขณะนี้',
+    marketNoSellItems: 'คุณยังไม่มีไอเทมในคลังสำหรับวางขาย',
+    marketSignInRequired: 'เข้าสู่ระบบ Google เพื่อซื้อขายไอเทมกับผู้เล่นอื่นในตลาดอาคม',
+    marketOffline: 'ออฟไลน์ — เชื่อมต่ออินเทอร์เน็ตเพื่อใช้งานตลาดอาคม',
+    marketLoading: 'กำลังเปิดแผงตลาดอาคม...',
+    marketBoughtToast: 'ซื้อ {item} สำเร็จในราคา {price} เหรียญอาคม!',
+    marketListedToast: 'วางขาย {item} ในราคา {price} เหรียญอาคมแล้ว!',
+    marketCancelledToast: 'ยกเลิกการขายและคืนไอเทมเข้าคลังแล้ว',
+    marketSalesClaimedToast: 'ได้รับ +{coins} เหรียญอาคมจากการขาย {count} รายการ!',
+    marketInvalidPrice: 'กรุณาระบุราคาตั้งแต่ 1 ถึง 99,999 เหรียญอาคม',
+    marketNotEnoughCoins: 'เหรียญอาคมไม่เพียงพอสำหรับซื้อสินค้านี้',
+    items: {
+      rewind: {
+        name: 'ย้อนเวลา',
+        desc: 'คืนไพ่ใบล่าสุดจากแท่นบูชากลับคืนสู่กระดาน',
+        tag: 'เครื่องรางช่วยเล่น',
+      },
+      shuffle: {
+        name: 'ลมวิญญาณ',
+        desc: 'สลับตำแหน่งไพ่ทั้งหมดที่เหลือบนกระดานและสลายภาพลวงตา',
+        tag: 'เครื่องรางช่วยเล่น',
+      },
+      thirdEye: {
+        name: 'ตาทิพย์',
+        desc: 'ค้นหาและจับคู่ทำลายไพ่ที่เหมือนกัน 3 ใบให้โดยอัตโนมัติ',
+        tag: 'เครื่องรางช่วยเล่น',
+      },
+      pocket: {
+        name: 'ช่องเก็บ',
+        desc: 'ดึงไพ่ 1 ใบจากแท่นบูชามาพักเก็บไว้ชั่วคราวแล้วเรียกคืนได้',
+        tag: 'เครื่องรางช่วยเล่น',
+      },
+      potion: {
+        name: 'ยาสมุนไพรศักดิ์สิทธิ์',
+        desc: 'น้ำยาสมุนไพรปลุกเสกขวดสีเขียว ใช้จากคลังเพื่อฟื้นฟู 1 หัวใจ',
+        tag: 'ฟื้นฟู +1 ♥',
+      },
+      highPotion: {
+        name: 'มหาโอสถจันทรา',
+        desc: 'น้ำยาจันทร์เพ็ญหายากขวดสีม่วง ใช้จากคลังเพื่อฟื้นฟู 3 หัวใจเต็ม',
+        tag: 'ฟื้นฟู +3 ♥',
+      },
+    },
     dangerWarning: 'แท่นบูชาใกล้เต็ม',
     tiles: {
       krasue: 'กระสือ',

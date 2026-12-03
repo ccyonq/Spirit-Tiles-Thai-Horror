@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spirit-tiles-cache-v1.0.0';
+const CACHE_NAME = 'spirit-tiles-cache-__SW_CACHE_VERSION__';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -12,7 +12,16 @@ const CORE_ASSETS = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.all(
+          CORE_ASSETS.map((asset) =>
+            cache.add(new Request(asset, { cache: 'reload' })).catch(() => {})
+          )
+        )
+      )
+      .catch(() => {})
   );
 });
 
@@ -34,6 +43,17 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  const type = event.data && event.data.type;
+  if (type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  } else if (type === 'CLEAR_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+    );
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -50,27 +70,75 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first strategy for version.json so auto-update checks are always fresh
+  // Only handle same-origin static assets
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache Vite dev modules/HMR endpoints
+  if (
+    url.pathname.includes('/@vite') ||
+    url.pathname.includes('/@react-refresh') ||
+    url.pathname.includes('/@fs/') ||
+    url.pathname.includes('/src/') ||
+    url.pathname.includes('/node_modules/')
+  ) {
+    return;
+  }
+
+  // Network-only (cache-busted) for version.json so auto-update checks are always fresh
   if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('version.json')) {
     event.respondWith(
-      fetch(request, { cache: 'no-store' })
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
-          return res;
-        })
-        .catch(() => caches.match(request))
+      fetch(request, { cache: 'no-store' }).catch(() => caches.match(request))
     );
     return;
   }
 
-  // Only cache same-origin static assets
-  if (url.origin !== self.location.origin) return;
+  // Network-first for HTML / navigation so installed PWAs always load the latest index.html when online
+  const isHtmlRequest =
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('/index.html') ||
+    url.pathname.endsWith('index.html');
 
-  // Cache-first with background update for app assets
+  if (isHtmlRequest) {
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() =>
+          caches
+            .match(request)
+            .then((cached) => cached || caches.match('./index.html') || caches.match('./'))
+        )
+    );
+    return;
+  }
+
+  // Cache-first for Vite content-hashed immutable assets (/assets/*)
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for other static assets (manifest, icons, backdrop)
   event.respondWith(
     caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
+      const networkFetch = fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const copy = response.clone();

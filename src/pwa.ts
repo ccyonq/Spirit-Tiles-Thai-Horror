@@ -1,22 +1,77 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const VERSION_STORAGE_KEY = 'spirit_tiles_cached_version';
-export const CURRENT_APP_VERSION = '1.0.0';
+const RELOAD_GUARD_KEY = 'spirit_tiles_reloaded_build';
+const SW_UPDATE_EVENT = 'spirit-tiles-sw-update';
+const UPDATE_POLL_INTERVAL_MS = 5 * 60 * 1000;
+
+export const CURRENT_APP_VERSION =
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
+export const CURRENT_BUILD_ID =
+  typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : 'dev';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-/** Register relative-path Service Worker for GitHub Pages subpath compatibility */
+function notifySwUpdateAvailable(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SW_UPDATE_EVENT));
+  }
+}
+
+/** Register relative-path Service Worker with updateViaCache: 'none' and automatic update checks */
 export function registerServiceWorker(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js', { scope: './' })
+      .register('./sw.js', { scope: './', updateViaCache: 'none' })
+      .then((registration) => {
+        if (registration.waiting) {
+          registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+
+        registration.addEventListener('updatefound', () => {
+          const installing = registration.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (
+              installing.state === 'installed' &&
+              navigator.serviceWorker.controller
+            ) {
+              installing.postMessage({ type: 'SKIP_WAITING' });
+              notifySwUpdateAvailable();
+            }
+          });
+        });
+
+        const checkSwUpdate = () => {
+          if (navigator.onLine) {
+            void registration.update().catch(() => {});
+          }
+        };
+
+        checkSwUpdate();
+        window.addEventListener('online', checkSwUpdate);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            checkSwUpdate();
+          }
+        });
+        window.setInterval(checkSwUpdate, UPDATE_POLL_INTERVAL_MS);
+      })
       .catch((err) => {
         console.warn('Service worker registration skipped:', err);
       });
+
+    let controllerHandled = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (controllerHandled) return;
+      controllerHandled = true;
+      notifySwUpdateAvailable();
+    });
   });
 }
 
@@ -96,45 +151,111 @@ export function useOnlineStatus(): boolean {
   return isOnline;
 }
 
-/** Auto-update checker fetching ./version.json?t=Date.now() on load & tab resume */
-export function useAutoUpdater() {
+interface UseAutoUpdaterOptions {
+  /** When true (e.g. idle on Menu), detected updates apply and reload automatically. */
+  canAutoReload?: boolean;
+}
+
+/**
+ * Built-in auto-updater:
+ * - Compares embedded __APP_BUILD_ID__ against fresh ./version.json?t=Date.now()
+ * - Listens to Service Worker controllerchange / updatefound events
+ * - Auto-applies updates on idle screens (guarded against reload loops) and
+ *   surfaces a one-tap refresh banner when mid-game so gameplay is never interrupted.
+ */
+export function useAutoUpdater(options: UseAutoUpdaterOptions = {}) {
+  const { canAutoReload = false } = options;
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [remoteVersion, setRemoteVersion] = useState<string | null>(null);
+  const reloadingRef = useRef(false);
+  const canAutoReloadRef = useRef(canAutoReload);
+  canAutoReloadRef.current = canAutoReload;
+
+  const applyUpdate = useCallback(
+    async (targetVersion?: string) => {
+      if (reloadingRef.current) return;
+      reloadingRef.current = true;
+
+      const versionToRecord = targetVersion ?? remoteVersion;
+      try {
+        if (versionToRecord) {
+          localStorage.setItem(VERSION_STORAGE_KEY, versionToRecord);
+          sessionStorage.setItem(RELOAD_GUARD_KEY, versionToRecord);
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(
+            regs.map(async (reg) => {
+              if (reg.waiting) {
+                reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              }
+              await reg.update().catch(() => {});
+            })
+          );
+        }
+      } catch {
+        // ignore cleanup failures
+      }
+      window.location.reload();
+    },
+    [remoteVersion]
+  );
 
   const checkForUpdate = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    if (reloadingRef.current) return;
+
     try {
       const res = await fetch(`./version.json?t=${Date.now()}`, {
         cache: 'no-store',
       });
       if (!res.ok) return;
-      const data = (await res.json()) as { version?: string };
-      if (!data.version) return;
+      const data = (await res.json()) as { version?: string; buildId?: string };
+      const remoteBuild = data.buildId || data.version;
+      if (!remoteBuild) return;
 
-      let cached: string | null = null;
-      try {
-        cached = localStorage.getItem(VERSION_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-
-      if (!cached) {
+      // Sync latest version marker when running up-to-date build
+      if (CURRENT_BUILD_ID === 'dev' || remoteBuild === CURRENT_BUILD_ID) {
         try {
-          localStorage.setItem(VERSION_STORAGE_KEY, data.version);
+          localStorage.setItem(VERSION_STORAGE_KEY, remoteBuild);
         } catch {
           // ignore
         }
         return;
       }
 
-      if (cached !== data.version) {
-        setRemoteVersion(data.version);
-        setUpdateAvailable(true);
+      // Trigger SW update check in parallel
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.update().catch(() => {}))))
+          .catch(() => {});
       }
+
+      setRemoteVersion(remoteBuild);
+
+      let alreadyReloadedForBuild = false;
+      try {
+        alreadyReloadedForBuild =
+          sessionStorage.getItem(RELOAD_GUARD_KEY) === remoteBuild;
+      } catch {
+        // ignore
+      }
+
+      if (canAutoReloadRef.current && !alreadyReloadedForBuild) {
+        await applyUpdate(remoteBuild);
+        return;
+      }
+
+      setUpdateAvailable(true);
     } catch {
       // Offline or unavailable; fail silently
     }
-  }, []);
+  }, [applyUpdate]);
 
   useEffect(() => {
     void checkForUpdate();
@@ -144,31 +265,64 @@ export function useAutoUpdater() {
         void checkForUpdate();
       }
     };
+    const handleOnline = () => {
+      void checkForUpdate();
+    };
+    const handleSwUpdate = () => {
+      if (CURRENT_BUILD_ID === 'dev') return;
+      void checkForUpdate().then(() => {
+        if (canAutoReloadRef.current && !reloadingRef.current) {
+          let guard: string | null = null;
+          try {
+            guard = sessionStorage.getItem(RELOAD_GUARD_KEY);
+          } catch {
+            // ignore
+          }
+          if (guard !== 'sw-controller') {
+            try {
+              sessionStorage.setItem(RELOAD_GUARD_KEY, 'sw-controller');
+            } catch {
+              // ignore
+            }
+            void applyUpdate();
+          }
+        } else {
+          setUpdateAvailable(true);
+        }
+      });
+    };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener(SW_UPDATE_EVENT, handleSwUpdate);
+    const intervalId = window.setInterval(() => {
+      void checkForUpdate();
+    }, UPDATE_POLL_INTERVAL_MS);
+
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener(SW_UPDATE_EVENT, handleSwUpdate);
+      window.clearInterval(intervalId);
     };
-  }, [checkForUpdate]);
+  }, [applyUpdate, checkForUpdate]);
 
-  const applyUpdate = useCallback(async () => {
+  // If an update was detected mid-game and the player returns to the idle Menu, auto-apply it
+  useEffect(() => {
+    if (!canAutoReload || !updateAvailable || reloadingRef.current) return;
+    let alreadyReloaded = false;
     try {
-      if (remoteVersion) {
-        localStorage.setItem(VERSION_STORAGE_KEY, remoteVersion);
-      }
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
-      }
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.update()));
-      }
+      const guard = sessionStorage.getItem(RELOAD_GUARD_KEY);
+      alreadyReloaded = Boolean(
+        guard && (guard === remoteVersion || guard === 'sw-controller')
+      );
     } catch {
-      // ignore cleanup failures
+      // ignore
     }
-    window.location.reload();
-  }, [remoteVersion]);
+    if (!alreadyReloaded) {
+      void applyUpdate(remoteVersion ?? undefined);
+    }
+  }, [applyUpdate, canAutoReload, remoteVersion, updateAvailable]);
 
   return { updateAvailable, applyUpdate };
 }

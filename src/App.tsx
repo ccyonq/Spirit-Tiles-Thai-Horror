@@ -18,6 +18,9 @@ import {
   Sparkles,
   Clock,
   Flame,
+  Snowflake,
+  Shield,
+  Skull,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -113,7 +116,13 @@ interface ShockwaveRing {
   color: string;
 }
 
+interface TimeGainPopup {
+  id: string;
+  text: string;
+}
+
 const COMBO_WINDOW_MS = 4000;
+const BOSS_FREEZE_DURATION_MS = 4000;
 const SHRINE_BACKDROP_URL = './src/assets/images/shrine_midnight_backdrop_1796308456814.jpg';
 
 export default function App() {
@@ -140,15 +149,17 @@ export default function App() {
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
 
-  // === PWA Hooks ===
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
-  const isOnline = useOnlineStatus();
-  const { updateAvailable, applyUpdate } = useAutoUpdater();
-  const firebaseReady = isFirebaseAvailable();
-
   // === Core Game State ===
   const [screen, setScreen] = useState<ScreenState>('MENU');
   const [gameOverReason, setGameOverReason] = useState<'tray' | 'timeout'>('tray');
+
+  // === PWA Hooks ===
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const isOnline = useOnlineStatus();
+  const { updateAvailable, applyUpdate } = useAutoUpdater({
+    canAutoReload: screen === 'MENU' && !settingsOpen && !leaderboardOpen && !howToPlayOpen,
+  });
+  const firebaseReady = isFirebaseAvailable();
   const [levelData, setLevelData] = useState<GeneratedLevel>(() =>
     generateSolvableLevel(progress.currentLevel)
   );
@@ -173,7 +184,11 @@ export default function App() {
   const [maxCombo, setMaxCombo] = useState<number>(1);
   const [isShaking, setIsShaking] = useState(false);
   const [isSwirling, setIsSwirling] = useState(false);
-  const [mechanicBanner, setMechanicBanner] = useState<string | null>(null);
+  const [isEnteringBoard, setIsEnteringBoard] = useState(false);
+  const [mechanicBanner, setMechanicBanner] = useState<'saiSin' | 'shadow' | 'boss' | null>(null);
+  const [bossFreezeRemainingMs, setBossFreezeRemainingMs] = useState<number>(0);
+  const [freezeSnapKey, setFreezeSnapKey] = useState<number>(0);
+  const [timeGainPopups, setTimeGainPopups] = useState<TimeGainPopup[]>([]);
 
   // Refs for accurate flight geometry, combo timer & board responsive sizing
   const boardStageRef = useRef<HTMLDivElement | null>(null);
@@ -185,6 +200,9 @@ export default function App() {
   const lastMatchTimeRef = useRef(0);
   const comboExpireTimerRef = useRef<number | null>(null);
   const matchTimerRef = useRef<number | null>(null);
+  const bannerTimerRef = useRef<number | null>(null);
+  const boardEnterTimerRef = useRef<number | null>(null);
+  const bossFreezeRef = useRef<number>(0);
   const matchingInProgressRef = useRef(false);
   const lastWholeSecRef = useRef<number>(levelData.config.timeLimitSec);
   const warningPlayedRef = useRef<boolean>(false);
@@ -203,6 +221,14 @@ export default function App() {
       if (comboExpireTimerRef.current !== null) {
         clearTimeout(comboExpireTimerRef.current);
         comboExpireTimerRef.current = null;
+      }
+      if (bannerTimerRef.current !== null) {
+        clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = null;
+      }
+      if (boardEnterTimerRef.current !== null) {
+        clearTimeout(boardEnterTimerRef.current);
+        boardEnterTimerRef.current = null;
       }
       matchingInProgressRef.current = false;
     };
@@ -311,6 +337,14 @@ export default function App() {
       clearTimeout(comboExpireTimerRef.current);
       comboExpireTimerRef.current = null;
     }
+    if (bannerTimerRef.current !== null) {
+      clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = null;
+    }
+    if (boardEnterTimerRef.current !== null) {
+      clearTimeout(boardEnterTimerRef.current);
+      boardEnterTimerRef.current = null;
+    }
     matchingInProgressRef.current = false;
     const generated = generateSolvableLevel(lvl);
     setLevelData(generated);
@@ -324,30 +358,66 @@ export default function App() {
     setParticles([]);
     setShockwaves([]);
     setCombos([]);
+    setTimeGainPopups([]);
     setActiveCombo(0);
     setComboAnimKey(0);
     setMaxCombo(1);
     setGameOverReason('tray');
     setTimeRemainingMs(generated.config.timeLimitSec * 1000);
+    bossFreezeRef.current = 0;
+    setBossFreezeRemainingMs(0);
+    setFreezeSnapKey(0);
     lastWholeSecRef.current = generated.config.timeLimitSec;
     warningPlayedRef.current = false;
     comboCountRef.current = 0;
     lastMatchTimeRef.current = 0;
     setScreen('PLAYING');
 
-    // Brief contextual mechanic tip on Level 6 (Sai Sin) and Level 11 (Shadow)
-    if (lvl === 6) {
+    setIsEnteringBoard(true);
+    boardEnterTimerRef.current = window.setTimeout(() => {
+      boardEnterTimerRef.current = null;
+      setIsEnteringBoard(false);
+    }, 450);
+
+    // Contextual mechanic / Boss intro banner
+    if (generated.config.isBoss) {
+      audioEngine.playBossIntro();
+      triggerHaptic('danger');
+      setMechanicBanner('boss');
+      bannerTimerRef.current = window.setTimeout(() => {
+        bannerTimerRef.current = null;
+        setMechanicBanner(null);
+      }, 5400);
+    } else if (lvl === 6) {
       setMechanicBanner('saiSin');
-      setTimeout(() => setMechanicBanner(null), 4600);
+      bannerTimerRef.current = window.setTimeout(() => {
+        bannerTimerRef.current = null;
+        setMechanicBanner(null);
+      }, 4600);
     } else if (lvl === 11) {
       setMechanicBanner('shadow');
-      setTimeout(() => setMechanicBanner(null), 4600);
+      bannerTimerRef.current = window.setTimeout(() => {
+        bannerTimerRef.current = null;
+        setMechanicBanner(null);
+      }, 4600);
     } else {
       setMechanicBanner(null);
     }
   }, []);
 
-  // === Ritual Countdown Timer Loop (pauses cleanly when modals are open) ===
+  // === Boss Defeat Penalty: Throw player back 5 levels ===
+  const applyBossDefeatSetback = useCallback(
+    (failedLevel: number) => {
+      const targetLevel = Math.max(1, failedLevel - 5);
+      commitProgress((prev) => ({
+        ...prev,
+        currentLevel: targetLevel,
+      }));
+    },
+    [commitProgress]
+  );
+
+  // === Ritual Countdown Timer Loop (with Boss Drain & Combo Freeze Shield) ===
   const isTimerPaused =
     screen !== 'PLAYING' || settingsOpen || howToPlayOpen || leaderboardOpen || iosGuideOpen;
 
@@ -360,9 +430,24 @@ export default function App() {
       const dt = Math.min(250, Math.max(0, now - lastTick));
       lastTick = now;
 
+      let drainFactor = 1.0;
+      if (levelData.config.isBoss) {
+        if (bossFreezeRef.current > 0) {
+          // First 1.0s of combo freeze halts the clock completely; remaining 3.0s blocks Boss drain
+          drainFactor = bossFreezeRef.current > BOSS_FREEZE_DURATION_MS - 1000 ? 0 : 1.0;
+          const nextFreeze = Math.max(0, bossFreezeRef.current - dt);
+          bossFreezeRef.current = nextFreeze;
+          setBossFreezeRemainingMs(nextFreeze);
+        } else {
+          drainFactor = levelData.config.bossDrainMultiplier;
+        }
+      }
+
+      const effectiveDt = dt * drainFactor;
+
       setTimeRemainingMs((prev) => {
         if (prev <= 0) return 0;
-        const next = Math.max(0, prev - dt);
+        const next = Math.max(0, prev - effectiveDt);
         const wholeSec = Math.ceil(next / 1000);
 
         if (wholeSec < lastWholeSecRef.current) {
@@ -388,7 +473,12 @@ export default function App() {
     }, 80);
 
     return () => window.clearInterval(intervalId);
-  }, [isTimerPaused, levelData.config.timeLimitSec]);
+  }, [
+    isTimerPaused,
+    levelData.config.bossDrainMultiplier,
+    levelData.config.isBoss,
+    levelData.config.timeLimitSec,
+  ]);
 
   // Trigger Timeout Game Over immediately when countdown reaches 0
   useEffect(() => {
@@ -396,10 +486,21 @@ export default function App() {
     if (timeRemainingMs <= 0) {
       setGameOverReason('timeout');
       setScreen('GAME_OVER');
-      audioEngine.playTimeout();
+      if (levelData.config.isBoss) {
+        applyBossDefeatSetback(levelData.config.level);
+        audioEngine.playBossPenalty();
+      } else {
+        audioEngine.playTimeout();
+      }
       triggerHaptic('danger');
     }
-  }, [screen, timeRemainingMs]);
+  }, [
+    applyBossDefeatSetback,
+    levelData.config.isBoss,
+    levelData.config.level,
+    screen,
+    timeRemainingMs,
+  ]);
 
   // === Particle, Shockwave & Floating Combo Spawners ===
   const spawnMatchBurst = useCallback(
@@ -490,8 +591,18 @@ export default function App() {
   const triggerVictory = useCallback(
     (clearedLevel: number, isBoss: boolean) => {
       setScreen('VICTORY');
-      audioEngine.playVictory();
+      audioEngine.playVictory(isBoss);
       triggerHaptic('match');
+
+      if (boardStageRef.current) {
+        const rect = boardStageRef.current.getBoundingClientRect();
+        spawnMatchBurst(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+          isBoss ? 'lantern' : 'lotus',
+          isBoss ? 5 : 3
+        );
+      }
 
       const dict = i18n[lang];
       const nextLevelNum = clearedLevel + 1;
@@ -529,7 +640,7 @@ export default function App() {
         thirdEyeCount: Math.min(999, prev.thirdEyeCount + addThirdEye),
       }));
     },
-    [commitProgress, lang]
+    [commitProgress, lang, spawnMatchBurst]
   );
 
   // === Reactive Match-3 & Loss Evaluator (Race-condition free even on rapid multi-taps!) ===
@@ -577,6 +688,35 @@ export default function App() {
       audioEngine.playMatchCombo(comboNum);
       triggerHaptic('match');
 
+      // Boss Stage Counter-Mechanics: restore time on Match-3, freeze Boss drain on fast Combo (x2+)
+      if (levelData.config.isBoss && levelData.config.matchTimeBonusSec > 0) {
+        const bonusSec = levelData.config.matchTimeBonusSec;
+        const maxMs = levelData.config.timeLimitSec * 1000;
+        setTimeRemainingMs((prev) => {
+          const updated = Math.min(maxMs, prev + Math.round(bonusSec * 1000));
+          const updatedSec = Math.ceil(updated / 1000);
+          lastWholeSecRef.current = updatedSec;
+          if (updatedSec > 15) warningPlayedRef.current = false;
+          return updated;
+        });
+
+        const popupId = `tg_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        setTimeGainPopups((prev) => [...prev, { id: popupId, text: `+${bonusSec.toFixed(1)}s` }]);
+        window.setTimeout(() => {
+          setTimeGainPopups((prev) => prev.filter((p) => p.id !== popupId));
+        }, 1050);
+
+        audioEngine.playTimeGain();
+
+        if (comboNum >= 2) {
+          bossFreezeRef.current = BOSS_FREEZE_DURATION_MS;
+          setBossFreezeRemainingMs(BOSS_FREEZE_DURATION_MS);
+          setFreezeSnapKey((k) => k + 1);
+          audioEngine.playBossFreeze();
+          triggerHaptic('unlock');
+        }
+      }
+
       // Locate center of middle matched tray slot for burst particles
       const midSlotIdx = match.indices[1];
       const slotEl = traySlotRefs.current[midSlotIdx];
@@ -607,14 +747,22 @@ export default function App() {
     if (tray.length >= MAX_TRAY_SLOTS && flyingTiles.length === 0) {
       setGameOverReason('tray');
       setScreen('GAME_OVER');
-      audioEngine.playGameOver();
+      if (levelData.config.isBoss) {
+        applyBossDefeatSetback(levelData.config.level);
+        audioEngine.playBossPenalty();
+      } else {
+        audioEngine.playGameOver();
+      }
       triggerHaptic('danger');
     }
   }, [
+    applyBossDefeatSetback,
     boardTiles.length,
     flyingTiles,
     levelData.config.isBoss,
     levelData.config.level,
+    levelData.config.matchTimeBonusSec,
+    levelData.config.timeLimitSec,
     matchingIds.size,
     screen,
     spawnMatchBurst,
@@ -734,12 +882,27 @@ export default function App() {
     setTray((prev) => prev.filter((item) => item.id !== tileToReturn.id));
     setMoveHistory((prev) => prev.filter((id) => id !== tileToReturn.id));
     setBoardTiles((prev) => [...prev, { ...tileToReturn.originTile, revealed: true }]);
+    const rescuedBoss = screen === 'GAME_OVER' && levelData.config.isBoss;
     if (screen === 'GAME_OVER') {
       setScreen('PLAYING');
     }
 
-    commitProgress((p) => ({ ...p, rewindCount: Math.max(0, p.rewindCount - 1) }));
-  }, [commitProgress, flyingTiles.length, matchingIds.size, moveHistory, progress.rewindCount, screen, tray]);
+    commitProgress((p) => ({
+      ...p,
+      currentLevel: rescuedBoss ? levelData.config.level : p.currentLevel,
+      rewindCount: Math.max(0, p.rewindCount - 1),
+    }));
+  }, [
+    commitProgress,
+    flyingTiles.length,
+    levelData.config.isBoss,
+    levelData.config.level,
+    matchingIds.size,
+    moveHistory,
+    progress.rewindCount,
+    screen,
+    tray,
+  ]);
 
   // === Power-Up 2: Spirit Wind (Shuffle) ===
   const handleShuffle = useCallback(() => {
@@ -794,15 +957,22 @@ export default function App() {
     setBoardTiles(updatedBoard);
     setTray((prev) => prev.filter((item) => !removedTraySet.has(item.id)));
     setMoveHistory((prev) => prev.filter((id) => !removedTraySet.has(id)));
+    const rescuedBoss = screen === 'GAME_OVER' && levelData.config.isBoss;
     if (screen === 'GAME_OVER') {
       setScreen('PLAYING');
     }
 
-    commitProgress((p) => ({ ...p, thirdEyeCount: Math.max(0, p.thirdEyeCount - 1) }));
+    commitProgress((p) => ({
+      ...p,
+      currentLevel: rescuedBoss ? levelData.config.level : p.currentLevel,
+      thirdEyeCount: Math.max(0, p.thirdEyeCount - 1),
+    }));
   }, [
     boardTiles,
     commitProgress,
     flyingTiles.length,
+    levelData.config.isBoss,
+    levelData.config.level,
     matchingIds.size,
     progress.thirdEyeCount,
     screen,
@@ -963,6 +1133,15 @@ export default function App() {
               className="absolute inset-0 animate-timer-vignette"
               style={{
                 boxShadow: 'inset 0 0 72px rgba(220, 38, 38, 0.55)',
+              }}
+            />
+          )}
+          {/* Boss Freeze Protective Frost Edge Glow */}
+          {screen === 'PLAYING' && levelData.config.isBoss && bossFreezeRemainingMs > 0 && (
+            <div
+              className="absolute inset-0 pointer-events-none transition-opacity duration-200"
+              style={{
+                boxShadow: 'inset 0 0 58px rgba(34, 211, 238, 0.34)',
               }}
             />
           )}
@@ -1209,58 +1388,117 @@ export default function App() {
             </header>
 
             {/* === RITUAL TIMER BAR & LIVE COMBO STREAK HUD === */}
-            <div className="px-3 pt-0.5 pb-1 flex items-center gap-2.5 shrink-0">
-              {/* Countdown Timer + Smooth GPU Candle Progress */}
+            <div className="relative px-3 pt-0.5 pb-1 flex items-center gap-2.5 shrink-0">
+              {/* Countdown Timer + Boss Drain / Freeze Ward Progress */}
               <div
-                className={`flex-1 flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-colors ${
-                  isTimerCritical
-                    ? 'bg-red-950/65 border-red-500/70 shadow-[0_0_18px_rgba(220,38,38,0.28)]'
-                    : isTimerWarn
-                      ? 'bg-amber-950/45 border-amber-500/50'
-                      : 'bg-stone-950/80 border-stone-800/90'
+                key={freezeSnapKey}
+                className={`relative flex-1 flex flex-col gap-1 px-3 py-1.5 rounded-xl border transition-colors ${
+                  levelData.config.isBoss && bossFreezeRemainingMs > 0
+                    ? 'bg-cyan-950/75 border-cyan-300/75 shadow-[0_0_20px_rgba(34,211,238,0.34)] animate-freeze-snap'
+                    : isTimerCritical
+                      ? 'bg-red-950/65 border-red-500/70 shadow-[0_0_18px_rgba(220,38,38,0.28)]'
+                      : levelData.config.isBoss
+                        ? 'bg-[#210d1b]/90 border-rose-500/55 shadow-[0_0_16px_rgba(225,29,72,0.22)]'
+                        : isTimerWarn
+                          ? 'bg-amber-950/45 border-amber-500/50'
+                          : 'bg-stone-950/80 border-stone-800/90'
                 }`}
               >
-                <div
-                  className={`flex items-center gap-1.5 shrink-0 font-mono text-xs font-bold tabular-nums ${
-                    isTimerCritical
-                      ? 'text-red-300 animate-timer-critical'
-                      : isTimerWarn
-                        ? 'text-amber-300'
-                        : 'text-stone-100'
-                  }`}
-                >
-                  <Clock
-                    className={`w-3.5 h-3.5 ${
-                      isTimerCritical
-                        ? 'text-red-400'
-                        : isTimerWarn
-                          ? 'text-amber-400'
-                          : 'text-cyan-300'
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`flex items-center gap-1.5 shrink-0 font-mono text-xs font-bold tabular-nums ${
+                      levelData.config.isBoss && bossFreezeRemainingMs > 0
+                        ? 'text-cyan-200'
+                        : isTimerCritical
+                          ? 'text-red-300 animate-timer-critical'
+                          : isTimerWarn
+                            ? 'text-amber-300'
+                            : 'text-stone-100'
                     }`}
-                  />
-                  <span>{formattedTimer}</span>
-                  {isTimerCritical && (
-                    <span className="text-[10px] font-sans font-bold text-red-300 ml-0.5 whitespace-nowrap">
-                      {t.timeUrgent}
-                    </span>
-                  )}
+                  >
+                    {levelData.config.isBoss && bossFreezeRemainingMs > 0 ? (
+                      <Snowflake className="w-3.5 h-3.5 text-cyan-300" />
+                    ) : levelData.config.isBoss ? (
+                      <Skull className="w-3.5 h-3.5 text-rose-400 animate-boss-drain" />
+                    ) : (
+                      <Clock
+                        className={`w-3.5 h-3.5 ${
+                          isTimerCritical
+                            ? 'text-red-400'
+                            : isTimerWarn
+                              ? 'text-amber-400'
+                              : 'text-cyan-300'
+                        }`}
+                      />
+                    )}
+                    <span>{formattedTimer}</span>
+                    {isTimerCritical && !(levelData.config.isBoss && bossFreezeRemainingMs > 0) && (
+                      <span className="text-[10px] font-sans font-bold text-red-300 ml-0.5 whitespace-nowrap">
+                        {t.timeUrgent}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 h-2 rounded-full bg-stone-900/95 overflow-hidden border border-white/5 relative">
+                    <div
+                      className={`h-full w-full rounded-full transition-colors duration-200 ${
+                        levelData.config.isBoss && bossFreezeRemainingMs > 0
+                          ? 'bg-gradient-to-r from-cyan-300 via-sky-200 to-teal-300 shadow-[0_0_12px_rgba(34,211,238,0.85)]'
+                          : isTimerCritical
+                            ? 'bg-gradient-to-r from-red-600 to-rose-400 shadow-[0_0_10px_rgba(239,68,68,0.8)]'
+                            : levelData.config.isBoss
+                              ? 'bg-gradient-to-r from-rose-600 via-fuchsia-500 to-amber-400 animate-boss-drain'
+                              : isTimerWarn
+                                ? 'bg-gradient-to-r from-amber-600 to-yellow-400'
+                                : 'bg-gradient-to-r from-cyan-500 via-teal-400 to-amber-300'
+                      }`}
+                      style={{
+                        transformOrigin: 'left center',
+                        transform: `scaleX(${timerRatio})`,
+                      }}
+                    />
+                  </div>
                 </div>
 
-                <div className="flex-1 h-2 rounded-full bg-stone-900/95 overflow-hidden border border-white/5">
-                  <div
-                    className={`h-full w-full rounded-full transition-colors duration-200 ${
-                      isTimerCritical
-                        ? 'bg-gradient-to-r from-red-600 to-rose-400 shadow-[0_0_10px_rgba(239,68,68,0.8)]'
-                        : isTimerWarn
-                          ? 'bg-gradient-to-r from-amber-600 to-yellow-400'
-                          : 'bg-gradient-to-r from-cyan-500 via-teal-400 to-amber-300'
-                    }`}
-                    style={{
-                      transformOrigin: 'left center',
-                      transform: `scaleX(${timerRatio})`,
-                    }}
-                  />
-                </div>
+                {/* Boss Curse Drain vs. Combo Freeze Ward Sub-Row */}
+                {levelData.config.isBoss && (
+                  <div className="flex items-center justify-between gap-2 text-[10px] leading-none tabular-nums">
+                    {bossFreezeRemainingMs > 0 ? (
+                      <>
+                        <span className="flex items-center gap-1 font-bold text-cyan-200 whitespace-nowrap">
+                          <Shield className="w-3 h-3 text-cyan-300" />
+                          <span>
+                            {t.bossFrozenLabel} · {t.bossProtectedTag}
+                          </span>
+                        </span>
+                        <span className="font-mono font-bold text-cyan-300">
+                          {(bossFreezeRemainingMs / 1000).toFixed(1)}s
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="flex items-center gap-1 font-semibold text-rose-300 whitespace-nowrap">
+                          <span>
+                            {t.bossDrainLabel} x{levelData.config.bossDrainMultiplier}
+                          </span>
+                        </span>
+                        <span className="text-stone-400 whitespace-nowrap">
+                          +{levelData.config.matchTimeBonusSec.toFixed(1)}s / Match
+                        </span>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Floating +Time Restored Popups */}
+                {timeGainPopups.map((tg) => (
+                  <span
+                    key={tg.id}
+                    className="pointer-events-none absolute -top-3 right-2 font-mono text-xs font-extrabold text-emerald-300 drop-shadow-[0_2px_8px_rgba(16,185,129,0.9)] animate-time-gain"
+                  >
+                    {tg.text}
+                  </span>
+                ))}
               </div>
 
               {/* Live Fast-Match Combo Streak Meter (x1, x2, x3...) */}
@@ -1322,13 +1560,32 @@ export default function App() {
 
             {/* Optional Boss or New Mechanic Notice Banner */}
             {mechanicBanner && (
-              <div className="mx-3 mt-0.5 px-3 py-2 rounded-xl bg-[#181426]/95 border border-amber-400/35 text-xs text-stone-200 flex items-center justify-between gap-2 animate-fade-in">
+              <div
+                className={`mx-3 mt-0.5 px-3 py-2 rounded-xl border text-xs text-stone-200 flex items-center justify-between gap-2 ${
+                  mechanicBanner === 'boss'
+                    ? 'bg-red-950/85 border-rose-400/55 shadow-[0_0_24px_rgba(225,29,72,0.28)] animate-boss-slam'
+                    : 'bg-[#181426]/95 border-amber-400/35 animate-fade-in'
+                }`}
+              >
                 <div>
-                  <span className="font-bold text-amber-300 mr-1.5">
-                    {mechanicBanner === 'saiSin' ? t.saiSinTitle : t.shadowTitle}:
+                  <span
+                    className={`font-bold mr-1.5 ${
+                      mechanicBanner === 'boss' ? 'text-rose-300' : 'text-amber-300'
+                    }`}
+                  >
+                    {mechanicBanner === 'boss'
+                      ? `${t.bossLevel} (${t.level} ${levelData.config.level})`
+                      : mechanicBanner === 'saiSin'
+                        ? t.saiSinTitle
+                        : t.shadowTitle}
+                    :
                   </span>
-                  <span className="text-stone-300">
-                    {mechanicBanner === 'saiSin' ? t.saiSinDesc : t.shadowDesc}
+                  <span className="text-stone-200">
+                    {mechanicBanner === 'boss'
+                      ? t.bossIntroTip
+                      : mechanicBanner === 'saiSin'
+                        ? t.saiSinDesc
+                        : t.shadowDesc}
                   </span>
                 </div>
               </div>
@@ -1367,7 +1624,9 @@ export default function App() {
                         playable
                           ? 'cursor-pointer active:scale-95 hover:brightness-110'
                           : 'cursor-default'
-                      } ${isRevealing ? 'animate-shadow-unveil' : ''}`}
+                      } ${isRevealing ? 'animate-shadow-unveil' : ''} ${
+                        isEnteringBoard ? 'animate-tile-enter' : ''
+                      }`}
                       style={{
                         width: `${tilePx - 3}px`,
                         height: `${tilePx + 2}px`,
@@ -1735,12 +1994,21 @@ export default function App() {
           <GameOverModal
             lang={lang}
             reason={gameOverReason}
+            level={levelData.config.level}
+            isBoss={levelData.config.isBoss}
+            fallbackLevel={Math.max(1, levelData.config.level - 5)}
             rewindCount={progress.rewindCount}
             thirdEyeCount={progress.thirdEyeCount}
             canThirdEye={canUseThirdEye}
             onRescueRewind={handleRewind}
             onRescueThirdEye={handleThirdEye}
-            onRetry={() => startLevel(levelData.config.level)}
+            onRetry={() =>
+              startLevel(
+                levelData.config.isBoss
+                  ? Math.max(1, levelData.config.level - 5)
+                  : levelData.config.level
+              )
+            }
             onMenu={() => setScreen('MENU')}
           />
         )}

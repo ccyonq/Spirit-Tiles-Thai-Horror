@@ -147,6 +147,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 interface GameOverModalProps {
   lang: Lang;
   reason: 'tray' | 'timeout';
+  level: number;
+  isBoss: boolean;
+  fallbackLevel: number;
   rewindCount: number;
   thirdEyeCount: number;
   canThirdEye: boolean;
@@ -159,6 +162,9 @@ interface GameOverModalProps {
 export const GameOverModal: React.FC<GameOverModalProps> = ({
   lang,
   reason,
+  level,
+  isBoss,
+  fallbackLevel,
   rewindCount,
   thirdEyeCount,
   canThirdEye,
@@ -169,6 +175,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 }) => {
   const t = i18n[lang];
   const isTimeout = reason === 'timeout';
+  const penaltyCopy = t.bossPenaltyDesc
+    .replace('{from}', String(level))
+    .replace('{to}', String(fallbackLevel));
 
   return (
     <ModalBackdrop>
@@ -180,9 +189,21 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         <h2 className="font-display text-2xl font-bold text-red-400 mb-1.5 text-balance">
           {isTimeout ? t.timeoutTitle : t.gameOverTitle}
         </h2>
-        <p className="text-sm text-stone-300 mb-5">
+        <p className="text-sm text-stone-300 mb-4">
           {isTimeout ? t.timeoutSub : t.gameOverSub}
         </p>
+
+        {isBoss && (
+          <div className="mb-5 p-3.5 rounded-xl bg-red-950/55 border border-red-500/45 text-left animate-penalty-drop">
+            <div className="flex items-center gap-2 text-xs font-bold text-red-300">
+              <Crown className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>{t.bossPenaltyTitle}</span>
+            </div>
+            <p className="mt-1 text-xs text-stone-200 leading-relaxed tabular-nums">
+              {penaltyCopy}
+            </p>
+          </div>
+        )}
 
         <div className="flex flex-col gap-2.5">
           {!isTimeout && thirdEyeCount > 0 && canThirdEye && (
@@ -215,7 +236,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             className="w-full min-h-[48px] rounded-xl bg-red-800 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" />
-            <span>{t.retry}</span>
+            <span>{isBoss ? `${t.fallBackToLevel} ${fallbackLevel}` : t.retry}</span>
           </button>
           <button
             type="button"
@@ -688,6 +709,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ lang, onClose })
           <li>{t.rule3}</li>
           <li>{t.rule4}</li>
           <li>{t.rule5}</li>
+          <li className="text-amber-200/95">{t.rule6}</li>
         </ol>
 
         <div className="pt-3 border-t border-stone-800 space-y-2.5 text-xs">

@@ -233,6 +233,98 @@
   }
 }
 
+@keyframes tileEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.84);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes timeGainFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.65);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.18);
+  }
+  75% {
+    opacity: 0.95;
+    transform: translate3d(0, -18px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scale(0.9);
+  }
+}
+
+@keyframes freezeSnap {
+  0% {
+    transform: scale(0.96);
+    filter: brightness(1.6);
+  }
+  45% {
+    transform: scale(1.025);
+    filter: brightness(1.25);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes bossDrainAura {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes bossIntroSlam {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.93);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes penaltyDrop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(1.08);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(-3px, 2px, 0) scale(1);
+  }
+  65% {
+    transform: translate3d(3px, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .animate-fade-in {
   animation: fadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -294,13 +386,41 @@
   animation: unbindFlash 320ms ease-out forwards;
 }
 
+.animate-tile-enter {
+  animation: tileEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.animate-time-gain {
+  animation: timeGainFloat 1050ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-freeze-snap {
+  animation: freezeSnap 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-boss-drain {
+  animation: bossDrainAura 950ms ease-in-out infinite;
+}
+
+.animate-boss-slam {
+  animation: bossIntroSlam 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-penalty-drop {
+  animation: penaltyDrop 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-micro-shake,
   .animate-spirit-swirl,
   .animate-danger-pulse,
   .animate-timer-critical,
   .animate-timer-vignette,
-  .animate-combo-pop {
+  .animate-combo-pop,
+  .animate-boss-drain,
+  .animate-freeze-snap,
+  .animate-tile-enter,
+  .animate-penalty-drop {
     animation: none;
   }
 }

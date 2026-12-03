@@ -628,26 +628,186 @@ class SpiritAudioEngine {
     }
   }
 
-  /** Victory eerie golden temple chime arpeggio */
-  public playVictory(): void {
+  /** Victory eerie golden temple chime arpeggio (extra grand on Boss clears) */
+  public playVictory(isBoss: boolean = false): void {
     this.unlock();
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
-    const notes = [440, 523.25, 659.25, 880];
+    const notes = isBoss
+      ? [293.66, 440, 523.25, 659.25, 880, 1046.5]
+      : [440, 523.25, 659.25, 880];
     notes.forEach((freq, idx) => {
       if (!this.ctx || !this.sfxGain) return;
-      const t = now + idx * 0.11;
+      const t = now + idx * 0.095;
       const osc = this.ctx.createOscillator();
       const env = this.ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, t);
       env.gain.setValueAtTime(0.001, t);
-      env.gain.linearRampToValueAtTime(0.32, t + 0.02);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+      env.gain.linearRampToValueAtTime(isBoss ? 0.36 : 0.32, t + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
       osc.connect(env);
       env.connect(this.sfxGain);
       osc.start(t);
-      osc.stop(t + 1.15);
+      osc.stop(t + 1.3);
+    });
+
+    if (isBoss) {
+      // Deep triumphant temple gong under the fanfare
+      const gong = this.ctx.createOscillator();
+      const gEnv = this.ctx.createGain();
+      gong.type = 'sine';
+      gong.frequency.setValueAtTime(146.83, now);
+      gong.frequency.exponentialRampToValueAtTime(144.0, now + 1.8);
+      gEnv.gain.setValueAtTime(0.001, now);
+      gEnv.gain.linearRampToValueAtTime(0.4, now + 0.02);
+      gEnv.gain.exponentialRampToValueAtTime(0.0001, now + 1.85);
+      gong.connect(gEnv);
+      gEnv.connect(this.sfxGain);
+      gong.start(now);
+      gong.stop(now + 1.9);
+    }
+  }
+
+  /** Dramatic ominous temple gong & spectral rise on entering a Boss stage */
+  public playBossIntro(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    // Deep taiko / cursed gong strike
+    const sub = this.ctx.createOscillator();
+    const subEnv = this.ctx.createGain();
+    sub.type = 'sawtooth';
+    sub.frequency.setValueAtTime(110, now);
+    sub.frequency.exponentialRampToValueAtTime(48, now + 0.85);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, now);
+    filter.frequency.exponentialRampToValueAtTime(130, now + 0.85);
+
+    subEnv.gain.setValueAtTime(0.001, now);
+    subEnv.gain.linearRampToValueAtTime(0.45, now + 0.02);
+    subEnv.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+
+    sub.connect(filter);
+    filter.connect(subEnv);
+    subEnv.connect(this.sfxGain);
+    sub.start(now);
+    sub.stop(now + 1.15);
+
+    // Eerie minor second / fifth warning bells
+    [293.66, 440.0, 466.16].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.12;
+      const bell = this.ctx.createOscillator();
+      const bEnv = this.ctx.createGain();
+      bell.type = 'triangle';
+      bell.frequency.setValueAtTime(freq, t);
+      bEnv.gain.setValueAtTime(0.001, t);
+      bEnv.gain.linearRampToValueAtTime(0.24, t + 0.015);
+      bEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      bell.connect(bEnv);
+      bEnv.connect(this.sfxGain);
+      bell.start(t);
+      bell.stop(t + 0.95);
+    });
+  }
+
+  /** Uplifting golden crystal chime when matching 3 tiles restores time on a Boss stage */
+  public playTimeGain(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    [659.25, 880.0, 1174.66].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.045;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.22, t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+  }
+
+  /** Crystalline frost barrier lock sound when fast combo freezes Boss timer reduction */
+  public playBossFreeze(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    // Shimmering high ice chimes
+    [1318.5, 1760.0, 2093.0, 2637.0].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.032;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.03, t + 0.24);
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.2, t + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.45);
+    });
+
+    // Crisp filtered frost hiss
+    const buf = this.createNoiseBuffer(0.32);
+    if (buf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(2400, now);
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.24, now + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+      src.connect(hp);
+      hp.connect(env);
+      env.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.32);
+    }
+  }
+
+  /** Heavy cursed slam when failing a Boss stage throws the player back 5 levels */
+  public playBossPenalty(): void {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    [220.0, 164.81, 110.0, 73.42].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = now + i * 0.1;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.78, t + 0.35);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 380;
+
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(0.22, t + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+
+      osc.connect(filter);
+      filter.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.48);
     });
   }
 

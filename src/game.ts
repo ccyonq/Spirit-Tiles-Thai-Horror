@@ -24,6 +24,9 @@ export interface LevelConfig {
   level: number;
   isBoss: boolean;
   isBreather: boolean;
+  bossTier: number;
+  bossDrainMultiplier: number;
+  matchTimeBonusSec: number;
   triplets: number;
   numTypes: number;
   maxLayers: number;
@@ -50,13 +53,14 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
-/** Sawtooth difficulty curve: ramp 4 levels, tense Boss every 5th level, brisk breather after */
+/** Sawtooth difficulty curve: ramp 9 levels, tense Boss every 10th level, brisk breather after */
 export function getLevelConfig(level: number): LevelConfig {
   const safeLevel = Math.max(1, Math.floor(level));
-  const isBoss = safeLevel % 5 === 0;
-  const isBreather = safeLevel > 5 && safeLevel % 5 === 1;
-  const cycle = Math.floor((safeLevel - 1) / 5); // 0 for 1..5, 1 for 6..10, ...
-  const step = (safeLevel - 1) % 5; // 0, 1, 2, 3, 4 (4 = Boss)
+  const isBoss = safeLevel % 10 === 0;
+  const isBreather = safeLevel > 10 && safeLevel % 10 === 1;
+  const bossTier = isBoss ? Math.floor(safeLevel / 10) : 0;
+  const cycle = Math.floor((safeLevel - 1) / 10); // 0 for 1..10, 1 for 11..20, ...
+  const step = (safeLevel - 1) % 10; // 0..8 normal ramp, 9 = Boss
 
   let triplets: number;
   let numTypes: number;
@@ -71,42 +75,42 @@ export function getLevelConfig(level: number): LevelConfig {
     numTypes = 6;
     maxLayers = 3;
   } else if (safeLevel === 3) {
-    triplets = 12; // 36 tiles
+    triplets = 11; // 33 tiles
     numTypes = 7;
     maxLayers = 3;
   } else if (safeLevel === 4) {
-    triplets = 15; // 45 tiles
+    triplets = 13; // 39 tiles
     numTypes = 8;
     maxLayers = 4;
   } else if (safeLevel === 5) {
-    triplets = 18; // 54 tiles (First Boss)
-    numTypes = 9;
+    triplets = 15; // 45 tiles
+    numTypes = 8;
     maxLayers = 4;
   } else if (isBreather) {
     // Brisk breather after a Curse Boss
-    triplets = Math.min(13 + cycle * 2, 22);
-    numTypes = Math.min(7 + Math.floor(cycle / 2), 10);
-    maxLayers = Math.min(3 + Math.floor(cycle / 2), 5);
+    triplets = Math.min(14 + cycle * 2, 23);
+    numTypes = Math.min(8 + Math.floor(cycle / 2), 11);
+    maxLayers = Math.min(4 + Math.floor(cycle / 2), 5);
   } else if (isBoss) {
-    // Tense Curse Boss every 5th level
-    triplets = Math.min(18 + cycle * 3, 30);
-    numTypes = Math.min(9 + cycle, ALL_TILE_TYPES.length);
-    maxLayers = Math.min(4 + Math.floor((cycle + 1) / 2), 6);
+    // Tense Curse Boss every 10th level
+    triplets = Math.min(20 + (bossTier - 1) * 3, 30);
+    numTypes = Math.min(9 + (bossTier - 1), ALL_TILE_TYPES.length);
+    maxLayers = Math.min(4 + Math.floor(bossTier / 2), 6);
   } else {
-    // Steps 1, 2, 3 ramp steadily toward next Boss
-    triplets = Math.min(13 + cycle * 2 + step * 2, 27);
+    // Steady ramp across steps 0..8 toward next Boss
+    triplets = Math.min(13 + cycle * 2 + step, 27);
     numTypes = Math.min(7 + Math.floor((cycle + step) / 2), ALL_TILE_TYPES.length);
-    maxLayers = Math.min(3 + Math.floor((cycle + step) / 2), 5);
+    maxLayers = Math.min(3 + Math.floor((cycle * 2 + step) / 4), 5);
   }
 
   const saiSinCount =
     safeLevel < 6
       ? 0
       : isBreather
-        ? Math.min(3 + cycle, 7)
+        ? Math.min(3 + cycle, 8)
         : isBoss
-          ? Math.min(7 + cycle * 2, 14)
-          : Math.min(4 + cycle + step, 10);
+          ? Math.min(8 + (bossTier - 1) * 2, 14)
+          : Math.min(3 + cycle + Math.floor(step * 0.75), 11);
 
   const shadowRatio =
     safeLevel < 11
@@ -114,26 +118,37 @@ export function getLevelConfig(level: number): LevelConfig {
       : isBreather
         ? 0.28
         : isBoss
-          ? Math.min(0.55 + cycle * 0.04, 0.72)
-          : Math.min(0.36 + step * 0.05, 0.55);
+          ? Math.min(0.5 + (bossTier - 1) * 0.05, 0.72)
+          : Math.min(0.32 + step * 0.03, 0.55);
 
-  // Challenging ritual countdown timer that scales tighter with level progression
+  // Boss accelerated timer drain & per-match-3 time recovery
+  const bossDrainMultiplier = isBoss
+    ? Math.min(1.78, Number((1.45 + (bossTier - 1) * 0.08).toFixed(2)))
+    : 1.0;
+
+  const matchTimeBonusSec = isBoss
+    ? Math.max(2.0, Number((2.8 - (bossTier - 1) * 0.2).toFixed(1)))
+    : 0;
+
+  // Challenging ritual countdown timer; bosses give tighter time at higher tiers while staying fair
   let timeLimitSec: number;
   if (safeLevel === 1) {
     timeLimitSec = 42;
   } else if (safeLevel === 2) {
     timeLimitSec = 54;
   } else if (safeLevel === 3) {
-    timeLimitSec = 66;
+    timeLimitSec = 64;
   } else if (safeLevel === 4) {
-    timeLimitSec = 78;
+    timeLimitSec = 74;
   } else if (safeLevel === 5) {
-    timeLimitSec = 85;
+    timeLimitSec = 82;
+  } else if (isBoss) {
+    // Starts at 78s on Lv 10, gradually tightens on higher bosses down to a fair 52s floor
+    timeLimitSec = Math.max(52, Math.round(50 + 28 * Math.pow(0.82, bossTier - 1)));
   } else {
-    const secPerTriplet = Math.max(3.1, 4.4 - cycle * 0.14);
+    const secPerTriplet = Math.max(3.2, 4.4 - cycle * 0.16);
     const mechBonus = (saiSinCount > 0 ? 6 : 0) + (shadowRatio > 0 ? 8 : 0);
-    const bossMod = isBoss ? -6 : 4;
-    timeLimitSec = Math.max(40, Math.min(150, Math.round(triplets * secPerTriplet + mechBonus + bossMod)));
+    timeLimitSec = Math.max(45, Math.min(150, Math.round(triplets * secPerTriplet + mechBonus + 4)));
   }
 
   const patterns = ['pagoda', 'cross', 'pillars', 'diamond', 'altar', 'crypt'];
@@ -143,6 +158,9 @@ export function getLevelConfig(level: number): LevelConfig {
     level: safeLevel,
     isBoss,
     isBreather,
+    bossTier,
+    bossDrainMultiplier,
+    matchTimeBonusSec,
     triplets,
     numTypes,
     maxLayers,

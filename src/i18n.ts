@@ -107,6 +107,7 @@ export interface TranslationDict {
   rule3: string;
   rule4: string;
   rule5: string;
+  rule6: string;
   // Timer & Combo
   timeLeft: string;
   timeUrgent: string;
@@ -119,6 +120,14 @@ export interface TranslationDict {
   comboBlazing: string;
   comboFurious: string;
   comboMythic: string;
+  // Boss mechanics
+  bossDrainLabel: string;
+  bossFrozenLabel: string;
+  bossProtectedTag: string;
+  bossIntroTip: string;
+  bossPenaltyTitle: string;
+  bossPenaltyDesc: string;
+  fallBackToLevel: string;
   // Danger
   dangerWarning: string;
   // Tile names
@@ -206,6 +215,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule3: 'From Level 6, Sai Sin threads bind tiles until an adjacent tile on the same layer is cleared.',
     rule4: 'From Level 11, Shadow tiles stay shrouded until exposed to the top layer.',
     rule5: 'Clear the board before the ritual timer runs out, and match fast to chain x1, x2, x3+ combos!',
+    rule6: 'Every 10th level is a Boss Stage that drains the timer faster. Match 3 to restore time, chain combos to freeze the boss drain, and beware: failing a boss throws you back 5 levels!',
     timeLeft: 'Timer',
     timeUrgent: 'Hurry!',
     timeoutTitle: 'Midnight Toll',
@@ -217,6 +227,13 @@ export const i18n: Record<Lang, TranslationDict> = {
     comboBlazing: 'BLAZING!',
     comboFurious: 'CURSE BREAKER!',
     comboMythic: 'SPIRIT OVERDRIVE!',
+    bossDrainLabel: 'Drain',
+    bossFrozenLabel: 'FROZEN',
+    bossProtectedTag: 'Ward Active',
+    bossIntroTip: 'Timer drains faster! Match 3 to regain time · Chain combos to freeze boss drain · Defeat throws back 5 levels.',
+    bossPenaltyTitle: 'Curse Setback (-5 Levels)',
+    bossPenaltyDesc: 'Defeated by the Boss Spirit. Thrown back from Level {from} to Level {to}.',
+    fallBackToLevel: 'Fall Back to Level',
     dangerWarning: 'Altar nearly full',
     tiles: {
       krasue: 'Krasue',
@@ -331,6 +348,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule3: 'ตั้งแต่ด่าน 6 ไพ่พันสายสิญจน์จะปลดล็อกเมื่อเคลียร์ไพ่ข้างเคียงในชั้นเดียวกัน',
     rule4: 'ตั้งแต่ด่าน 11 ไพ่เงามืดจะเปิดเผยหน้าไพ่เมื่อไม่มีไพ่ชั้นบนทับอยู่',
     rule5: 'เคลียร์ไพ่ให้หมดก่อนเวลาพิธีสิ้นสุด และจับคู่ให้ไวเพื่อสะสมคอมโบ x1, x2, x3+!',
+    rule6: 'ทุกๆ 10 ด่านจะเป็นด่านบอสที่ดูดเวลาเร็วขึ้น! จับคู่ 3 เพื่อฟื้นเวลา ทำคอมโบต่อเนื่องเพื่อแช่แข็งคำสาปบอส และหากแพ้บอสจะถูกย้อนกลับ 5 ด่าน!',
     timeLeft: 'เวลาพิธี',
     timeUrgent: 'เร่งมือ!',
     timeoutTitle: 'หมดเวลาพิธี',
@@ -342,6 +360,13 @@ export const i18n: Record<Lang, TranslationDict> = {
     comboBlazing: 'ต่อเนื่อง!',
     comboFurious: 'สะบั้นคำสาป!',
     comboMythic: 'เหนือวิญญาณ!',
+    bossDrainLabel: 'ดูดเวลา',
+    bossFrozenLabel: 'ผนึกแช่แข็ง',
+    bossProtectedTag: 'ป้องกันเวลา',
+    bossIntroTip: 'บอสดูดเวลาเร็วขึ้น! จับคู่ 3 ฟื้นเวลา · ทำคอมโบไวเพื่อแช่แข็งบอส · แพ้ถูกย้อนกลับ 5 ด่าน',
+    bossPenaltyTitle: 'คำสาปบอส (ย้อนกลับ 5 ด่าน)',
+    bossPenaltyDesc: 'พ่ายแพ้ต่อวิญญาณบอส ถูกสาปย้อนกลับจากด่าน {from} ไปยังด่าน {to}',
+    fallBackToLevel: 'กลับสู่ด่านที่',
     dangerWarning: 'แท่นบูชาใกล้เต็ม',
     tiles: {
       krasue: 'กระสือ',
@@ -383,8 +408,8 @@ export const i18n: Record<Lang, TranslationDict> = {
 
 export function getLevelDisplayName(level: number, lang: Lang): string {
   const dict = i18n[lang];
-  if (level % 5 === 0) {
-    const bossIndex = Math.floor(level / 5 - 1) % dict.bossNames.length;
+  if (level % 10 === 0) {
+    const bossIndex = Math.floor(level / 10 - 1) % dict.bossNames.length;
     return dict.bossNames[bossIndex];
   }
   const idx = (level - 1) % dict.levelNames.length;

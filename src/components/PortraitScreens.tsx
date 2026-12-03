@@ -13,6 +13,7 @@ import {
   Ghost,
   Gift,
   Heart,
+  Infinity as InfinityIcon,
   Lock,
   LogIn,
   LogOut,
@@ -305,12 +306,12 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2.5">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
         {isDaily ? (
           <button
             type="button"
             onClick={onOpenDailyRankings}
-            className="w-full min-h-[50px] rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-amber-500 text-white font-bold text-base shadow-[0_6px_24px_rgba(168,85,247,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-amber-500 text-white font-bold text-base shadow-[0_6px_24px_rgba(168,85,247,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
           >
             <Trophy className="w-4 h-4" />
             <span>{t.lbTabDaily}</span>
@@ -319,7 +320,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
           <button
             type="button"
             onClick={onNextLevel}
-            className="w-full min-h-[50px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-base shadow-[0_6px_24px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-base shadow-[0_6px_24px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
           >
             <span>
               {t.nextLevel} ({t.level} {level + 1})
@@ -335,7 +336,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         <button
           type="button"
           onClick={onMenu}
-          className="w-full min-h-[44px] rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer whitespace-nowrap"
+          className="w-full min-h-[42px] rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer whitespace-nowrap"
         >
           {t.menu}
         </button>
@@ -359,6 +360,8 @@ interface GameOverScreenProps {
   highPotionCount: number;
   onUsePotion: (itemId: 'potion' | 'highPotion') => void;
   onOpenInventory: () => void;
+  onOpenMarket: () => void;
+  onStartEndless: () => void;
   onRetry: () => void;
   onOpenChapters: () => void;
   onMenu: () => void;
@@ -378,6 +381,8 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
   highPotionCount,
   onUsePotion,
   onOpenInventory,
+  onOpenMarket,
+  onStartEndless,
   onRetry,
   onOpenChapters,
   onMenu,
@@ -401,109 +406,147 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
         icon={<AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />}
       />
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-5 py-8 flex flex-col items-center justify-center text-center">
-        <div className="mx-auto mb-4 w-16 h-16 rounded-2xl bg-red-950/70 border border-red-500/40 flex items-center justify-center text-red-400 shadow-[0_0_28px_rgba(220,38,38,0.3)] shrink-0">
-          {isTimeout ? <Clock className="w-8 h-8" /> : <AlertTriangle className="w-8 h-8" />}
-        </div>
-
-        <h2 className="font-display text-2xl font-bold text-red-400 mb-2 text-balance">
-          {isTimeout ? t.timeoutTitle : t.gameOverTitle}
-        </h2>
-        <p className="text-sm text-stone-300 mb-6 max-w-[320px] leading-relaxed">
-          {isTimeout ? t.timeoutSub : t.gameOverSub}
-        </p>
-
-        {/* Hearts Status Row */}
-        <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#14111e] border border-rose-500/25 flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
-              const filled = idx < hearts;
-              return (
-                <Heart
-                  key={idx}
-                  className={`w-4 h-4 ${
-                    filled ? 'text-rose-500 fill-rose-500' : 'text-stone-700'
-                  }`}
-                />
-              );
-            })}
-            <span className="font-semibold text-rose-300 ml-1 tabular-nums">
-              {heartLossCopy}
-            </span>
+      <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
+        <div className="my-auto w-full flex flex-col items-center">
+          <div className="mx-auto mb-3.5 w-14 h-14 rounded-2xl bg-red-950/70 border border-red-500/40 flex items-center justify-center text-red-400 shadow-[0_0_28px_rgba(220,38,38,0.3)] shrink-0">
+            {isTimeout ? <Clock className="w-7 h-7" /> : <AlertTriangle className="w-7 h-7" />}
           </div>
-          {hearts < MAX_HEARTS && nextHeartInMs > 0 && (
-            <span className="font-mono text-[11px] text-stone-400 tabular-nums whitespace-nowrap">
-              {formatRecoveryCountdown(nextHeartInMs)}
-            </span>
-          )}
-        </div>
 
-        {needsCoinsForRetry && !canAffordRetry && (
-          <div className="w-full mb-3 p-4 rounded-2xl bg-amber-950/45 border border-amber-500/40 text-left">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
-              <Coins className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>{t.notEnoughCoinsTitle}</span>
-            </div>
-            <p className="mt-1.5 text-xs text-stone-200 leading-relaxed tabular-nums">
-              {shortageCopy}
-            </p>
-          </div>
-        )}
+          <h2 className="font-display text-2xl font-bold text-red-400 mb-1.5 text-balance">
+            {isTimeout ? t.timeoutTitle : t.gameOverTitle}
+          </h2>
+          <p className="text-sm text-stone-300 mb-5 max-w-[320px] leading-relaxed">
+            {isTimeout ? t.timeoutSub : t.gameOverSub}
+          </p>
 
-        {!hasHeartsForRetry && (
-          <div className="w-full p-4 rounded-2xl bg-rose-950/45 border border-rose-500/40 text-left space-y-2">
-            <div className="flex items-center justify-between gap-2 text-xs font-bold text-rose-300">
-              <span>{t.outOfHeartsTitle}</span>
-              <span className="font-mono text-stone-200 tabular-nums">
-                {t.nextHeartIn} {formatRecoveryCountdown(nextHeartInMs)}
+          {/* Hearts Status Row */}
+          <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#14111e] border border-rose-500/25 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5">
+              {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
+                const filled = idx < hearts;
+                return (
+                  <Heart
+                    key={idx}
+                    className={`w-4 h-4 ${
+                      filled ? 'text-rose-500 fill-rose-500' : 'text-stone-700'
+                    }`}
+                  />
+                );
+              })}
+              <span className="font-semibold text-rose-300 ml-1 tabular-nums">
+                {heartLossCopy}
               </span>
             </div>
-            <p className="text-xs text-stone-300 leading-relaxed">{t.outOfHeartsDesc}</p>
+            {hearts < MAX_HEARTS && nextHeartInMs > 0 && (
+              <span className="font-mono text-[11px] text-stone-400 tabular-nums whitespace-nowrap">
+                {formatRecoveryCountdown(nextHeartInMs)}
+              </span>
+            )}
           </div>
-        )}
+
+          {needsCoinsForRetry && !canAffordRetry && (
+            <div className="w-full mb-3 p-4 rounded-2xl bg-amber-950/45 border border-amber-500/40 text-left">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                <Coins className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>{t.notEnoughCoinsTitle}</span>
+              </div>
+              <p className="mt-1.5 text-xs text-stone-200 leading-relaxed tabular-nums">
+                {shortageCopy}
+              </p>
+            </div>
+          )}
+
+          {!hasHeartsForRetry && (
+            <div className="w-full space-y-2.5 text-left">
+              <div className="w-full p-3.5 rounded-2xl bg-rose-950/45 border border-rose-500/40 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-rose-300">
+                  <span>{t.outOfHeartsTitle}</span>
+                  <span className="font-mono text-stone-200 tabular-nums">
+                    {t.nextHeartIn} {formatRecoveryCountdown(nextHeartInMs)}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-300 leading-relaxed">{t.outOfHeartsDesc}</p>
+              </div>
+
+              <div className="w-full p-3.5 rounded-2xl bg-amber-950/40 border border-amber-400/40 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
+                  <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span>{t.endlessTipTitle}</span>
+                </div>
+                <p className="text-xs text-stone-200 leading-relaxed">{t.endlessTipDesc}</p>
+              </div>
+            </div>
+          )}
+        </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2.5">
+      <footer className="shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
         {!hasHeartsForRetry ? (
           <>
-            {potionCount > 0 && (
-              <button
-                type="button"
-                onClick={() => onUsePotion('potion')}
-                className="w-full min-h-[48px] rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border-2 border-emerald-400/85 text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
-              >
-                <ItemIcon itemId="potion" className="w-5 h-5" />
-                <span>
-                  {t.usePotionBtn} ({potionCount})
-                </span>
-              </button>
-            )}
-            {highPotionCount > 0 && (
-              <button
-                type="button"
-                onClick={() => onUsePotion('highPotion')}
-                className="w-full min-h-[48px] rounded-xl bg-purple-950/75 hover:bg-purple-900/80 border-2 border-purple-400/90 text-purple-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
-              >
-                <ItemIcon itemId="highPotion" className="w-5 h-5" />
-                <span>
-                  {t.useHighPotionBtn} ({highPotionCount})
-                </span>
-              </button>
-            )}
             <button
               type="button"
-              onClick={onOpenInventory}
-              className="w-full min-h-[46px] rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+              onClick={onStartEndless}
+              className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 shadow-[0_6px_22px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
             >
-              <Package className="w-4 h-4 text-emerald-300" />
-              <span>{t.inventory}</span>
+              <InfinityIcon className="w-4 h-4 shrink-0" />
+              <span>{t.playEndlessBtn}</span>
             </button>
+            {(potionCount > 0 || highPotionCount > 0) && (
+              <div
+                className={
+                  potionCount > 0 && highPotionCount > 0 ? 'grid grid-cols-2 gap-2' : 'space-y-2'
+                }
+              >
+                {potionCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onUsePotion('potion')}
+                    className="w-full min-h-[42px] px-2 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border-2 border-emerald-400/85 text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                  >
+                    <ItemIcon itemId="potion" className="w-4 h-4 shrink-0" />
+                    <span className="truncate">
+                      {t.usePotionBtn} ({potionCount})
+                    </span>
+                  </button>
+                )}
+                {highPotionCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onUsePotion('highPotion')}
+                    className="w-full min-h-[42px] px-2 rounded-xl bg-purple-950/75 hover:bg-purple-900/80 border-2 border-purple-400/90 text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                  >
+                    <ItemIcon itemId="highPotion" className="w-4 h-4 shrink-0" />
+                    <span className="truncate">
+                      {t.useHighPotionBtn} ({highPotionCount})
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onOpenInventory}
+                className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              >
+                <Package className="w-4 h-4 text-emerald-300" />
+                <span>{t.inventory}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenMarket}
+                className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              >
+                <Store className="w-4 h-4 text-amber-300" />
+                <span>{t.market}</span>
+              </button>
+            </div>
           </>
         ) : canAffordRetry ? (
           <button
             type="button"
             onClick={onRetry}
-            className="w-full min-h-[50px] rounded-xl bg-red-800 hover:bg-red-700 text-white font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[48px] rounded-xl bg-red-800 hover:bg-red-700 text-white font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className="w-4 h-4" />
             <span>{t.retry}</span>
@@ -518,7 +561,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
           <button
             type="button"
             onClick={onOpenChapters}
-            className="w-full min-h-[50px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[48px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
           >
             <MapIcon className="w-4 h-4" />
             <span>{t.openChapters}</span>
@@ -528,7 +571,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
         <button
           type="button"
           onClick={onMenu}
-          className="w-full min-h-[44px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer"
+          className="w-full min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer"
         >
           {t.menu}
         </button>
@@ -1055,19 +1098,21 @@ export const InsufficientCoinsView: React.FC<InsufficientCoinsScreenProps> = ({
         icon={<Coins className="w-4 h-4 text-amber-300 shrink-0" />}
       />
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-6 py-8 flex flex-col items-center justify-center text-center space-y-4">
-        <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.22)]">
-          <Coins className="w-8 h-8" />
+      <main className="flex-1 min-h-0 overflow-y-auto px-6 py-6 flex flex-col items-center text-center">
+        <div className="my-auto w-full flex flex-col items-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.22)]">
+            <Coins className="w-8 h-8" />
+          </div>
+          <h2 className="font-display text-2xl font-bold text-amber-300">{t.notEnoughCoinsTitle}</h2>
+          <p className="text-sm text-stone-300 leading-relaxed tabular-nums max-w-[320px]">{copy}</p>
         </div>
-        <h2 className="font-display text-2xl font-bold text-amber-300">{t.notEnoughCoinsTitle}</h2>
-        <p className="text-sm text-stone-300 leading-relaxed tabular-nums max-w-[320px]">{copy}</p>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2.5">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
         <button
           type="button"
           onClick={onOpenChapters}
-          className="w-full min-h-[50px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+          className="w-full min-h-[48px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
         >
           <MapIcon className="w-4 h-4" />
           <span>{t.openChapters}</span>
@@ -1075,7 +1120,7 @@ export const InsufficientCoinsView: React.FC<InsufficientCoinsScreenProps> = ({
         <button
           type="button"
           onClick={onStartDaily}
-          className="w-full min-h-[46px] rounded-xl bg-purple-950/80 hover:bg-purple-900/80 border border-purple-400/40 text-purple-200 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+          className="w-full min-h-[44px] rounded-xl bg-purple-950/80 hover:bg-purple-900/80 border border-purple-400/40 text-purple-200 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
         >
           <Calendar className="w-4 h-4" />
           <span>{t.dailyShrine}</span>
@@ -1391,6 +1436,7 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({ lang, onBack }) 
             <li>{t.rule5}</li>
             <li className="text-amber-200/95">{t.rule6}</li>
             <li className="text-purple-200/95">{t.rule7}</li>
+            <li className="text-emerald-200/95">{t.endlessRule}</li>
           </ol>
         </div>
 
@@ -1436,20 +1482,22 @@ export const IOSInstallView: React.FC<IOSInstallScreenProps> = ({ lang, onBack }
         icon={<Download className="w-4 h-4 text-cyan-300 shrink-0" />}
       />
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-6 py-8 flex flex-col items-center justify-center text-center space-y-5">
-        <div className="w-16 h-16 rounded-2xl bg-cyan-950/70 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
-          <Download className="w-8 h-8" />
-        </div>
-        <h2 className="font-display text-xl font-bold text-amber-300">{t.iosInstallTitle}</h2>
-        <div className="w-full max-w-[340px] p-4 rounded-2xl bg-[#14111e] border border-stone-800 text-left">
-          <ol className="text-sm text-stone-300 space-y-3 list-decimal list-inside leading-relaxed">
-            <li>{t.iosInstallStep1}</li>
-            <li>{t.iosInstallStep2}</li>
-          </ol>
+      <main className="flex-1 min-h-0 overflow-y-auto px-6 py-6 flex flex-col items-center text-center">
+        <div className="my-auto w-full flex flex-col items-center space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-cyan-950/70 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
+            <Download className="w-8 h-8" />
+          </div>
+          <h2 className="font-display text-xl font-bold text-amber-300">{t.iosInstallTitle}</h2>
+          <div className="w-full max-w-[340px] p-4 rounded-2xl bg-[#14111e] border border-stone-800 text-left">
+            <ol className="text-sm text-stone-300 space-y-3 list-decimal list-inside leading-relaxed">
+              <li>{t.iosInstallStep1}</li>
+              <li>{t.iosInstallStep2}</li>
+            </ol>
+          </div>
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-stone-800/75 bg-[#09080f]/95">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95">
         <button
           type="button"
           onClick={onBack}
@@ -1476,9 +1524,9 @@ export const ForceUpdateView: React.FC<ForceUpdateScreenProps> = ({
 }) => {
   const t = i18n[lang];
   return (
-    <div className="relative z-20 flex-1 flex flex-col min-h-0 justify-between px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-fade-in">
-      <div className="flex-1 flex flex-col items-center justify-center text-center">
-        <div className="mb-5 w-20 h-20 rounded-3xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow-[0_0_32px_rgba(245,158,11,0.28)]">
+    <div className="relative z-20 flex-1 flex flex-col min-h-0 justify-between px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] animate-fade-in">
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center text-center">
+        <div className="mb-5 w-20 h-20 rounded-3xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow-[0_0_32px_rgba(245,158,11,0.28)] shrink-0">
           <RefreshCw className={`w-10 h-10 ${isUpdating ? 'animate-spin' : ''}`} />
         </div>
 
@@ -1494,7 +1542,7 @@ export const ForceUpdateView: React.FC<ForceUpdateScreenProps> = ({
         type="button"
         onClick={onUpdateNow}
         disabled={isUpdating}
-        className="w-full min-h-[52px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 disabled:opacity-70 text-stone-950 font-bold text-base shadow-[0_8px_28px_rgba(245,158,11,0.4)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2"
+        className="shrink-0 w-full min-h-[52px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 disabled:opacity-70 text-stone-950 font-bold text-base shadow-[0_8px_28px_rgba(245,158,11,0.4)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2"
       >
         <RefreshCw className={`w-4 h-4 ${isUpdating ? 'animate-spin' : ''}`} />
         <span>{isUpdating ? t.updatingLabel : t.forceUpdateButton}</span>
@@ -1641,7 +1689,7 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
         )}
       </main>
 
-      <footer className="shrink-0 px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-stone-800/75 bg-[#09080f]/95">
+      <footer className="shrink-0 px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95">
         <button
           type="button"
           onClick={onOpenMarket}
@@ -1662,6 +1710,7 @@ interface OutOfHeartsScreenProps {
   potionCount: number;
   highPotionCount: number;
   onUsePotion: (itemId: 'potion' | 'highPotion') => void;
+  onStartEndless: () => void;
   onOpenInventory: () => void;
   onOpenMarket: () => void;
   onBack: () => void;
@@ -1673,6 +1722,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
   potionCount,
   highPotionCount,
   onUsePotion,
+  onStartEndless,
   onOpenInventory,
   onOpenMarket,
   onBack,
@@ -1688,57 +1738,85 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
         icon={<Heart className="w-4 h-4 text-rose-400 shrink-0" />}
       />
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-6 py-8 flex flex-col items-center justify-center text-center space-y-5">
-        <div className="w-16 h-16 rounded-2xl bg-rose-950/70 border border-rose-500/45 flex items-center justify-center text-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.28)]">
-          <Heart className="w-8 h-8" />
-        </div>
+      <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
+        <div className="my-auto w-full flex flex-col items-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-rose-950/70 border border-rose-500/45 flex items-center justify-center text-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.28)] shrink-0">
+            <Heart className="w-8 h-8" />
+          </div>
 
-        <div>
-          <h2 className="font-display text-2xl font-bold text-rose-300">{t.outOfHeartsTitle}</h2>
-          <p className="mt-2 text-sm text-stone-300 leading-relaxed max-w-[320px]">
-            {t.outOfHeartsDesc}
-          </p>
-        </div>
+          <div>
+            <h2 className="font-display text-2xl font-bold text-rose-300">{t.outOfHeartsTitle}</h2>
+            <p className="mt-2 text-sm text-stone-300 leading-relaxed max-w-[320px]">
+              {t.outOfHeartsDesc}
+            </p>
+          </div>
 
-        <div className="w-full max-w-[340px] py-3 px-4 rounded-2xl bg-[#14111e] border border-rose-500/25 flex items-center justify-between text-xs">
-          <span className="text-stone-400">{t.nextHeartIn}</span>
-          <span className="font-mono text-base font-bold text-rose-300 tabular-nums">
-            {formatRecoveryCountdown(nextHeartInMs)}
-          </span>
+          <div className="w-full max-w-[360px] py-3 px-4 rounded-2xl bg-[#14111e] border border-rose-500/25 flex items-center justify-between text-xs">
+            <span className="text-stone-400">{t.nextHeartIn}</span>
+            <span className="font-mono text-base font-bold text-rose-300 tabular-nums">
+              {formatRecoveryCountdown(nextHeartInMs)}
+            </span>
+          </div>
+
+          {/* Tip: Farm Spirit Gold in Endless Mode & Buy Potions in the Spirit Market */}
+          <div className="w-full max-w-[360px] p-4 rounded-2xl bg-amber-950/35 border border-amber-400/40 text-left space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+              <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>{t.endlessTipTitle}</span>
+            </div>
+            <p className="text-xs text-stone-200 leading-relaxed">{t.endlessTipDesc}</p>
+          </div>
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2.5">
-        {potionCount > 0 && (
-          <button
-            type="button"
-            onClick={() => onUsePotion('potion')}
-            className="w-full min-h-[48px] rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border-2 border-emerald-400/85 text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+      <footer className="shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
+        <button
+          type="button"
+          onClick={onStartEndless}
+          className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 shadow-[0_6px_22px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
+        >
+          <InfinityIcon className="w-4 h-4 shrink-0" />
+          <span>{t.playEndlessBtn}</span>
+        </button>
+
+        {(potionCount > 0 || highPotionCount > 0) && (
+          <div
+            className={
+              potionCount > 0 && highPotionCount > 0 ? 'grid grid-cols-2 gap-2' : 'space-y-2'
+            }
           >
-            <ItemIcon itemId="potion" className="w-5 h-5" />
-            <span>
-              {t.usePotionBtn} ({potionCount})
-            </span>
-          </button>
-        )}
-        {highPotionCount > 0 && (
-          <button
-            type="button"
-            onClick={() => onUsePotion('highPotion')}
-            className="w-full min-h-[48px] rounded-xl bg-purple-950/75 hover:bg-purple-900/80 border-2 border-purple-400/90 text-purple-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
-          >
-            <ItemIcon itemId="highPotion" className="w-5 h-5" />
-            <span>
-              {t.useHighPotionBtn} ({highPotionCount})
-            </span>
-          </button>
+            {potionCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onUsePotion('potion')}
+                className="w-full min-h-[42px] px-2 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border-2 border-emerald-400/85 text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              >
+                <ItemIcon itemId="potion" className="w-4 h-4 shrink-0" />
+                <span className="truncate">
+                  {t.usePotionBtn} ({potionCount})
+                </span>
+              </button>
+            )}
+            {highPotionCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onUsePotion('highPotion')}
+                className="w-full min-h-[42px] px-2 rounded-xl bg-purple-950/75 hover:bg-purple-900/80 border-2 border-purple-400/90 text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              >
+                <ItemIcon itemId="highPotion" className="w-4 h-4 shrink-0" />
+                <span className="truncate">
+                  {t.useHighPotionBtn} ({highPotionCount})
+                </span>
+              </button>
+            )}
+          </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={onOpenInventory}
-            className="min-h-[46px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
           >
             <Package className="w-4 h-4 text-emerald-300" />
             <span>{t.inventory}</span>
@@ -1746,10 +1824,151 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
           <button
             type="button"
             onClick={onOpenMarket}
-            className="min-h-[46px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
           >
             <Store className="w-4 h-4 text-amber-300" />
             <span>{t.market}</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+/* === ENDLESS SURVIVAL SUMMARY PORTRAIT SCREEN === */
+interface EndlessSummaryScreenProps {
+  lang: Lang;
+  reason: 'tray' | 'timeout';
+  goldEarned: number;
+  totalSpiritCoins: number;
+  survivedMs: number;
+  wavesCleared: number;
+  maxCombo: number;
+  onPlayAgain: () => void;
+  onOpenMarket: () => void;
+  onMenu: () => void;
+}
+
+export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
+  lang,
+  reason,
+  goldEarned,
+  totalSpiritCoins,
+  survivedMs,
+  wavesCleared,
+  maxCombo,
+  onPlayAgain,
+  onOpenMarket,
+  onMenu,
+}) => {
+  const t = i18n[lang];
+
+  return (
+    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
+      <PortraitTopBar
+        title={t.endlessMode}
+        backLabel={t.menu}
+        onBack={onMenu}
+        icon={<InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />}
+        rightSlot={
+          <span className="font-mono text-xs font-bold text-amber-300 flex items-center gap-1 tabular-nums px-2 py-1 rounded-lg bg-stone-950/90 border border-stone-800">
+            <Coins className="w-3.5 h-3.5 text-amber-400" />
+            <span>{totalSpiritCoins}</span>
+          </span>
+        }
+      />
+
+      <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
+        <div className="my-auto w-full flex flex-col items-center">
+          <div className="mb-4 w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/50 text-amber-300 flex items-center justify-center shadow-[0_0_28px_rgba(245,158,11,0.28)] shrink-0">
+            <InfinityIcon className="w-8 h-8" />
+          </div>
+
+          <h2 className="font-display text-2xl font-bold text-amber-300 mb-1.5 text-balance">
+            {t.endlessSummaryTitle}
+          </h2>
+          <p className="text-xs text-stone-400 mb-1">
+            {reason === 'timeout' ? t.timeoutTitle : t.gameOverTitle}
+          </p>
+          <p className="text-sm text-stone-300 mb-5 max-w-[320px] leading-relaxed">
+            {t.endlessSummarySub}
+          </p>
+
+          {/* Big Gold Reward Card */}
+          <div className="w-full mb-3 py-4 px-4 rounded-2xl bg-gradient-to-br from-amber-950/60 via-[#191326] to-stone-950 border border-amber-400/45 flex items-center justify-between gap-3">
+            <div className="text-left">
+              <div className="text-xs font-semibold text-amber-200/85">{t.endlessGoldLabel}</div>
+              <div className="text-[11px] text-stone-400 mt-0.5">{t.endlessNoHeartsTag}</div>
+            </div>
+            <div className="font-mono text-2xl font-extrabold text-amber-300 flex items-center gap-1.5 tabular-nums">
+              <Coins className="w-6 h-6 text-amber-400 shrink-0" />
+              <span>+{goldEarned}</span>
+            </div>
+          </div>
+
+          {/* Survival Stats Grid */}
+          <div className="w-full mb-3 grid grid-cols-3 gap-2 text-left">
+            <div className="py-3 px-3 rounded-2xl bg-[#14111e] border border-stone-800/90">
+              <div className="text-[11px] text-stone-400 flex items-center gap-1 truncate">
+                <Clock className="w-3 h-3 text-cyan-300 shrink-0" />
+                <span className="truncate">{t.endlessSurvivedStat}</span>
+              </div>
+              <div className="mt-1 font-mono text-base font-bold text-stone-100 tabular-nums">
+                {formatDurationMs(survivedMs)}
+              </div>
+            </div>
+            <div className="py-3 px-3 rounded-2xl bg-[#14111e] border border-stone-800/90">
+              <div className="text-[11px] text-stone-400 flex items-center gap-1 truncate">
+                <Sparkles className="w-3 h-3 text-emerald-300 shrink-0" />
+                <span className="truncate">{t.endlessWavesClearedStat}</span>
+              </div>
+              <div className="mt-1 font-mono text-base font-bold text-emerald-300 tabular-nums">
+                {wavesCleared}
+              </div>
+            </div>
+            <div className="py-3 px-3 rounded-2xl bg-[#14111e] border border-stone-800/90">
+              <div className="text-[11px] text-stone-400 flex items-center gap-1 truncate">
+                <Flame className="w-3 h-3 text-amber-400 shrink-0" />
+                <span className="truncate">{t.maxComboStat}</span>
+              </div>
+              <div className="mt-1 font-mono text-base font-bold text-amber-300 tabular-nums">
+                x{Math.max(1, maxCombo)}
+              </div>
+            </div>
+          </div>
+
+          {/* Explicit No Loot Drops Notice */}
+          <div className="w-full py-3 px-4 rounded-2xl bg-[#14111e] border border-stone-800/80 flex items-center gap-2.5 text-left">
+            <Package className="w-4 h-4 text-stone-500 shrink-0" />
+            <span className="text-xs text-stone-400 leading-snug">{t.endlessNoLootNotice}</span>
+          </div>
+        </div>
+      </main>
+
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
+        <button
+          type="button"
+          onClick={onPlayAgain}
+          className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-base shadow-[0_6px_24px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+        >
+          <InfinityIcon className="w-4 h-4" />
+          <span>{t.endlessPlayAgain}</span>
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onOpenMarket}
+            className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-400/35 text-amber-200 font-semibold text-sm flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+          >
+            <Store className="w-4 h-4 text-amber-300" />
+            <span>{t.market}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onMenu}
+            className="min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer whitespace-nowrap"
+          >
+            {t.menu}
           </button>
         </div>
       </footer>

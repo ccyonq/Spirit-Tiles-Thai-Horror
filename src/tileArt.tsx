@@ -348,47 +348,57 @@ interface RitualCandleProps {
   frozen: boolean;
 }
 
-export const RitualCandle: React.FC<RitualCandleProps> = ({ ratio, urgent, frozen }) => {
-  const clamped = Math.max(0.08, Math.min(1, ratio));
-  const waxHeight = Math.round(16 * clamped);
-  const waxY = 30 - waxHeight;
-  const flameY = waxY - 2;
+export const RitualCandle: React.FC<RitualCandleProps> = React.memo(
+  ({ ratio, urgent, frozen }) => {
+    const clamped = Math.max(0.08, Math.min(1, ratio));
+    const waxHeight = Math.round(16 * clamped);
+    const waxY = 30 - waxHeight;
+    const flameY = waxY - 2;
 
-  return (
-    <svg viewBox="0 0 24 34" className="w-5 h-7 shrink-0" fill="none" aria-hidden="true">
-      {/* Candle flame */}
-      {!frozen ? (
-        <g className={urgent ? 'animate-timer-critical' : 'animate-candle-flicker'} style={{ transformOrigin: `12px ${flameY}px` }}>
-          <path
-            d={`M12 ${Math.max(1, flameY - 10)} C15.5 ${flameY - 5}, 15.5 ${flameY}, 12 ${flameY} C8.5 ${flameY}, 8.5 ${flameY - 5}, 12 ${Math.max(1, flameY - 10)} Z`}
-            fill={urgent ? '#ef4444' : '#f59e0b'}
-          />
-          <path
-            d={`M12 ${Math.max(3, flameY - 6)} C13.7 ${flameY - 3}, 13.7 ${flameY - 0.5}, 12 ${flameY - 0.5} C10.3 ${flameY - 0.5}, 10.3 ${flameY - 3}, 12 ${Math.max(3, flameY - 6)} Z`}
-            fill="#fef08a"
-          />
-        </g>
-      ) : (
-        <circle cx="12" cy={flameY - 4} r="3.5" fill="#67e8f9" opacity="0.9" />
-      )}
-      {/* Wick */}
-      <line x1="12" y1={waxY} x2="12" y2={waxY - 2.5} stroke="#78716c" strokeWidth="1.2" />
-      {/* Wax body that burns down as ratio drops */}
-      <rect
-        x="8"
-        y={waxY}
-        width="8"
-        height={waxHeight}
-        rx="1.5"
-        fill={frozen ? '#bae6fd' : urgent ? '#fecaca' : '#fef3c7'}
-        stroke={frozen ? '#22d3ee' : urgent ? '#ef4444' : '#d97706'}
-        strokeWidth="1"
-      />
-      {/* Brass candle holder */}
-      <path d="M5 30 H19 L17 33 H7 Z" fill="#b45309" stroke="#fde047" strokeWidth="0.9" />
-    </svg>
-  );
-};
+    return (
+      <svg viewBox="0 0 24 34" className="w-5 h-7 shrink-0" fill="none" aria-hidden="true">
+        {/* Candle flame */}
+        {!frozen ? (
+          <g
+            className={urgent ? 'animate-timer-critical' : 'animate-candle-flicker'}
+            style={{ transformOrigin: `12px ${flameY}px` }}
+          >
+            <path
+              d={`M12 ${Math.max(1, flameY - 10)} C15.5 ${flameY - 5}, 15.5 ${flameY}, 12 ${flameY} C8.5 ${flameY}, 8.5 ${flameY - 5}, 12 ${Math.max(1, flameY - 10)} Z`}
+              fill={urgent ? '#ef4444' : '#f59e0b'}
+            />
+            <path
+              d={`M12 ${Math.max(3, flameY - 6)} C13.7 ${flameY - 3}, 13.7 ${flameY - 0.5}, 12 ${flameY - 0.5} C10.3 ${flameY - 0.5}, 10.3 ${flameY - 3}, 12 ${Math.max(3, flameY - 6)} Z`}
+              fill="#fef08a"
+            />
+          </g>
+        ) : (
+          <circle cx="12" cy={flameY - 4} r="3.5" fill="#67e8f9" opacity="0.9" />
+        )}
+        {/* Wick */}
+        <line x1="12" y1={waxY} x2="12" y2={waxY - 2.5} stroke="#78716c" strokeWidth="1.2" />
+        {/* Wax body that burns down as ratio drops */}
+        <rect
+          x="8"
+          y={waxY}
+          width="8"
+          height={waxHeight}
+          rx="1.5"
+          fill={frozen ? '#bae6fd' : urgent ? '#fecaca' : '#fef3c7'}
+          stroke={frozen ? '#22d3ee' : urgent ? '#ef4444' : '#d97706'}
+          strokeWidth="1"
+        />
+        {/* Brass candle holder */}
+        <path d="M5 30 H19 L17 33 H7 Z" fill="#b45309" stroke="#fde047" strokeWidth="0.9" />
+      </svg>
+    );
+  },
+  (prev, next) => {
+    const prevStep = Math.round(Math.max(0.08, Math.min(1, prev.ratio)) * 16);
+    const nextStep = Math.round(Math.max(0.08, Math.min(1, next.ratio)) * 16);
+    return prevStep === nextStep && prev.urgent === next.urgent && prev.frozen === next.frozen;
+  }
+);
 
 export type VisualItemKind =
   | 'rewind'

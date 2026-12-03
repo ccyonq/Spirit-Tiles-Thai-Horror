@@ -204,6 +204,23 @@ export interface TranslationDict {
   heartLostNotice: string;
   usePotionBtn: string;
   useHighPotionBtn: string;
+  // Endless Mode
+  endlessMode: string;
+  endlessModeSub: string;
+  endlessNoHeartsTag: string;
+  endlessWaveLabel: string;
+  endlessGoldLabel: string;
+  endlessSurvivedStat: string;
+  endlessWavesClearedStat: string;
+  endlessNoLootNotice: string;
+  endlessSummaryTitle: string;
+  endlessSummarySub: string;
+  endlessWaveClearToast: string;
+  endlessPlayAgain: string;
+  endlessTipTitle: string;
+  endlessTipDesc: string;
+  playEndlessBtn: string;
+  endlessRule: string;
   // Inventory & Loot Drops
   inventory: string;
   inventorySub: string;
@@ -421,6 +438,22 @@ export const i18n: Record<Lang, TranslationDict> = {
     heartLostNotice: '-1 Heart · {hearts}/3 remaining',
     usePotionBtn: 'Drink Sacred Herb Potion (+1 ♥)',
     useHighPotionBtn: 'Drink Moonlight High Potion (+3 ♥)',
+    endlessMode: 'Endless Mode',
+    endlessModeSub: '0 ♥ · 60s · Farm Spirit Gold',
+    endlessNoHeartsTag: '0 ♥ Required · Gold Only',
+    endlessWaveLabel: 'Wave',
+    endlessGoldLabel: 'Spirit Gold',
+    endlessSurvivedStat: 'Time Survived',
+    endlessWavesClearedStat: 'Waves Cleared',
+    endlessNoLootNotice: 'No loot drops in Endless Mode — Spirit Gold only.',
+    endlessSummaryTitle: 'Endless Ritual Complete',
+    endlessSummarySub: 'The longer you endure, the richer your Spirit Gold offering.',
+    endlessWaveClearToast: 'Wave {wave} cleared! +{sec}s & +{gold} Spirit Gold!',
+    endlessPlayAgain: 'Play Endless Again (0 ♥)',
+    endlessTipTitle: 'Tip: Farm Spirit Gold in Endless Mode',
+    endlessTipDesc: 'Endless Mode needs 0 Hearts and has a 60s countdown. Survive as long as you can to farm Spirit Gold (no loot drops), then buy Potions in the Spirit Market!',
+    playEndlessBtn: 'Play Endless Mode (0 ♥ · Farm Gold)',
+    endlessRule: 'Endless Mode costs 0 Hearts with a 60s countdown! Survive longer & clear waves to farm Spirit Gold (no loot drops), then spend it on Potions in the Spirit Market.',
     inventory: 'Inventory',
     inventorySub: 'Owned relics & elixirs · Drink healing potions or trade items on the Spirit Market',
     inventoryEmpty: 'Your ritual satchel is empty. Clear stages to find dropped items!',
@@ -754,6 +787,22 @@ export const i18n: Record<Lang, TranslationDict> = {
     heartLostNotice: 'เสีย 1 หัวใจ · เหลือ {hearts}/3 ดวง',
     usePotionBtn: 'ดื่มยาสมุนไพรศักดิ์สิทธิ์ (+1 ♥)',
     useHighPotionBtn: 'ดื่มมหาโอสถจันทรา (+3 ♥)',
+    endlessMode: 'โหมดไร้ที่สิ้นสุด',
+    endlessModeSub: 'ไม่ใช้ ♥ · 60 วิ · ฟาร์มเหรียญอาคม',
+    endlessNoHeartsTag: 'ไม่ใช้ ♥ · รับเฉพาะเหรียญทอง',
+    endlessWaveLabel: 'ระลอก',
+    endlessGoldLabel: 'เหรียญอาคมที่ฟาร์มได้',
+    endlessSurvivedStat: 'เวลาที่รอดชีวิต',
+    endlessWavesClearedStat: 'ผ่านแล้ว',
+    endlessNoLootNotice: 'โหมดไร้ที่สิ้นสุดไม่ดรอปไอเทม — รับเฉพาะเหรียญอาคมเท่านั้น',
+    endlessSummaryTitle: 'จบพิธีโหมดไร้ที่สิ้นสุด',
+    endlessSummarySub: 'ยิ่งเอาชีวิตรอดได้นานเท่าไร ยิ่งได้รับเหรียญอาคมมากขึ้นเท่านั้น',
+    endlessWaveClearToast: 'ผ่านระลอกที่ {wave}! +{sec} วิ และ +{gold} เหรียญอาคม!',
+    endlessPlayAgain: 'เล่นโหมดไร้ที่สิ้นสุดอีกครั้ง (0 ♥)',
+    endlessTipTitle: 'เคล็ดลับ: ฟาร์มเหรียญในโหมดไร้ที่สิ้นสุด',
+    endlessTipDesc: 'โหมดไร้ที่สิ้นสุดไม่ต้องใช้หัวใจ มีเวลานับถอยหลัง 60 วินาที ยิ่งรอดนานยิ่งได้เหรียญอาคมเยอะ (ไม่มีของดรอป) เพื่อนำไปซื้อน้ำยาฟื้นหัวใจในตลาดอาคม!',
+    playEndlessBtn: 'เล่นโหมดไร้ที่สิ้นสุด (0 ♥ · ฟาร์มเหรียญ)',
+    endlessRule: 'โหมดไร้ที่สิ้นสุดไม่ใช้หัวใจ มีเวลานับถอยหลัง 60 วินาที! ยิ่งรอดนานและผ่านหลายระลอกยิ่งได้เหรียญอาคมเยอะ (ไม่ดรอปไอเทม) เพื่อนำไปซื้อน้ำยาในตลาดอาคม',
     inventory: 'คลังไอเทม',
     inventorySub: 'ของขลังและน้ำยาที่คุณครอบครอง · กดใช้น้ำยาเพื่อฟื้นฟูหัวใจหรือนำไปขายในตลาดอาคม',
     inventoryEmpty: 'ยังไม่มีไอเทมในคลัง ลองเคลียร์ด่านเพื่อสุ่มรับของดรอป!',

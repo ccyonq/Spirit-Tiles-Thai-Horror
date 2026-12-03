@@ -26,6 +26,7 @@ import {
   Zap,
   Coins,
   Heart,
+  Infinity as InfinityIcon,
   Package,
   Store,
 } from 'lucide-react';
@@ -46,17 +47,22 @@ import {
   type Lang,
 } from './i18n';
 import {
+  ENDLESS_COUNTDOWN_SEC,
+  ENDLESS_WAVE_BONUS_SEC,
   MAX_HEARTS,
   MAX_TRAY_SLOTS,
   applyHolySealBonus,
+  calculateEndlessSurvivalGold,
   calculateLevelStars,
   calculateStageCoinReward,
   computeHeartState,
   findThirdEyeTriplet,
   findTrayMatchIndices,
   generateDailyShrineLevel,
+  generateEndlessWave,
   generateSolvableLevel,
   getBossEntryCost,
+  getEndlessWaveClearBonus,
   getSortedTrayInsertIndex,
   getTodayDateKey,
   isTileCovered,
@@ -100,6 +106,7 @@ import { useAutoUpdater, useOnlineStatus, usePWAInstall } from './pwa';
 import {
   ChapterMapView,
   CompendiumView,
+  EndlessSummaryView,
   ForceUpdateView,
   GameOverView,
   HowToPlayView,
@@ -120,6 +127,7 @@ type ScreenState =
   | 'PLAYING'
   | 'VICTORY'
   | 'GAME_OVER'
+  | 'ENDLESS_OVER'
   | 'MARKET'
   | 'INVENTORY'
   | 'CHAPTER_MAP'
@@ -283,6 +291,13 @@ export default function App() {
   const [freezeSnapKey, setFreezeSnapKey] = useState<number>(0);
   const [timeGainPopups, setTimeGainPopups] = useState<TimeGainPopup[]>([]);
 
+  // Endless Mode Survival State
+  const [endlessSurvivedMs, setEndlessSurvivedMs] = useState<number>(0);
+  const [endlessWavesCleared, setEndlessWavesCleared] = useState<number>(0);
+  const [endlessWaveBonusGold, setEndlessWaveBonusGold] = useState<number>(0);
+  const [endlessFinalGold, setEndlessFinalGold] = useState<number>(0);
+  const [endlessEndReason, setEndlessEndReason] = useState<'tray' | 'timeout'>('timeout');
+
   // Refs for geometry, timers & race-free interval access
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const tileDomRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -304,6 +319,11 @@ export default function App() {
   const heartbeatAccumRef = useRef<number>(0);
   const feverRemainingRef = useRef<number>(0);
   const bossEnragedPhaseRef = useRef<number>(0);
+
+  const endlessSurvivedMsRef = useRef<number>(0);
+  const endlessWaveBonusGoldRef = useRef<number>(0);
+  const endlessWavesClearedRef = useRef<number>(0);
+  const endlessEndedRef = useRef<boolean>(false);
 
   const initialTileCountRef = useRef<number>(levelData.tiles.length);
   const levelStartTimeMsRef = useRef<number>(Date.now());
@@ -582,6 +602,15 @@ export default function App() {
     setCoinsEarned(0);
     setEarnedStars(3);
     setClearTimeMs(0);
+    setEndlessSurvivedMs(0);
+    setEndlessWavesCleared(0);
+    setEndlessWaveBonusGold(0);
+    setEndlessFinalGold(0);
+    setEndlessEndReason('timeout');
+    endlessSurvivedMsRef.current = 0;
+    endlessWaveBonusGoldRef.current = 0;
+    endlessWavesClearedRef.current = 0;
+    endlessEndedRef.current = false;
     setTimeRemainingMs(generated.config.timeLimitSec * 1000);
     bossFreezeRef.current = 0;
     bossDrainAudioAccumRef.current = generated.config.isBoss ? -1100 : 0;
@@ -613,19 +642,19 @@ export default function App() {
         bannerTimerRef.current = null;
         setMechanicBanner(null);
       }, 5400);
-    } else if (!generated.config.isDaily && lvl === 4) {
+    } else if (!generated.config.isDaily && !generated.config.isEndless && lvl === 4) {
       setMechanicBanner('cursed');
       bannerTimerRef.current = window.setTimeout(() => {
         bannerTimerRef.current = null;
         setMechanicBanner(null);
       }, 4600);
-    } else if (!generated.config.isDaily && lvl === 6) {
+    } else if (!generated.config.isDaily && !generated.config.isEndless && lvl === 6) {
       setMechanicBanner('saiSin');
       bannerTimerRef.current = window.setTimeout(() => {
         bannerTimerRef.current = null;
         setMechanicBanner(null);
       }, 4600);
-    } else if (!generated.config.isDaily && lvl === 11) {
+    } else if (!generated.config.isDaily && !generated.config.isEndless && lvl === 11) {
       setMechanicBanner('shadow');
       bannerTimerRef.current = window.setTimeout(() => {
         bannerTimerRef.current = null;
@@ -634,7 +663,7 @@ export default function App() {
     } else {
       setMechanicBanner(null);
     }
-  }, []);
+  }, [resetToScreen, triggerJumpscare]);
 
   const startLevel = useCallback(
     (lvl: number) => {
@@ -647,9 +676,13 @@ export default function App() {
     initGeneratedLevel(generateDailyShrineLevel(getTodayDateKey()));
   }, [initGeneratedLevel]);
 
+  const startEndlessMode = useCallback(() => {
+    initGeneratedLevel(generateEndlessWave(1));
+  }, [initGeneratedLevel]);
+
   // Check for a newer build immediately after finishing any level
   useEffect(() => {
-    if (screen === 'VICTORY' || screen === 'GAME_OVER') {
+    if (screen === 'VICTORY' || screen === 'GAME_OVER' || screen === 'ENDLESS_OVER') {
       void checkForUpdate();
     }
   }, [checkForUpdate, screen]);
@@ -712,6 +745,15 @@ export default function App() {
 
     startDailyShrine();
   }, [checkForUpdate, pushScreen, startDailyShrine, updateAvailable]);
+
+  // Endless Mode costs 0 Hearts — accessible anytime even with 0 Hearts left!
+  const attemptStartEndlessMode = useCallback(async () => {
+    audioEngine.unlock();
+    if (updateAvailable) return;
+    const hasUpdate = await checkForUpdate();
+    if (hasUpdate) return;
+    startEndlessMode();
+  }, [checkForUpdate, startEndlessMode, updateAvailable]);
 
   // === Ritual Timer, Combo Freeze, Boss Attacks, Krasue Roam, Fever & Cursed Tile Loop ===
   const isTimerPaused = screen !== 'PLAYING';
@@ -890,7 +932,12 @@ export default function App() {
         heartbeatAccumRef.current = 0;
       }
 
-      // 6. Countdown Timer Tick
+      // 6. Endless Survival Time Counter & Countdown Timer Tick
+      if (levelData.config.isEndless) {
+        endlessSurvivedMsRef.current += dt;
+        setEndlessSurvivedMs(endlessSurvivedMsRef.current);
+      }
+
       const effectiveDt = dt * drainFactor;
       setTimeRemainingMs((prev) => {
         if (prev <= 0) return 0;
@@ -926,6 +973,7 @@ export default function App() {
     levelData.config.bossDrainMultiplier,
     levelData.config.bossKind,
     levelData.config.isBoss,
+    levelData.config.isEndless,
     levelData.config.krasueRoam,
     levelData.config.timeLimitSec,
     showEventToast,
@@ -977,10 +1025,45 @@ export default function App() {
     }
   }, [boardTiles.length, levelData.config.bossKind, levelData.config.isBoss, screen, triggerJumpscare]);
 
+  // Finish Endless Survival Run (0 Hearts lost, awards Gold only, no loot drops)
+  const finishEndlessRun = useCallback(
+    (reason: 'tray' | 'timeout') => {
+      if (endlessEndedRef.current) return;
+      endlessEndedRef.current = true;
+
+      const earnedGold = calculateEndlessSurvivalGold(
+        endlessSurvivedMsRef.current,
+        endlessWaveBonusGoldRef.current
+      );
+      setEndlessFinalGold(earnedGold);
+      setEndlessEndReason(reason);
+
+      if (earnedGold > 0) {
+        commitProgress((prev) => ({
+          ...prev,
+          spiritCoins: Math.min(1000000, prev.spiritCoins + earnedGold),
+        }));
+      }
+
+      resetToScreen('ENDLESS_OVER');
+      if (reason === 'timeout') {
+        audioEngine.playTimeout();
+      } else {
+        audioEngine.playGameOver();
+      }
+      triggerHaptic('danger');
+    },
+    [commitProgress, resetToScreen]
+  );
+
   // Trigger Timeout Game Over immediately when countdown reaches 0
   useEffect(() => {
     if (screen !== 'PLAYING') return;
     if (timeRemainingMs <= 0) {
+      if (levelData.config.isEndless) {
+        finishEndlessRun('timeout');
+        return;
+      }
       deductHeartOnFail();
       setGameOverReason('timeout');
       resetToScreen('GAME_OVER');
@@ -993,8 +1076,10 @@ export default function App() {
     }
   }, [
     deductHeartOnFail,
+    finishEndlessRun,
     levelData.config.isBoss,
     levelData.config.isDaily,
+    levelData.config.isEndless,
     resetToScreen,
     screen,
     timeRemainingMs,
@@ -1388,13 +1473,79 @@ export default function App() {
       return;
     }
 
-    // Victory check: board, tray, pocket, and flying animations all clear
+    // Victory / Endless Wave Clear check: board, tray, pocket, and flying animations all clear
     if (
       boardTiles.length === 0 &&
       tray.length === 0 &&
       pocketTile === null &&
       flyingTiles.length === 0
     ) {
+      if (levelData.config.isEndless) {
+        const clearedWave = levelData.config.endlessWave ?? levelData.config.level;
+        const nextWave = clearedWave + 1;
+        const waveGold = getEndlessWaveClearBonus(clearedWave);
+
+        endlessWavesClearedRef.current += 1;
+        endlessWaveBonusGoldRef.current += waveGold;
+        setEndlessWavesCleared(endlessWavesClearedRef.current);
+        setEndlessWaveBonusGold(endlessWaveBonusGoldRef.current);
+
+        const maxMs = ENDLESS_COUNTDOWN_SEC * 1000;
+        const bonusMs = ENDLESS_WAVE_BONUS_SEC * 1000;
+        setTimeRemainingMs((prev) => {
+          const updated = Math.min(maxMs, prev + bonusMs);
+          lastWholeSecRef.current = Math.ceil(updated / 1000);
+          if (lastWholeSecRef.current > 15) warningPlayedRef.current = false;
+          return updated;
+        });
+
+        const popupId = `tg_ew_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        setTimeGainPopups((prev) => [
+          ...prev,
+          { id: popupId, text: `+${ENDLESS_WAVE_BONUS_SEC}s` },
+        ]);
+        window.setTimeout(() => {
+          setTimeGainPopups((prev) => prev.filter((p) => p.id !== popupId));
+        }, 1050);
+
+        const nextGenerated = generateEndlessWave(nextWave);
+        initialTileCountRef.current = nextGenerated.tiles.length;
+        setLevelData(nextGenerated);
+        setBoardTiles(nextGenerated.tiles);
+        setMoveHistory([]);
+
+        setIsEnteringBoard(true);
+        if (boardEnterTimerRef.current !== null) {
+          clearTimeout(boardEnterTimerRef.current);
+        }
+        boardEnterTimerRef.current = window.setTimeout(() => {
+          boardEnterTimerRef.current = null;
+          setIsEnteringBoard(false);
+        }, 450);
+
+        if (boardStageRef.current) {
+          const rect = boardStageRef.current.getBoundingClientRect();
+          spawnMatchBurst(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+            'lotus',
+            4
+          );
+        }
+
+        audioEngine.playHolyBlessing();
+        audioEngine.playTimeGain();
+        triggerHaptic('unlock');
+        showEventToast(
+          i18n[lang].endlessWaveClearToast
+            .replace('{wave}', String(clearedWave))
+            .replace('{sec}', String(ENDLESS_WAVE_BONUS_SEC))
+            .replace('{gold}', String(waveGold)),
+          2400
+        );
+        return;
+      }
+
       triggerVictory(
         levelData.config.level,
         levelData.config.isBoss,
@@ -1406,6 +1557,10 @@ export default function App() {
 
     // Loss check: all 7 tray slots filled, nothing flying, and no match
     if (tray.length >= MAX_TRAY_SLOTS && flyingTiles.length === 0) {
+      if (levelData.config.isEndless) {
+        finishEndlessRun('tray');
+        return;
+      }
       deductHeartOnFail();
       setGameOverReason('tray');
       resetToScreen('GAME_OVER');
@@ -1420,11 +1575,14 @@ export default function App() {
     boardTiles.length,
     commitProgress,
     deductHeartOnFail,
+    finishEndlessRun,
     flyingTiles,
     lang,
     levelData.config.dailyDateKey,
+    levelData.config.endlessWave,
     levelData.config.isBoss,
     levelData.config.isDaily,
+    levelData.config.isEndless,
     levelData.config.level,
     levelData.config.matchTimeBonusSec,
     levelData.config.timeLimitSec,
@@ -2050,7 +2208,12 @@ export default function App() {
   const effectiveTrayCount = Math.max(0, tray.length - matchingIds.size);
   const isDangerTray = effectiveTrayCount >= 5 && screen === 'PLAYING';
   const isFeverActive = feverRemainingMs > 0 && screen === 'PLAYING';
-  const levelName = getLevelDisplayName(levelData.config.level, lang);
+  const levelName = levelData.config.isEndless
+    ? t.endlessNoHeartsTag
+    : getLevelDisplayName(levelData.config.level, lang);
+  const liveEndlessGold = levelData.config.isEndless
+    ? calculateEndlessSurvivalGold(endlessSurvivedMs, endlessWaveBonusGold)
+    : 0;
 
   // Timer formatting & urgency thresholds
   const totalTimeMs = levelData.config.timeLimitSec * 1000;
@@ -2084,7 +2247,7 @@ export default function App() {
       : 0;
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#05050a] flex items-center justify-center">
+    <div className="fixed inset-0 overflow-hidden bg-[#05050a] flex items-center justify-center">
       {/* Desktop atmospheric surround */}
       <div
         className="pointer-events-none fixed inset-0 opacity-30 hidden sm:block"
@@ -2096,8 +2259,8 @@ export default function App() {
 
       {/* Centered Mobile-First Portrait Frame */}
       <div
-        className={`relative w-full max-w-[480px] h-dvh sm:h-[min(100dvh,920px)] sm:rounded-[28px] sm:border sm:border-stone-800/80 sm:shadow-[0_0_90px_rgba(0,0,0,0.95)] bg-[#09080f] overflow-hidden flex flex-col ${
-          jumpscareFlash ? 'animate-jumpscare-shake' : isShaking ? 'animate-micro-shake' : ''
+        className={`relative w-full max-w-[480px] h-full sm:h-[min(100%,920px)] sm:rounded-[28px] sm:border sm:border-stone-800/80 sm:shadow-[0_0_90px_rgba(0,0,0,0.95)] bg-[#09080f] overflow-hidden flex flex-col ${
+          jumpscareFlash ? 'animate-jumpscare-shake' : ''
         }`}
       >
         {/* Dark shrine backdrop & atmospheric overlays */}
@@ -2148,8 +2311,9 @@ export default function App() {
 
         {/* === MAIN MENU SCREEN === */}
         {screen === 'MENU' && (
-          <div className="relative z-10 flex-1 flex flex-col justify-between p-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            <header className="flex items-center justify-between gap-2">
+          <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))]">
+            <div className="min-h-full flex flex-col justify-between gap-3">
+            <header className="flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -2331,6 +2495,26 @@ export default function App() {
                 </span>
               </button>
 
+              {/* Endless Mode (0 Hearts, 60s Countdown, Gold-Only Farming) */}
+              <button
+                type="button"
+                onClick={() => void attemptStartEndlessMode()}
+                disabled={isCheckingUpdate}
+                className={`w-full min-h-[46px] rounded-xl bg-gradient-to-r from-amber-950/90 via-[#221712] to-stone-950/95 hover:brightness-110 px-4 text-stone-100 flex items-center justify-between gap-2 transition active:scale-[0.98] cursor-pointer ${
+                  heartStatus.hearts <= 0
+                    ? 'border-2 border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.35)]'
+                    : 'border border-amber-500/40'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span className="font-semibold text-sm truncate">{t.endlessMode}</span>
+                </div>
+                <span className="text-xs font-mono text-amber-200/95 tabular-nums whitespace-nowrap">
+                  {t.endlessModeSub}
+                </span>
+              </button>
+
               {!currentUser && firebaseReady && (
                 <button
                   type="button"
@@ -2394,6 +2578,7 @@ export default function App() {
                 </button>
               </div>
             </div>
+            </div>
           </div>
         )}
 
@@ -2430,7 +2615,7 @@ export default function App() {
 
         {/* === IN-GAME HUD & BOARD === */}
         {screen === 'PLAYING' && (
-          <div className="relative z-10 flex-1 flex flex-col justify-between pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col justify-between pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
             {/* Compact Top HUD Bar */}
             <header className="px-3 h-12 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -2445,15 +2630,19 @@ export default function App() {
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-sm font-bold text-stone-50 leading-tight tabular-nums">
-                    {levelData.config.isDaily ? (
+                    {levelData.config.isEndless ? (
+                      <InfinityIcon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    ) : levelData.config.isDaily ? (
                       <Calendar className="w-3.5 h-3.5 text-purple-300 shrink-0" />
                     ) : levelData.config.isBoss ? (
                       <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     ) : null}
                     <span className="whitespace-nowrap">
-                      {levelData.config.isDaily
-                        ? t.dailyShrine
-                        : `${t.level} ${levelData.config.level}`}
+                      {levelData.config.isEndless
+                        ? `${t.endlessWaveLabel} ${levelData.config.endlessWave ?? levelData.config.level}`
+                        : levelData.config.isDaily
+                          ? t.dailyShrine
+                          : `${t.level} ${levelData.config.level}`}
                     </span>
                     <span aria-hidden="true" className="text-stone-600">
                       ·
@@ -2464,11 +2653,13 @@ export default function App() {
                   </div>
                   <div
                     className={`text-[11px] truncate leading-tight ${
-                      levelData.config.isDaily
-                        ? 'text-purple-300 font-semibold'
-                        : levelData.config.isBoss
-                          ? 'text-red-400 font-semibold'
-                          : 'text-amber-200/75'
+                      levelData.config.isEndless
+                        ? 'text-amber-300 font-semibold'
+                        : levelData.config.isDaily
+                          ? 'text-purple-300 font-semibold'
+                          : levelData.config.isBoss
+                            ? 'text-red-400 font-semibold'
+                            : 'text-amber-200/75'
                     }`}
                   >
                     {levelName}
@@ -2476,17 +2667,27 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Hearts, Audio, Language & Settings */}
+              {/* Hearts (or Live Farmed Gold in Endless), Audio, Language & Settings */}
               <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => pushScreen('INVENTORY')}
-                  className="min-h-[38px] px-2 rounded-lg bg-stone-950/75 border border-stone-800 flex items-center gap-1 text-xs font-mono font-bold text-rose-300 hover:border-rose-400/50 transition cursor-pointer tabular-nums"
-                  aria-label={t.heartsLabel}
-                >
-                  <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
-                  <span>{heartStatus.hearts}</span>
-                </button>
+                {levelData.config.isEndless ? (
+                  <div
+                    className="min-h-[38px] px-2 rounded-lg bg-amber-950/75 border border-amber-400/45 flex items-center gap-1 text-xs font-mono font-bold text-amber-300 tabular-nums"
+                    aria-label={t.endlessGoldLabel}
+                  >
+                    <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>+{liveEndlessGold}</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => pushScreen('INVENTORY')}
+                    className="min-h-[38px] px-2 rounded-lg bg-stone-950/75 border border-stone-800 flex items-center gap-1 text-xs font-mono font-bold text-rose-300 hover:border-rose-400/50 transition cursor-pointer tabular-nums"
+                    aria-label={t.heartsLabel}
+                  >
+                    <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+                    <span>{heartStatus.hearts}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleToggleMusic}
@@ -2580,7 +2781,7 @@ export default function App() {
 
                   <div className="flex-1 h-2 rounded-full bg-stone-900/95 overflow-hidden border border-white/5 relative">
                     <div
-                      className={`h-full w-full rounded-full transition-colors duration-200 ${
+                      className={`h-full w-full rounded-full ${
                         levelData.config.isBoss && bossFreezeRemainingMs > 0
                           ? 'bg-gradient-to-r from-cyan-300 via-sky-200 to-teal-300 shadow-[0_0_12px_rgba(34,211,238,0.85)]'
                           : isTimerCritical
@@ -2636,35 +2837,33 @@ export default function App() {
                 ))}
               </div>
 
-              {/* Overdrive Fever Badge */}
-              {isFeverActive && (
-                <div className="shrink-0 h-full px-2 rounded-xl bg-amber-500/20 border border-amber-400/80 text-amber-200 flex items-center gap-1 shadow-[0_0_16px_rgba(245,158,11,0.45)] animate-combo-pop">
-                  <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-                  <span className="font-display text-[11px] font-bold tracking-wide whitespace-nowrap">
-                    {t.feverLabel}
-                  </span>
-                </div>
-              )}
-
-              {/* Live Combo Streak Meter */}
-              {activeCombo >= 1 && (
+              {/* Fixed-Width Combo & Fever Slot (prevents timer bar width jump/flicker on match) */}
+              <div
+                className={`shrink-0 h-full w-[74px] px-2 py-1 rounded-xl border flex flex-col items-center justify-center transition-colors ${
+                  activeCombo >= 5
+                    ? 'bg-amber-950/85 border-amber-300/85 shadow-[0_0_18px_rgba(251,191,36,0.45)]'
+                    : activeCombo >= 4
+                      ? 'bg-rose-950/80 border-rose-400/75 shadow-[0_0_18px_rgba(244,63,94,0.4)]'
+                      : activeCombo === 3
+                        ? 'bg-orange-950/80 border-orange-400/70 shadow-[0_0_16px_rgba(251,146,60,0.35)]'
+                        : activeCombo === 2
+                          ? 'bg-amber-950/75 border-amber-400/65 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
+                          : activeCombo >= 1
+                            ? 'bg-cyan-950/70 border-cyan-400/50 shadow-[0_0_12px_rgba(34,211,238,0.22)]'
+                            : 'bg-stone-950/60 border-stone-800/80'
+                }`}
+              >
                 <div
                   key={comboAnimKey}
-                  className={`shrink-0 h-full px-2.5 py-1 rounded-xl border flex flex-col items-center justify-center min-w-[68px] animate-combo-pop ${
-                    activeCombo >= 5
-                      ? 'bg-amber-950/85 border-amber-300/85 shadow-[0_0_18px_rgba(251,191,36,0.45)]'
-                      : activeCombo >= 4
-                        ? 'bg-rose-950/80 border-rose-400/75 shadow-[0_0_18px_rgba(244,63,94,0.4)]'
-                        : activeCombo === 3
-                          ? 'bg-orange-950/80 border-orange-400/70 shadow-[0_0_16px_rgba(251,146,60,0.35)]'
-                          : activeCombo === 2
-                            ? 'bg-amber-950/75 border-amber-400/65 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
-                            : 'bg-cyan-950/70 border-cyan-400/50 shadow-[0_0_12px_rgba(34,211,238,0.22)]'
+                  className={`flex items-center justify-center gap-1 leading-none ${
+                    activeCombo >= 1 ? 'animate-combo-pop' : ''
                   }`}
                 >
-                  <div className="flex items-center gap-1 leading-none">
+                  {isFeverActive ? (
+                    <Zap className="w-3 h-3 text-amber-300 fill-amber-300 shrink-0" />
+                  ) : (
                     <Flame
-                      className={`w-3.5 h-3.5 ${
+                      className={`w-3.5 h-3.5 shrink-0 ${
                         activeCombo >= 5
                           ? 'text-amber-300'
                           : activeCombo >= 4
@@ -2673,30 +2872,46 @@ export default function App() {
                               ? 'text-orange-400'
                               : activeCombo === 2
                                 ? 'text-amber-300'
-                                : 'text-cyan-300'
+                                : activeCombo >= 1
+                                  ? 'text-cyan-300'
+                                  : 'text-stone-600'
                       }`}
                     />
-                    <span className="font-display text-sm font-bold tracking-wide tabular-nums text-stone-100">
-                      x{activeCombo}
-                    </span>
-                  </div>
-                  <div className="mt-1 w-full h-1 rounded-full bg-black/50 overflow-hidden">
-                    <div
-                      className={`h-full w-full rounded-full animate-combo-fuse ${
-                        activeCombo >= 5
-                          ? 'bg-amber-300'
-                          : activeCombo >= 4
-                            ? 'bg-rose-400'
-                            : activeCombo === 3
-                              ? 'bg-orange-400'
-                              : activeCombo === 2
-                                ? 'bg-amber-300'
-                                : 'bg-cyan-300'
-                      }`}
-                    />
-                  </div>
+                  )}
+                  <span
+                    className={`font-display text-sm font-bold tracking-wide tabular-nums ${
+                      activeCombo >= 1 ? 'text-stone-100' : 'text-stone-500'
+                    }`}
+                  >
+                    x{activeCombo}
+                  </span>
                 </div>
-              )}
+
+                {isFeverActive ? (
+                  <span className="mt-0.5 text-[9px] font-bold tracking-wider uppercase text-amber-300 leading-none">
+                    {t.feverLabel}
+                  </span>
+                ) : (
+                  <div className="mt-1 w-full h-1 rounded-full bg-black/50 overflow-hidden">
+                    {activeCombo >= 1 && (
+                      <div
+                        key={comboAnimKey}
+                        className={`h-full w-full rounded-full animate-combo-fuse ${
+                          activeCombo >= 5
+                            ? 'bg-amber-300'
+                            : activeCombo >= 4
+                              ? 'bg-rose-400'
+                              : activeCombo === 3
+                                ? 'bg-orange-400'
+                                : activeCombo === 2
+                                  ? 'bg-amber-300'
+                                  : 'bg-cyan-300'
+                        }`}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Boss Portrait & Phase Strip (on Boss stages - Fixed Height) */}
@@ -2738,7 +2953,7 @@ export default function App() {
             {/* === LAYERED PUZZLE BOARD STAGE === */}
             <main
               ref={boardStageRef}
-              className="relative flex-1 w-full flex items-center justify-center overflow-hidden px-2 py-1"
+              className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden px-2 py-1"
             >
               {/* Floating Non-Shifting Banners & Event Toasts (Overlaid so board stage never resizes/zooms) */}
               {(mechanicBanner || eventToast) && (
@@ -2794,7 +3009,9 @@ export default function App() {
               />
 
               <div
-                className={`relative ${isSwirling ? 'animate-spirit-swirl' : ''}`}
+                className={`relative ${isSwirling ? 'animate-spirit-swirl' : ''} ${
+                  isShaking ? 'animate-micro-shake' : ''
+                }`}
                 style={{
                   width: `${boardWidthPx}px`,
                   height: `${boardHeightPx}px`,
@@ -3314,6 +3531,8 @@ export default function App() {
             highPotionCount={progress.highPotionCount}
             onUsePotion={handleUsePotion}
             onOpenInventory={() => pushScreen('INVENTORY')}
+            onOpenMarket={handleOpenMarket}
+            onStartEndless={() => void attemptStartEndlessMode()}
             onRetry={() =>
               levelData.config.isDaily
                 ? void attemptStartDailyShrine()
@@ -3323,6 +3542,21 @@ export default function App() {
               resetToScreen('MENU');
               pushScreen('CHAPTER_MAP');
             }}
+            onMenu={() => resetToScreen('MENU')}
+          />
+        )}
+
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'ENDLESS_OVER' && (
+          <EndlessSummaryView
+            lang={lang}
+            reason={endlessEndReason}
+            goldEarned={endlessFinalGold}
+            totalSpiritCoins={progress.spiritCoins}
+            survivedMs={endlessSurvivedMs}
+            wavesCleared={endlessWavesCleared}
+            maxCombo={maxCombo}
+            onPlayAgain={() => void attemptStartEndlessMode()}
+            onOpenMarket={handleOpenMarket}
             onMenu={() => resetToScreen('MENU')}
           />
         )}
@@ -3349,6 +3583,7 @@ export default function App() {
             potionCount={progress.potionCount}
             highPotionCount={progress.highPotionCount}
             onUsePotion={handleUsePotion}
+            onStartEndless={() => void attemptStartEndlessMode()}
             onOpenInventory={() => pushScreen('INVENTORY')}
             onOpenMarket={handleOpenMarket}
             onBack={popScreen}

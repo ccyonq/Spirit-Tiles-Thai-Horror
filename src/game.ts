@@ -29,6 +29,8 @@ export interface LevelConfig {
   level: number;
   isDaily: boolean;
   dailyDateKey?: string;
+  isEndless: boolean;
+  endlessWave?: number;
   isBoss: boolean;
   bossKind?: BossKind;
   isBreather: boolean;
@@ -202,6 +204,7 @@ export function getLevelConfig(level: number): LevelConfig {
   return {
     level: safeLevel,
     isDaily: false,
+    isEndless: false,
     isBoss,
     bossKind,
     isBreather,
@@ -572,6 +575,7 @@ export function generateDailyShrineLevel(dateKey: string = getTodayDateKey()): G
     level: 0,
     isDaily: true,
     dailyDateKey: dateKey,
+    isEndless: false,
     isBoss: false,
     isBreather: false,
     bossTier: 0,
@@ -590,6 +594,61 @@ export function generateDailyShrineLevel(dateKey: string = getTodayDateKey()): G
   };
 
   return buildSolvableBoardFromConfig(config, rand);
+}
+
+// === Endless Survival Mode (0 Hearts Required, 60s Countdown, Gold-Only Farming) ===
+export const ENDLESS_COUNTDOWN_SEC = 60;
+export const ENDLESS_WAVE_BONUS_SEC = 20;
+export const ENDLESS_GOLD_INTERVAL_SEC = 3;
+
+export function getEndlessWaveClearBonus(wave: number): number {
+  const safeWave = Math.max(1, Math.floor(wave));
+  return Math.min(20, 4 + safeWave);
+}
+
+export function calculateEndlessSurvivalGold(survivedMs: number, waveBonusGold: number): number {
+  const survivedSec = Math.max(0, Math.floor(survivedMs / 1000));
+  const timeGold = Math.floor(survivedSec / ENDLESS_GOLD_INTERVAL_SEC);
+  return Math.max(0, timeGold + Math.max(0, Math.floor(waveBonusGold)));
+}
+
+/** Generate escalating Endless Mode wave with 60s countdown base */
+export function generateEndlessWave(wave: number): GeneratedLevel {
+  const safeWave = Math.max(1, Math.floor(wave));
+  const patterns = ['pagoda', 'cross', 'pillars', 'diamond', 'altar', 'crypt'];
+
+  const triplets = Math.min(8 + (safeWave - 1) * 2, 18);
+  const numTypes = Math.min(6 + Math.floor((safeWave - 1) / 2), ALL_TILE_TYPES.length);
+  const maxLayers = Math.min(3 + Math.floor((safeWave - 1) / 2), 5);
+  const saiSinCount = safeWave >= 2 ? Math.min(2 + (safeWave - 2) * 2, 8) : 0;
+  const shadowRatio = safeWave >= 3 ? Math.min(0.2 + (safeWave - 3) * 0.06, 0.44) : 0;
+  const cursedCount = safeWave >= 2 ? (safeWave >= 5 ? 2 : 1) : 0;
+  const mirageCount = safeWave >= 4 ? Math.min(2 + Math.floor((safeWave - 4) / 2), 4) : 0;
+  const krasueRoam = safeWave >= 4;
+
+  const config: LevelConfig = {
+    level: safeWave,
+    isDaily: false,
+    isEndless: true,
+    endlessWave: safeWave,
+    isBoss: false,
+    isBreather: false,
+    bossTier: 0,
+    bossDrainMultiplier: 1.0,
+    matchTimeBonusSec: 0,
+    triplets,
+    numTypes,
+    maxLayers,
+    saiSinCount,
+    shadowRatio,
+    cursedCount,
+    mirageCount,
+    krasueRoam,
+    timeLimitSec: ENDLESS_COUNTDOWN_SEC,
+    patternName: patterns[(safeWave - 1) % patterns.length],
+  };
+
+  return buildSolvableBoardFromConfig(config, Math.random);
 }
 
 export function getSortedTrayInsertIndex(tray: TrayTile[], type: TileType): number {

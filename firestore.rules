@@ -141,11 +141,11 @@ service cloud.firestore {
     function isValidLeaderboardEntry(data) {
       return data.keys().hasAll([
           'uid', 'displayName', 'avatarBadge', 'photoURL',
-          'highestLevel', 'totalClears', 'createdAt', 'updatedAt'
+          'highestLevel', 'totalStars', 'totalClears', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'uid', 'displayName', 'avatarBadge', 'photoURL',
-          'highestLevel', 'totalClears', 'createdAt', 'updatedAt'
+          'highestLevel', 'totalStars', 'totalClears', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
@@ -153,6 +153,7 @@ service cloud.firestore {
         && isValidBadge(data.avatarBadge)
         && isValidPhotoUrl(data.photoURL)
         && data.highestLevel is int && data.highestLevel >= 1 && data.highestLevel <= 9999
+        && data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 50000
         && data.totalClears is int && data.totalClears >= 0 && data.totalClears <= 1000000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -234,10 +235,10 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
     }
 
-    // === Collection: /leaderboard/{userId} (Public Non-PII Leaderboard) ===
+    // === Collection: /leaderboard/{userId} (Public Non-PII Leaderboard Ranked by Total Stars) ===
     match /leaderboard/{userId} {
-      allow get: if isValidId(userId) && (resource == null || existing().highestLevel >= 1);
-      allow list: if request.query.limit != null && request.query.limit <= 60 && existing().highestLevel >= 1;
+      allow get: if isValidId(userId) && (resource == null || existing().totalStars >= 0);
+      allow list: if request.query.limit != null && request.query.limit <= 60 && existing().totalStars >= 0;
 
       allow create: if isVerifiedOwner(userId)
         && isValidId(userId)
@@ -253,12 +254,13 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().highestLevel >= existing().highestLevel
+        && (!('totalStars' in existing()) || incoming().totalStars >= existing().totalStars)
         && incoming().totalClears >= existing().totalClears
         && (
-          // Action: Update leaderboard rank / profile badge
+          // Action: Update leaderboard rank (totalStars) / profile badge
           incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName', 'avatarBadge', 'photoURL',
-            'highestLevel', 'totalClears', 'updatedAt'
+            'highestLevel', 'totalStars', 'totalClears', 'updatedAt'
           ])
         );
 

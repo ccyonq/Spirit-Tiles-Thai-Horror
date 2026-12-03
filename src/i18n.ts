@@ -125,7 +125,7 @@ export interface TranslationDict {
   lbTabDaily: string;
   lbRank: string;
   lbPlayer: string;
-  lbLevel: string;
+  lbStars: string;
   lbTime: string;
   lbEmpty: string;
   lbDailyEmpty: string;
@@ -343,7 +343,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     lbTabDaily: 'Daily Shrine',
     lbRank: '#',
     lbPlayer: 'Player',
-    lbLevel: 'Best Lv.',
+    lbStars: 'Stars',
     lbTime: 'Time',
     lbEmpty: 'No spirit hunters ranked yet. Sign in to claim #1.',
     lbDailyEmpty: 'No daily speedruns recorded yet today. Claim #1!',
@@ -391,7 +391,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule4: 'Use the Spirit Pocket beside the tray to temporarily hold 1 awkward tile.',
     rule5: 'Chain fast matches for Combos! Every 3 combos (x3, x6, x9...) restores +3s, and x5+ triggers Overdrive Fever.',
     rule6: 'Every 10th level is a Boss requiring a Spirit Coins tribute. Match 3 to recover time, and sustain a x8+ combo streak to keep Boss drain frozen until your combo timer expires!',
-    rule7: 'Clear stages within 45s (30s for Bosses) for random loot drops & Spirit Coins. Failing costs 1 Heart (recovers every 30 mins), heal with Potions in your Inventory, and trade items on the Spirit Market!',
+    rule7: 'Clear stages within 45s (30s for Bosses) for random loot drops & Spirit Coins (Bosses grant +15% drop chance on everything). Failing costs 1 Heart (recovers every 30 mins), heal with Potions in your Inventory, and trade items on the Spirit Market!',
     timeLeft: 'Timer',
     timeUrgent: 'Hurry!',
     timeoutTitle: 'Midnight Toll',
@@ -676,7 +676,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     lbTabDaily: 'รายวันวันนี้',
     lbRank: 'อันดับ',
     lbPlayer: 'ผู้เล่น',
-    lbLevel: 'ด่านสูงสุด',
+    lbStars: 'ดาวสะสม',
     lbTime: 'เวลา',
     lbEmpty: 'ยังไม่มีรายชื่อในทำเนียบ เข้าสู่ระบบเพื่อชิงอันดับ 1',
     lbDailyEmpty: 'ยังไม่มีสถิติรายวันวันนี้ เข้าสู่ระบบเพื่อชิงอันดับ 1!',
@@ -724,7 +724,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule4: 'ใช้ช่องเก็บวิญญาณข้างแท่นบูชาเพื่อพักไพ่ที่ไม่เข้าพวกไว้ชั่วคราว 1 ใบ',
     rule5: 'จับคู่ต่อเนื่องเพื่อสะสมคอมโบ! ทุกๆ 3 คอมโบ (x3, x6, x9...) ฟื้นเวลา +3 วินาที และ x5+ เข้าสู่อาคมเดือด',
     rule6: 'ทุกๆ 10 ด่านคือบอสที่ต้องจ่ายเหรียญอาคมบูชา จับคู่ 3 เพื่อฟื้นเวลา และรักษาคอมโบ x8+ เพื่อแช่แข็งบอสจนกว่าเวลาคอมโบจะหมด!',
-    rule7: 'เคลียร์ด่านให้ทัน 45 วินาที (บอส 30 วินาที) เพื่อลุ้นดรอปไอเทมและรับเหรียญอาคม หากพลาดจะเสีย 1 หัวใจ (ฟื้นฟูทุก 30 นาที) ใช้ยาฟื้นหัวใจในคลังและซื้อขายกับผู้เล่นอื่นได้ที่ตลาดอาคม!',
+    rule7: 'เคลียร์ด่านให้ทัน 45 วินาที (บอส 30 วินาที) เพื่อลุ้นดรอปไอเทมและรับเหรียญอาคม (ด่านบอสเพิ่มโอกาสดรอปทุกชิ้น +15%) หากพลาดจะเสีย 1 หัวใจ (ฟื้นฟูทุก 30 นาที) ใช้ยาฟื้นหัวใจในคลังและซื้อขายกับผู้เล่นอื่นได้ที่ตลาดอาคม!',
     timeLeft: 'เวลาพิธี',
     timeUrgent: 'เร่งมือ!',
     timeoutTitle: 'หมดเวลาพิธี',

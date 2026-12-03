@@ -841,7 +841,7 @@ export function getBossEntryCost(level: number): number {
   return Math.min(300, tier * 30);
 }
 
-/** Spirit Coins earned upon clearing a stage */
+/** Spirit Coins earned upon clearing a stage (scales upward with stage level) */
 export function calculateStageCoinReward(
   level: number,
   isBoss: boolean,
@@ -849,14 +849,16 @@ export function calculateStageCoinReward(
   stars: number
 ): number {
   const safeStars = Math.max(1, Math.min(3, stars));
+  const safeLevel = Math.max(1, Math.floor(level));
   if (isDaily) {
     return 25 + safeStars * 5;
   }
   if (isBoss) {
-    const tier = Math.max(1, Math.floor(level / 10));
-    return 30 + tier * 10 + safeStars * 5;
+    const tier = Math.max(1, Math.floor(safeLevel / 10));
+    return 30 + tier * 12 + safeStars * 5;
   }
-  return 10 + safeStars * 2;
+  const levelBase = Math.min(120, 3 + safeLevel + Math.floor((safeLevel - 1) / 3));
+  return levelBase + safeStars * 2;
 }
 
 // === 3 Hearts System ===
@@ -934,23 +936,25 @@ export function isUsablePotionItem(itemId: InventoryItemId): boolean {
 
 /**
  * Roll stage-clear loot:
- * - Rewind, Spirit Wind, Third Eye, Pocket share a single 25% drop roll (max 1 of them drops).
+ * - Rewind, Spirit Wind, Third Eye, Pocket share a single 25% drop roll (max 1 drops).
  * - Potion has a 20% drop chance (green border, heals 1 heart).
  * - High Potion has a 5% drop chance (purple border, heals 3 hearts).
+ * - Boss stages grant +15% drop chance to every roll in the pool.
  */
-export function rollStageLoot(): InventoryItemId[] {
+export function rollStageLoot(isBoss: boolean = false): InventoryItemId[] {
   const dropped: InventoryItemId[] = [];
+  const bossBonus = isBoss ? 0.15 : 0;
 
-  if (Math.random() < 0.25) {
+  if (Math.random() < 0.25 + bossBonus) {
     const picked = TOOL_DROP_ITEMS[Math.floor(Math.random() * TOOL_DROP_ITEMS.length)];
     dropped.push(picked);
   }
 
-  if (Math.random() < 0.20) {
+  if (Math.random() < 0.2 + bossBonus) {
     dropped.push('potion');
   }
 
-  if (Math.random() < 0.05) {
+  if (Math.random() < 0.05 + bossBonus) {
     dropped.push('highPotion');
   }
 

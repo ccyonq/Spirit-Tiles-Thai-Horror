@@ -174,6 +174,7 @@ export interface LeaderboardRow {
   avatarBadge: GhostBadge;
   photoURL: string;
   highestLevel: number;
+  totalStars: number;
   totalClears: number;
   updatedAtMs: number;
 }
@@ -518,7 +519,8 @@ export async function mergeAndSyncCloudProgress(
     totalStars: Math.max(
       computeTotalStars(mergedStarsMap),
       localProgress.totalStars,
-      existingUserDoc ? clampInt(existingUserDoc.totalStars, 0, 50000, 0) : 0
+      existingUserDoc ? clampInt(existingUserDoc.totalStars, 0, 50000, 0) : 0,
+      existingLbDoc ? clampInt(existingLbDoc.totalStars, 0, 50000, 0) : 0
     ),
     spiritCoins: Math.max(
       localProgress.spiritCoins,
@@ -640,15 +642,22 @@ export async function writeCloudProgress(
       if (uSnap.exists()) {
         userCreatedAt = uSnap.data().createdAt;
         const remoteHighest = clampInt(uSnap.data().highestLevel, 1, 9999, 1);
-        progress = { ...progress, highestLevel: Math.max(progress.highestLevel, remoteHighest) };
+        const remoteStars = clampInt(uSnap.data().totalStars, 0, 50000, 0);
+        progress = {
+          ...progress,
+          highestLevel: Math.max(progress.highestLevel, remoteHighest),
+          totalStars: Math.max(progress.totalStars, remoteStars),
+        };
       }
       if (lSnap.exists()) {
         lbCreatedAt = lSnap.data().createdAt;
         const remoteLbHighest = clampInt(lSnap.data().highestLevel, 1, 9999, 1);
+        const remoteLbStars = clampInt(lSnap.data().totalStars, 0, 50000, 0);
         const remoteLbClears = clampInt(lSnap.data().totalClears, 0, 1000000, 0);
         progress = {
           ...progress,
           highestLevel: Math.max(progress.highestLevel, remoteLbHighest),
+          totalStars: Math.max(progress.totalStars, remoteLbStars),
           totalClears: Math.max(progress.totalClears, remoteLbClears),
         };
       }
@@ -671,6 +680,7 @@ export async function writeCloudProgress(
     avatarBadge: userPayload.avatarBadge,
     photoURL,
     highestLevel: userPayload.highestLevel,
+    totalStars: userPayload.totalStars,
     totalClears: userPayload.totalClears,
     createdAt: lbCreatedAt || serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -789,7 +799,7 @@ export async function submitDailyLeaderboardRun(
 }
 
 /**
- * Fetch Top 50 Leaderboard sorted by highestLevel descending,
+ * Fetch Top 50 Leaderboard sorted strictly by totalStars descending,
  * with tie-breaker on earliest updatedAt ascending.
  */
 export async function fetchTop50Leaderboard(): Promise<LeaderboardRow[]> {
@@ -798,8 +808,8 @@ export async function fetchTop50Leaderboard(): Promise<LeaderboardRow[]> {
   try {
     const q = query(
       collection(db, lbPath),
-      where('highestLevel', '>=', 1),
-      orderBy('highestLevel', 'desc'),
+      where('totalStars', '>=', 0),
+      orderBy('totalStars', 'desc'),
       limit(60)
     );
     const snap = await getDocs(q);
@@ -814,13 +824,14 @@ export async function fetchTop50Leaderboard(): Promise<LeaderboardRow[]> {
         avatarBadge: sanitizeBadge(d.avatarBadge),
         photoURL: sanitizePhotoURL(d.photoURL),
         highestLevel: clampInt(d.highestLevel, 1, 9999, 1),
+        totalStars: clampInt(d.totalStars, 0, 50000, 0),
         totalClears: clampInt(d.totalClears, 0, 1000000, 0),
         updatedAtMs,
       });
     });
 
     rows.sort((a, b) => {
-      if (b.highestLevel !== a.highestLevel) return b.highestLevel - a.highestLevel;
+      if (b.totalStars !== a.totalStars) return b.totalStars - a.totalStars;
       return a.updatedAtMs - b.updatedAtMs;
     });
 

@@ -98,24 +98,38 @@ import {
 } from './firebase';
 import { useAutoUpdater, useOnlineStatus, usePWAInstall } from './pwa';
 import {
-  ChapterMapModal,
-  CompendiumModal,
-  ForceUpdateModal,
-  GameOverModal,
-  HowToPlayModal,
-  IOSInstallModal,
-  InsufficientCoinsModal,
-  InventoryModal,
-  LeaderboardModal,
-  OutOfHeartsModal,
-  SettingsModal,
-  VictoryModal,
+  ChapterMapView,
+  CompendiumView,
+  ForceUpdateView,
+  GameOverView,
+  HowToPlayView,
+  IOSInstallView,
+  InsufficientCoinsView,
+  InventoryView,
+  LeaderboardView,
+  OutOfHeartsView,
+  SettingsView,
+  VictoryView,
   formatDurationMs,
   formatRecoveryCountdown,
-} from './components/Modals';
+} from './components/PortraitScreens';
 import { SpiritMarket } from './components/SpiritMarket';
 
-type ScreenState = 'MENU' | 'MARKET' | 'PLAYING' | 'VICTORY' | 'GAME_OVER';
+type ScreenState =
+  | 'MENU'
+  | 'PLAYING'
+  | 'VICTORY'
+  | 'GAME_OVER'
+  | 'MARKET'
+  | 'INVENTORY'
+  | 'CHAPTER_MAP'
+  | 'COMPENDIUM'
+  | 'LEADERBOARD'
+  | 'SETTINGS'
+  | 'HOW_TO_PLAY'
+  | 'IOS_INSTALL'
+  | 'OUT_OF_HEARTS'
+  | 'INSUFFICIENT_COINS';
 
 interface FlyingTileAnim {
   id: string;
@@ -184,24 +198,15 @@ export default function App() {
   // === Auth & Leaderboards ===
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authToast, setAuthToast] = useState<string | null>(null);
-  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [leaderboardTab, setLeaderboardTab] = useState<'allTime' | 'daily'>('allTime');
   const [leaderboardRows, setLeaderboardRows] = useState<LeaderboardRow[]>([]);
   const [dailyRows, setDailyRows] = useState<DailyLeaderboardRow[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
 
-  // === Modals & Market ===
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [howToPlayOpen, setHowToPlayOpen] = useState(false);
-  const [iosGuideOpen, setIosGuideOpen] = useState(false);
-  const [compendiumOpen, setCompendiumOpen] = useState(false);
-  const [chapterMapOpen, setChapterMapOpen] = useState(false);
-  const [inventoryOpen, setInventoryOpen] = useState(false);
-  const [outOfHeartsOpen, setOutOfHeartsOpen] = useState(false);
-  const [insufficientCoinsCost, setInsufficientCoinsCost] = useState<number | null>(null);
+  // === Portrait Screens Navigation & Market State ===
+  const [insufficientCoinsCost, setInsufficientCoinsCost] = useState<number>(0);
   const [heartNowMs, setHeartNowMs] = useState<number>(() => Date.now());
-  const marketReturnScreenRef = useRef<ScreenState>('MENU');
 
   const [marketListings, setMarketListings] = useState<MarketListing[]>([]);
   const [marketSortDir, setMarketSortDir] = useState<'asc' | 'desc'>('asc');
@@ -209,8 +214,18 @@ export default function App() {
   const [marketActionPendingId, setMarketActionPendingId] = useState<string | null>(null);
   const [marketError, setMarketError] = useState<string | null>(null);
 
-  // === Core Game State ===
-  const [screen, setScreen] = useState<ScreenState>('MENU');
+  // === Core Navigation Stack & Game State ===
+  const [navStack, setNavStack] = useState<ScreenState[]>(['MENU']);
+  const screen: ScreenState = navStack[navStack.length - 1] ?? 'MENU';
+  const pushScreen = useCallback((next: ScreenState) => {
+    setNavStack((prev) => (prev[prev.length - 1] === next ? prev : [...prev, next]));
+  }, []);
+  const popScreen = useCallback(() => {
+    setNavStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : ['MENU']));
+  }, []);
+  const resetToScreen = useCallback((next: ScreenState) => {
+    setNavStack([next]);
+  }, []);
   const [gameOverReason, setGameOverReason] = useState<'tray' | 'timeout'>('tray');
   const todayDateKey = getTodayDateKey();
 
@@ -224,17 +239,7 @@ export default function App() {
     checkForUpdate,
     applyUpdate,
   } = useAutoUpdater({
-    canAutoReload:
-      screen === 'MENU' &&
-      !settingsOpen &&
-      !leaderboardOpen &&
-      !howToPlayOpen &&
-      !iosGuideOpen &&
-      !compendiumOpen &&
-      !chapterMapOpen &&
-      !inventoryOpen &&
-      !outOfHeartsOpen &&
-      insufficientCoinsCost === null,
+    canAutoReload: screen === 'MENU',
   });
   const firebaseReady = isFirebaseAvailable();
 
@@ -591,7 +596,7 @@ export default function App() {
     warningPlayedRef.current = false;
     comboCountRef.current = 0;
     comboRemainingRef.current = 0;
-    setScreen('PLAYING');
+    resetToScreen('PLAYING');
 
     setIsEnteringBoard(true);
     boardEnterTimerRef.current = window.setTimeout(() => {
@@ -664,7 +669,7 @@ export default function App() {
       if (currentHearts.hearts <= 0) {
         audioEngine.playBlockedTap();
         triggerHaptic('danger');
-        setOutOfHeartsOpen(true);
+        pushScreen('OUT_OF_HEARTS');
         return;
       }
 
@@ -674,6 +679,7 @@ export default function App() {
           audioEngine.playBlockedTap();
           triggerHaptic('danger');
           setInsufficientCoinsCost(bossCost);
+          pushScreen('INSUFFICIENT_COINS');
           return;
         }
         commitProgress((prev) => ({
@@ -683,7 +689,7 @@ export default function App() {
       }
       startLevel(lvl);
     },
-    [checkForUpdate, commitProgress, startLevel, updateAvailable]
+    [checkForUpdate, commitProgress, pushScreen, startLevel, updateAvailable]
   );
 
   const attemptStartDailyShrine = useCallback(async () => {
@@ -700,25 +706,15 @@ export default function App() {
     if (currentHearts.hearts <= 0) {
       audioEngine.playBlockedTap();
       triggerHaptic('danger');
-      setOutOfHeartsOpen(true);
+      pushScreen('OUT_OF_HEARTS');
       return;
     }
 
     startDailyShrine();
-  }, [checkForUpdate, startDailyShrine, updateAvailable]);
+  }, [checkForUpdate, pushScreen, startDailyShrine, updateAvailable]);
 
   // === Ritual Timer, Combo Freeze, Boss Attacks, Krasue Roam, Fever & Cursed Tile Loop ===
-  const isTimerPaused =
-    screen !== 'PLAYING' ||
-    settingsOpen ||
-    howToPlayOpen ||
-    leaderboardOpen ||
-    iosGuideOpen ||
-    compendiumOpen ||
-    chapterMapOpen ||
-    inventoryOpen ||
-    outOfHeartsOpen ||
-    insufficientCoinsCost !== null;
+  const isTimerPaused = screen !== 'PLAYING';
 
   useEffect(() => {
     if (isTimerPaused) return;
@@ -987,7 +983,7 @@ export default function App() {
     if (timeRemainingMs <= 0) {
       deductHeartOnFail();
       setGameOverReason('timeout');
-      setScreen('GAME_OVER');
+      resetToScreen('GAME_OVER');
       if (levelData.config.isBoss && !levelData.config.isDaily) {
         audioEngine.playBossPenalty();
       } else {
@@ -995,7 +991,14 @@ export default function App() {
       }
       triggerHaptic('danger');
     }
-  }, [deductHeartOnFail, levelData.config.isBoss, levelData.config.isDaily, screen, timeRemainingMs]);
+  }, [
+    deductHeartOnFail,
+    levelData.config.isBoss,
+    levelData.config.isDaily,
+    resetToScreen,
+    screen,
+    timeRemainingMs,
+  ]);
 
   // === Particle, Shockwave & Floating Combo Spawners ===
   const spawnMatchBurst = useCallback(
@@ -1086,7 +1089,7 @@ export default function App() {
   // === Handle Level Clear (Campaign + Daily Cursed Shrine + 3 Stars + Stage Loot Drops) ===
   const triggerVictory = useCallback(
     (clearedLevel: number, isBoss: boolean, isDaily: boolean, dailyKey?: string) => {
-      setScreen('VICTORY');
+      resetToScreen('VICTORY');
       audioEngine.playVictory(isBoss || isDaily);
       triggerHaptic('match');
 
@@ -1101,7 +1104,7 @@ export default function App() {
       const earnedCoinReward = calculateStageCoinReward(clearedLevel, isBoss, isDaily, stars);
       setCoinsEarned(earnedCoinReward);
 
-      const lootDrops = rollStageLoot();
+      const lootDrops = rollStageLoot(isBoss);
       setDroppedLoot(lootDrops);
 
       let addRewind = 0;
@@ -1202,7 +1205,14 @@ export default function App() {
         };
       });
     },
-    [commitProgress, levelData.config.timeLimitSec, maxCombo, spawnMatchBurst, timeRemainingMs]
+    [
+      commitProgress,
+      levelData.config.timeLimitSec,
+      maxCombo,
+      resetToScreen,
+      spawnMatchBurst,
+      timeRemainingMs,
+    ]
   );
 
   // === Reactive Match-3 & Loss Evaluator ===
@@ -1398,7 +1408,7 @@ export default function App() {
     if (tray.length >= MAX_TRAY_SLOTS && flyingTiles.length === 0) {
       deductHeartOnFail();
       setGameOverReason('tray');
-      setScreen('GAME_OVER');
+      resetToScreen('GAME_OVER');
       if (levelData.config.isBoss && !levelData.config.isDaily) {
         audioEngine.playBossPenalty();
       } else {
@@ -1756,10 +1766,10 @@ export default function App() {
     (initialTab: 'allTime' | 'daily' = 'allTime') => {
       audioEngine.unlock();
       setLeaderboardTab(initialTab);
-      setLeaderboardOpen(true);
+      pushScreen('LEADERBOARD');
       void loadLeaderboard(initialTab);
     },
-    [loadLeaderboard]
+    [loadLeaderboard, pushScreen]
   );
 
   const handleChangeLeaderboardTab = useCallback(
@@ -1866,12 +1876,14 @@ export default function App() {
           itemId === 'highPotion' ? Math.max(0, prev.highPotionCount - 1) : prev.highPotionCount,
       }));
 
-      setOutOfHeartsOpen(false);
+      if (screen === 'OUT_OF_HEARTS') {
+        popScreen();
+      }
       showStatusToast(
         itemId === 'highPotion' ? i18n[lang].healHighPotionToast : i18n[lang].healPotionToast
       );
     },
-    [commitProgress, lang, showStatusToast]
+    [commitProgress, lang, popScreen, screen, showStatusToast]
   );
 
   // === Spirit Market Handlers ===
@@ -1898,14 +1910,7 @@ export default function App() {
   const handleOpenMarket = useCallback(() => {
     audioEngine.unlock();
     setMarketError(null);
-    setInventoryOpen(false);
-    setOutOfHeartsOpen(false);
-    setScreen((curr) => {
-      if (curr !== 'MARKET') {
-        marketReturnScreenRef.current = curr;
-      }
-      return 'MARKET';
-    });
+    pushScreen('MARKET');
     void loadMarketListings(marketSortDir);
 
     const u = userRef.current;
@@ -1925,7 +1930,7 @@ export default function App() {
           console.warn('Market claim check failed:', err);
         });
     }
-  }, [firebaseReady, isOnline, lang, loadMarketListings, marketSortDir, showStatusToast]);
+  }, [firebaseReady, isOnline, lang, loadMarketListings, marketSortDir, pushScreen, showStatusToast]);
 
   const handleChangeMarketSort = useCallback(
     (dir: 'asc' | 'desc') => {
@@ -2193,7 +2198,7 @@ export default function App() {
                 {!isInstalled && !isInstallable && isIOS && (
                   <button
                     type="button"
-                    onClick={() => setIosGuideOpen(true)}
+                    onClick={() => pushScreen('IOS_INSTALL')}
                     className="min-h-[40px] px-3 rounded-xl bg-cyan-950/85 border border-cyan-400/45 text-xs font-semibold text-cyan-200 flex items-center gap-1.5 hover:bg-cyan-900/80 transition cursor-pointer whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -2202,7 +2207,7 @@ export default function App() {
                 )}
                 <button
                   type="button"
-                  onClick={() => setHowToPlayOpen(true)}
+                  onClick={() => pushScreen('HOW_TO_PLAY')}
                   className="min-w-[40px] min-h-[40px] rounded-xl bg-stone-950/75 border border-stone-700/70 flex items-center justify-center text-stone-200 hover:border-amber-400/50 transition cursor-pointer"
                   aria-label={t.howToPlay}
                 >
@@ -2341,7 +2346,7 @@ export default function App() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setChapterMapOpen(true)}
+                  onClick={() => pushScreen('CHAPTER_MAP')}
                   className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
                   <MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />
@@ -2349,7 +2354,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCompendiumOpen(true)}
+                  onClick={() => pushScreen('COMPENDIUM')}
                   className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
                   <Ghost className="w-4 h-4 text-rose-300 shrink-0" />
@@ -2357,7 +2362,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setInventoryOpen(true)}
+                  onClick={() => pushScreen('INVENTORY')}
                   className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
                   <Package className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -2381,7 +2386,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSettingsOpen(true)}
+                  onClick={() => pushScreen('SETTINGS')}
                   className="min-h-[42px] rounded-xl bg-stone-950/85 hover:bg-stone-900 border border-stone-800 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
                   <Settings className="w-4 h-4 text-cyan-300 shrink-0" />
@@ -2392,8 +2397,17 @@ export default function App() {
           </div>
         )}
 
+        {/* === PORTRAIT FORCE UPDATE GATE === */}
+        {updateAvailable && screen !== 'PLAYING' && (
+          <ForceUpdateView
+            lang={lang}
+            isUpdating={isApplyingUpdate}
+            onUpdateNow={() => void applyUpdate()}
+          />
+        )}
+
         {/* === PORTRAIT SPIRIT MARKET SCREEN === */}
-        {screen === 'MARKET' && (
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'MARKET' && (
           <SpiritMarket
             lang={lang}
             progress={progress}
@@ -2410,19 +2424,19 @@ export default function App() {
             onBuyListing={handleBuyMarketListing}
             onCreateListing={handleCreateMarketListing}
             onCancelListing={handleCancelMarketListing}
-            onBack={() => setScreen(marketReturnScreenRef.current)}
+            onBack={popScreen}
           />
         )}
 
         {/* === IN-GAME HUD & BOARD === */}
-        {screen !== 'MENU' && screen !== 'MARKET' && (
+        {screen === 'PLAYING' && (
           <div className="relative z-10 flex-1 flex flex-col justify-between pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {/* Compact Top HUD Bar */}
             <header className="px-3 h-12 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setScreen('MENU')}
+                  onClick={() => resetToScreen('MENU')}
                   className="min-w-[40px] min-h-[40px] rounded-xl bg-stone-950/80 border border-stone-800 flex items-center justify-center text-stone-300 hover:text-white transition cursor-pointer shrink-0"
                   aria-label={t.menu}
                 >
@@ -2466,7 +2480,7 @@ export default function App() {
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setInventoryOpen(true)}
+                  onClick={() => pushScreen('INVENTORY')}
                   className="min-h-[38px] px-2 rounded-lg bg-stone-950/75 border border-stone-800 flex items-center gap-1 text-xs font-mono font-bold text-rose-300 hover:border-rose-400/50 transition cursor-pointer tabular-nums"
                   aria-label={t.heartsLabel}
                 >
@@ -2507,7 +2521,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSettingsOpen(true)}
+                  onClick={() => pushScreen('SETTINGS')}
                   className="min-w-[38px] min-h-[38px] rounded-lg bg-stone-950/75 border border-stone-800 flex items-center justify-center text-stone-300 hover:text-white transition cursor-pointer"
                   aria-label={t.settings}
                 >
@@ -3259,9 +3273,9 @@ export default function App() {
           </div>
         )}
 
-        {/* === MODALS === */}
-        {screen === 'VICTORY' && (
-          <VictoryModal
+        {/* === FULL-SCREEN PORTRAIT SCREENS (ZERO MODALS) === */}
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'VICTORY' && (
+          <VictoryView
             lang={lang}
             level={levelData.config.level}
             isBoss={levelData.config.isBoss}
@@ -3274,15 +3288,15 @@ export default function App() {
             maxCombo={maxCombo}
             onNextLevel={() => void attemptStartLevel(levelData.config.level + 1)}
             onOpenDailyRankings={() => {
-              setScreen('MENU');
+              resetToScreen('MENU');
               handleOpenLeaderboard('daily');
             }}
-            onMenu={() => setScreen('MENU')}
+            onMenu={() => resetToScreen('MENU')}
           />
         )}
 
-        {screen === 'GAME_OVER' && (
-          <GameOverModal
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'GAME_OVER' && (
+          <GameOverView
             lang={lang}
             reason={gameOverReason}
             level={levelData.config.level}
@@ -3299,22 +3313,22 @@ export default function App() {
             potionCount={progress.potionCount}
             highPotionCount={progress.highPotionCount}
             onUsePotion={handleUsePotion}
-            onOpenInventory={() => setInventoryOpen(true)}
+            onOpenInventory={() => pushScreen('INVENTORY')}
             onRetry={() =>
               levelData.config.isDaily
                 ? void attemptStartDailyShrine()
                 : void attemptStartLevel(levelData.config.level)
             }
             onOpenChapters={() => {
-              setScreen('MENU');
-              setChapterMapOpen(true);
+              resetToScreen('MENU');
+              pushScreen('CHAPTER_MAP');
             }}
-            onMenu={() => setScreen('MENU')}
+            onMenu={() => resetToScreen('MENU')}
           />
         )}
 
-        {inventoryOpen && (
-          <InventoryModal
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'INVENTORY' && (
+          <InventoryView
             lang={lang}
             progress={{
               ...progress,
@@ -3324,25 +3338,25 @@ export default function App() {
             nextHeartInMs={heartStatus.nextHeartInMs}
             onUsePotion={handleUsePotion}
             onOpenMarket={handleOpenMarket}
-            onClose={() => setInventoryOpen(false)}
+            onBack={popScreen}
           />
         )}
 
-        {outOfHeartsOpen && (
-          <OutOfHeartsModal
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'OUT_OF_HEARTS' && (
+          <OutOfHeartsView
             lang={lang}
             nextHeartInMs={heartStatus.nextHeartInMs}
             potionCount={progress.potionCount}
             highPotionCount={progress.highPotionCount}
             onUsePotion={handleUsePotion}
-            onOpenInventory={() => setInventoryOpen(true)}
+            onOpenInventory={() => pushScreen('INVENTORY')}
             onOpenMarket={handleOpenMarket}
-            onClose={() => setOutOfHeartsOpen(false)}
+            onBack={popScreen}
           />
         )}
 
-        {leaderboardOpen && (
-          <LeaderboardModal
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'LEADERBOARD' && (
+          <LeaderboardView
             lang={lang}
             activeTab={leaderboardTab}
             dailyDateKey={todayDateKey}
@@ -3355,49 +3369,42 @@ export default function App() {
             onChangeTab={handleChangeLeaderboardTab}
             onSignIn={() => void handleGoogleSignIn()}
             onRefresh={() => void loadLeaderboard()}
-            onClose={() => setLeaderboardOpen(false)}
+            onBack={popScreen}
           />
         )}
 
-        {compendiumOpen && (
-          <CompendiumModal
-            lang={lang}
-            progress={progress}
-            onClose={() => setCompendiumOpen(false)}
-          />
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'COMPENDIUM' && (
+          <CompendiumView lang={lang} progress={progress} onBack={popScreen} />
         )}
 
-        {chapterMapOpen && (
-          <ChapterMapModal
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'CHAPTER_MAP' && (
+          <ChapterMapView
             lang={lang}
             progress={progress}
             onSelectLevel={(lvl) => void attemptStartLevel(lvl)}
             onClaimChapterChest={handleClaimChapterChest}
-            onClose={() => setChapterMapOpen(false)}
+            onBack={popScreen}
           />
         )}
 
-        {insufficientCoinsCost !== null && (
-          <InsufficientCoinsModal
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'INSUFFICIENT_COINS' && (
+          <InsufficientCoinsView
             lang={lang}
             neededCost={insufficientCoinsCost}
             currentCoins={progress.spiritCoins}
             onOpenChapters={() => {
-              setInsufficientCoinsCost(null);
-              if (screen !== 'MENU') setScreen('MENU');
-              setChapterMapOpen(true);
+              resetToScreen('MENU');
+              pushScreen('CHAPTER_MAP');
             }}
             onStartDaily={() => {
-              setInsufficientCoinsCost(null);
-              setChapterMapOpen(false);
               void attemptStartDailyShrine();
             }}
-            onClose={() => setInsufficientCoinsCost(null)}
+            onBack={popScreen}
           />
         )}
 
-        {settingsOpen && (
-          <SettingsModal
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'SETTINGS' && (
+          <SettingsView
             lang={lang}
             progress={progress}
             currentUser={currentUser}
@@ -3412,29 +3419,18 @@ export default function App() {
             onSignIn={() => void handleGoogleSignIn()}
             onSignOut={() => void handleSignOut()}
             onInstallApp={() => void install()}
-            onOpenIOSGuide={() => {
-              setSettingsOpen(false);
-              setIosGuideOpen(true);
-            }}
+            onOpenIOSGuide={() => pushScreen('IOS_INSTALL')}
             onResetDemo={handleResetDemo}
-            onClose={() => setSettingsOpen(false)}
+            onBack={popScreen}
           />
         )}
 
-        {howToPlayOpen && (
-          <HowToPlayModal lang={lang} onClose={() => setHowToPlayOpen(false)} />
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'HOW_TO_PLAY' && (
+          <HowToPlayView lang={lang} onBack={popScreen} />
         )}
 
-        {iosGuideOpen && (
-          <IOSInstallModal lang={lang} onClose={() => setIosGuideOpen(false)} />
-        )}
-
-        {updateAvailable && screen !== 'PLAYING' && (
-          <ForceUpdateModal
-            lang={lang}
-            isUpdating={isApplyingUpdate}
-            onUpdateNow={() => void applyUpdate()}
-          />
+        {!(updateAvailable && screen !== 'PLAYING') && screen === 'IOS_INSTALL' && (
+          <IOSInstallView lang={lang} onBack={popScreen} />
         )}
       </div>
     </div>

@@ -182,6 +182,10 @@
           "type": "integer",
           "description": "Highest level achieved (1 to 9999)."
         },
+        "totalStars": {
+          "type": "integer",
+          "description": "Total mastery stars earned across stages (0 to 50000)."
+        },
         "totalClears": {
           "type": "integer",
           "description": "Total levels cleared."
@@ -203,6 +207,7 @@
         "avatarBadge",
         "photoURL",
         "highestLevel",
+        "totalStars",
         "totalClears",
         "createdAt",
         "updatedAt"
@@ -357,7 +362,7 @@
       "schema": {
         "$ref": "#/entities/LeaderboardEntry"
       },
-      "description": "Public non-PII leaderboard entries ranked by highestLevel descending and earliest updatedAt."
+      "description": "Public non-PII leaderboard entries ranked by totalStars descending and earliest updatedAt."
     },
     "/dailyLeaderboard/{entryId}": {
       "schema": {

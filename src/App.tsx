@@ -1270,6 +1270,24 @@ export default function App() {
         }
       }
 
+      // Every 3 combos (x3, x6, x9...) restores +3s to the stage timer
+      if (comboNum % 3 === 0) {
+        const maxMs = levelData.config.timeLimitSec * 1000;
+        setTimeRemainingMs((prev) => {
+          const updated = Math.min(maxMs, prev + 3000);
+          lastWholeSecRef.current = Math.ceil(updated / 1000);
+          if (lastWholeSecRef.current > 15) warningPlayedRef.current = false;
+          return updated;
+        });
+        const popupId = `tg_c3_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        setTimeGainPopups((prev) => [...prev, { id: popupId, text: '+3s' }]);
+        window.setTimeout(() => {
+          setTimeGainPopups((prev) => prev.filter((p) => p.id !== popupId));
+        }, 1050);
+        audioEngine.playTimeGain();
+        showEventToast(i18n[lang].comboTimeToast.replace('{combo}', String(comboNum)), 1800);
+      }
+
       // Overdrive Fever (x5+ combo)
       if (comboNum >= 5) {
         const wasFever = feverRemainingRef.current > 0;

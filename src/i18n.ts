@@ -98,6 +98,7 @@ export interface TranslationDict {
   holySealToast: string;
   mirageShatterToast: string;
   feverToast: string;
+  comboTimeToast: string;
   feverLabel: string;
   // Boss Personalities & Phases
   bossKrasueSkill: string;
@@ -318,6 +319,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     holySealToast: 'Holy Seal! Sacred wave broke darkness.',
     mirageShatterToast: 'Mirage shattered! True spirit revealed.',
     feverToast: 'Overdrive Fever! +1s & Sacred Snap active',
+    comboTimeToast: 'Combo x{combo}! +3s recovered',
     feverLabel: 'FEVER',
     bossKrasueSkill: 'Blood Mist: shrouds tiles every 12s (stop with x4+ combo)',
     bossPhiTaKhonSkill: 'Trickster Swirl: swaps uncovered tiles every 13s',
@@ -387,7 +389,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule2: 'Match 3 identical tiles to banish them. Matching White Lotus or Sacred Yant triggers a Holy Seal wave that snaps a Sai Sin lock or reveals Shadow mist.',
     rule3: 'Pick up pulsing red Cursed tiles before their fuse expires or they erupt in mist. Tap cracked Mirage tiles once to shatter their illusion.',
     rule4: 'Use the Spirit Pocket beside the tray to temporarily hold 1 awkward tile.',
-    rule5: 'Chain fast matches for x1..x5+ Combos! x5+ activates Overdrive Fever (+1s per match).',
+    rule5: 'Chain fast matches for Combos! Every 3 combos (x3, x6, x9...) restores +3s, and x5+ triggers Overdrive Fever.',
     rule6: 'Every 10th level is a Boss requiring a Spirit Coins tribute. Match 3 to recover time, and sustain a x8+ combo streak to keep Boss drain frozen until your combo timer expires!',
     rule7: 'Clear stages within 45s (30s for Bosses) for random loot drops & Spirit Coins. Failing costs 1 Heart (recovers every 30 mins), heal with Potions in your Inventory, and trade items on the Spirit Market!',
     timeLeft: 'Timer',
@@ -650,6 +652,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     holySealToast: 'พลังมนตรา! คลื่นแสงศักดิ์สิทธิ์ทำลายคำสาป',
     mirageShatterToast: 'ทำลายภาพลวงตา! เผยโฉมวิญญาณที่แท้จริง',
     feverToast: 'อาคมเดือด! +1 วิ และสะบั้นสายสิญจน์อัตโนมัติ',
+    comboTimeToast: 'คอมโบ x{combo}! ฟื้นเวลา +3 วินาที',
     feverLabel: 'อาคมเดือด',
     bossKrasueSkill: 'หมอกโลหิต: คลุมไพ่ทุก 12 วิ (กันได้ด้วยคอมโบ x4+)',
     bossPhiTaKhonSkill: 'ผีตาโขนป่วนพิธี: สลับไพ่ทุก 13 วิ',
@@ -719,7 +722,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule2: 'เรียงไพ่เหมือนกัน 3 ใบเพื่อปราบวิญญาณ หากจับคู่ดอกบัวขาวหรือผ้ายันต์จะปล่อยคลื่นมนตราช่วยคลายสายสิญจน์หรือเปิดหมอกมืด',
     rule3: 'รีบเก็บไพ่ต้องสาปสีแดงก่อนเวลาจะหมด และแตะไพ่กระจกลวงตา 1 ครั้งเพื่อทำลายภาพลวงตา',
     rule4: 'ใช้ช่องเก็บวิญญาณข้างแท่นบูชาเพื่อพักไพ่ที่ไม่เข้าพวกไว้ชั่วคราว 1 ใบ',
-    rule5: 'จับคู่ต่อเนื่องเพื่อสะสมคอมโบ x1..x5+! เมื่อถึง x5+ จะเข้าสู่อาคมเดือด (+1 วินาทีต่อการจับคู่)',
+    rule5: 'จับคู่ต่อเนื่องเพื่อสะสมคอมโบ! ทุกๆ 3 คอมโบ (x3, x6, x9...) ฟื้นเวลา +3 วินาที และ x5+ เข้าสู่อาคมเดือด',
     rule6: 'ทุกๆ 10 ด่านคือบอสที่ต้องจ่ายเหรียญอาคมบูชา จับคู่ 3 เพื่อฟื้นเวลา และรักษาคอมโบ x8+ เพื่อแช่แข็งบอสจนกว่าเวลาคอมโบจะหมด!',
     rule7: 'เคลียร์ด่านให้ทัน 45 วินาที (บอส 30 วินาที) เพื่อลุ้นดรอปไอเทมและรับเหรียญอาคม หากพลาดจะเสีย 1 หัวใจ (ฟื้นฟูทุก 30 นาที) ใช้ยาฟื้นหัวใจในคลังและซื้อขายกับผู้เล่นอื่นได้ที่ตลาดอาคม!',
     timeLeft: 'เวลาพิธี',

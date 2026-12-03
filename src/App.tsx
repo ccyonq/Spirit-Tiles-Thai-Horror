@@ -203,6 +203,7 @@ export default function App() {
   const bannerTimerRef = useRef<number | null>(null);
   const boardEnterTimerRef = useRef<number | null>(null);
   const bossFreezeRef = useRef<number>(0);
+  const bossDrainAudioAccumRef = useRef<number>(0);
   const matchingInProgressRef = useRef(false);
   const lastWholeSecRef = useRef<number>(levelData.config.timeLimitSec);
   const warningPlayedRef = useRef<boolean>(false);
@@ -365,6 +366,7 @@ export default function App() {
     setGameOverReason('tray');
     setTimeRemainingMs(generated.config.timeLimitSec * 1000);
     bossFreezeRef.current = 0;
+    bossDrainAudioAccumRef.current = generated.config.isBoss ? -1100 : 0;
     setBossFreezeRemainingMs(0);
     setFreezeSnapKey(0);
     lastWholeSecRef.current = generated.config.timeLimitSec;
@@ -438,8 +440,18 @@ export default function App() {
           const nextFreeze = Math.max(0, bossFreezeRef.current - dt);
           bossFreezeRef.current = nextFreeze;
           setBossFreezeRemainingMs(nextFreeze);
+          bossDrainAudioAccumRef.current = 0;
         } else {
           drainFactor = levelData.config.bossDrainMultiplier;
+          const drainCadenceMs = Math.max(
+            600,
+            Math.round(1150 / Math.max(1, levelData.config.bossDrainMultiplier))
+          );
+          bossDrainAudioAccumRef.current += dt;
+          if (bossDrainAudioAccumRef.current >= drainCadenceMs) {
+            bossDrainAudioAccumRef.current = 0;
+            audioEngine.playBossDrainPulse(levelData.config.bossDrainMultiplier);
+          }
         }
       }
 
@@ -688,7 +700,7 @@ export default function App() {
       audioEngine.playMatchCombo(comboNum);
       triggerHaptic('match');
 
-      // Boss Stage Counter-Mechanics: restore time on Match-3, freeze Boss drain on fast Combo (x2+)
+      // Boss Stage Counter-Mechanics: restore time on Match-3, freeze Boss drain when combo > 7 (x8+)
       if (levelData.config.isBoss && levelData.config.matchTimeBonusSec > 0) {
         const bonusSec = levelData.config.matchTimeBonusSec;
         const maxMs = levelData.config.timeLimitSec * 1000;
@@ -708,7 +720,7 @@ export default function App() {
 
         audioEngine.playTimeGain();
 
-        if (comboNum >= 2) {
+        if (comboNum > 7) {
           bossFreezeRef.current = BOSS_FREEZE_DURATION_MS;
           setBossFreezeRemainingMs(BOSS_FREEZE_DURATION_MS);
           setFreezeSnapKey((k) => k + 1);

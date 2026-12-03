@@ -781,6 +781,76 @@ class SpiritAudioEngine {
     }
   }
 
+  /** Eerie rhythmic soul-siphon pulse when a Boss stage actively drains the timer */
+  public playBossDrainPulse(drainMultiplier: number = 1.5): void {
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const intensity = Math.min(1.25, Math.max(0.85, drainMultiplier / 1.45));
+
+    // 1. Downward cursed siphon sweep
+    const siphon = this.ctx.createOscillator();
+    const siphonFilter = this.ctx.createBiquadFilter();
+    const siphonEnv = this.ctx.createGain();
+
+    siphon.type = 'triangle';
+    siphon.frequency.setValueAtTime(175 * intensity, now);
+    siphon.frequency.exponentialRampToValueAtTime(66, now + 0.24);
+
+    siphonFilter.type = 'bandpass';
+    siphonFilter.frequency.setValueAtTime(220, now);
+    siphonFilter.frequency.exponentialRampToValueAtTime(110, now + 0.24);
+    siphonFilter.Q.value = 2.0;
+
+    siphonEnv.gain.setValueAtTime(0.0001, now);
+    siphonEnv.gain.linearRampToValueAtTime(0.16, now + 0.025);
+    siphonEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+
+    siphon.connect(siphonFilter);
+    siphonFilter.connect(siphonEnv);
+    siphonEnv.connect(this.sfxGain);
+    siphon.start(now);
+    siphon.stop(now + 0.27);
+
+    // 2. Deep ominous sub-pulse
+    const sub = this.ctx.createOscillator();
+    const subEnv = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(72, now);
+    sub.frequency.exponentialRampToValueAtTime(38, now + 0.18);
+
+    subEnv.gain.setValueAtTime(0.0001, now);
+    subEnv.gain.linearRampToValueAtTime(0.18, now + 0.015);
+    subEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+
+    sub.connect(subEnv);
+    subEnv.connect(this.sfxGain);
+    sub.start(now);
+    sub.stop(now + 0.21);
+
+    // 3. Spectral air-draw whisper
+    const buf = this.createNoiseBuffer(0.22);
+    if (buf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(880, now);
+      bp.frequency.exponentialRampToValueAtTime(310, now + 0.21);
+      bp.Q.value = 3.0;
+
+      const nEnv = this.ctx.createGain();
+      nEnv.gain.setValueAtTime(0.0001, now);
+      nEnv.gain.linearRampToValueAtTime(0.075, now + 0.03);
+      nEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+      src.connect(bp);
+      bp.connect(nEnv);
+      nEnv.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.23);
+    }
+  }
+
   /** Heavy cursed slam when failing a Boss stage throws the player back 5 levels */
   public playBossPenalty(): void {
     this.unlock();

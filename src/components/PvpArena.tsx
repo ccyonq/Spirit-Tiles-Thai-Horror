@@ -10,7 +10,6 @@ import {
   Flag,
   KeyRound,
   Loader2,
-  Shield,
   Sparkles,
   Swords,
   WifiOff,
@@ -22,7 +21,6 @@ import {
   PVP_BOT_LOSE_COINS,
   PVP_BOT_WIN_COINS,
   PVP_COMBO3_TIME_BONUS_MS,
-  PVP_DEFLECT_WINDOW_MS,
   PVP_INITIAL_TILES,
   PVP_INITIAL_TIME_SEC,
   PVP_LOSE_COINS,
@@ -30,6 +28,7 @@ import {
   PVP_MAX_TIME_SEC,
   PVP_TILES_PER_ATTACK,
   PVP_WIN_COINS,
+  computeRenderedBoardTiles,
   findTrayMatchIndices,
   generatePvpBoard,
   getSortedTrayInsertIndex,
@@ -84,19 +83,52 @@ interface PvpArenaProps {
 
 type PvpPhase = 'LOBBY' | 'WAITING' | 'COUNTDOWN' | 'PLAYING' | 'RESULT';
 
-interface PendingIncomingAttack {
+interface IncomingAttackPayload {
   id: string;
   tileType: TileType;
   combo: number;
-  receivedAtMs: number;
-  landsAtMs: number;
 }
 
 const COMBO_WINDOW_MS = 4000;
 const COUNTDOWN_TOTAL_MS = 3000;
+const MATCH_CLEAR_ANIM_MS = 155;
 const OPPONENT_DISCONNECT_TIMEOUT_MS = 22_000;
 const BOT_UID = '__spirit_rival_bot__';
 const EMPTY_ID_SET = new Set<string>();
+
+function didMatchDocChangeForUi(
+  prev: PvpMatchDoc | null,
+  next: PvpMatchDoc,
+  myUid: string
+): boolean {
+  if (!prev) return true;
+  if (
+    prev.id !== next.id ||
+    prev.status !== next.status ||
+    prev.winnerUid !== next.winnerUid ||
+    prev.winReason !== next.winReason ||
+    prev.guestUid !== next.guestUid ||
+    prev.guestName !== next.guestName ||
+    prev.roomCode !== next.roomCode
+  ) {
+    return true;
+  }
+  const amHost = next.hostUid === myUid;
+  if (amHost) {
+    return (
+      prev.guestTilesLeft !== next.guestTilesLeft ||
+      Math.ceil(prev.guestTimeMs / 1000) !== Math.ceil(next.guestTimeMs / 1000) ||
+      prev.guestSentCount !== next.guestSentCount ||
+      prev.guestCombo !== next.guestCombo
+    );
+  }
+  return (
+    prev.hostTilesLeft !== next.hostTilesLeft ||
+    Math.ceil(prev.hostTimeMs / 1000) !== Math.ceil(next.hostTimeMs / 1000) ||
+    prev.hostSentCount !== next.hostSentCount ||
+    prev.hostCombo !== next.hostCombo
+  );
+}
 
 function formatPvpClock(ms: number): string {
   const clamped = Math.max(0, ms);
@@ -113,7 +145,7 @@ function formatQueueElapsed(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export const PvpArena: React.FC<PvpArenaProps> = ({
+export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
   lang,
   currentUser,
   displayName,
@@ -142,8 +174,7 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
   const [boardTiles, setBoardTiles] = useState<BoardTile[]>([]);
   const [tray, setTray] = useState<TrayTile[]>([]);
   const [pocketTile, setPocketTile] = useState<TrayTile | null>(null);
-  const [matchingIndices, setMatchingIndices] = useState<number[]>([]);
-  const [isResolvingMatch, setIsResolvingMatch] = useState(false);
+  const [matchingIds, setMatchingIds] = useState<Set<string>>(EMPTY_ID_SET);
   const [shuffleLeft, setShuffleLeft] = useState(1);
   const [isSwirling, setIsSwirling] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
@@ -158,9 +189,8 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     null
   );
   const [rewardClaimedForMatch, setRewardClaimedForMatch] = useState<string | null>(null);
+  const [serverConfirmedResult, setServerConfirmedResult] = useState(false);
   const [isBotMatch, setIsBotMatch] = useState(false);
-  const [pendingIncoming, setPendingIncoming] = useState<PendingIncomingAttack[]>([]);
-  const [nowClockMs, setNowClockMs] = useState(() => Date.now());
 
   // === Refs for zero-lag loop & async callbacks ===
   const phaseRef = useRef<PvpPhase>('LOBBY');
@@ -170,7 +200,6 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
   const roleRef = useRef<PvpRole>('host');
   roleRef.current = role;
   const matchDocRef = useRef<PvpMatchDoc | null>(null);
-  matchDocRef.current = matchDoc;
   const isBotMatchRef = useRef(false);
   isBotMatchRef.current = isBotMatch;
 
@@ -180,8 +209,9 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
   trayRef.current = tray;
   const pocketRef = useRef<TrayTile | null>(null);
   pocketRef.current = pocketTile;
-  const isResolvingRef = useRef(false);
-  isResolvingRef.current = isResolvingMatch;
+  const matchingIdsRef = useRef<Set<string>>(EMPTY_ID_SET);
+  matchingIdsRef.current = matchingIds;
+  const matchingInProgressRef = useRef(false);
   const timeMsRef = useRef(PVP_INITIAL_TIME_SEC * 1000);
   const comboRef = useRef(0);
   const lastMatchAtRef = useRef(0);
@@ -190,10 +220,11 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
   const lastSyncAtRef = useRef(0);
   const duelStartedAtRef = useRef(0);
   const finishedSentRef = useRef(false);
+  const resultSfxPlayedRef = useRef(false);
   const initializedSeedRef = useRef<string | null>(null);
   const processedAttackIdsRef = useRef<Set<string>>(new Set());
-  const pendingIncomingRef = useRef<PendingIncomingAttack[]>([]);
-  pendingIncomingRef.current = pendingIncoming;
+  const deferredAttacksRef = useRef<IncomingAttackPayload[]>([]);
+  const cursedMsMapRef = useRef<Map<string, number>>(new Map());
   const botStateRef = useRef({
     tilesLeft: PVP_INITIAL_TILES,
     timeMs: PVP_INITIAL_TIME_SEC * 1000,
@@ -266,6 +297,23 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     };
   }, [clearPendingTimers]);
 
+  // Derive authoritative role & opponent UID directly from matchDoc to prevent any role desync
+  const resolveMyRole = useCallback((): PvpRole => {
+    const docData = matchDocRef.current;
+    if (docData) {
+      if (docData.hostUid === currentUser.uid) return 'host';
+      if (docData.guestUid === currentUser.uid) return 'guest';
+    }
+    return roleRef.current;
+  }, [currentUser.uid]);
+
+  const resolveOpponentUid = useCallback((): string => {
+    if (isBotMatchRef.current) return BOT_UID;
+    const docData = matchDocRef.current;
+    if (!docData) return '';
+    return docData.hostUid === currentUser.uid ? docData.guestUid : docData.hostUid;
+  }, [currentUser.uid]);
+
   // Initialize deterministic board from shared match seed when duel begins
   const initializeDuelFromMatch = useCallback(
     (docData: PvpMatchDoc) => {
@@ -279,9 +327,9 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       trayRef.current = [];
       setPocketTile(null);
       pocketRef.current = null;
-      setMatchingIndices([]);
-      setIsResolvingMatch(false);
-      isResolvingRef.current = false;
+      setMatchingIds(EMPTY_ID_SET);
+      matchingIdsRef.current = EMPTY_ID_SET;
+      matchingInProgressRef.current = false;
       setShuffleLeft(1);
       setCombo(0);
       comboRef.current = 0;
@@ -294,10 +342,12 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       setIncomingFlashIds(EMPTY_ID_SET);
       setConfirmSurrender(false);
       setBannerText(null);
-      setPendingIncoming([]);
-      pendingIncomingRef.current = [];
+      setServerConfirmedResult(false);
       finishedSentRef.current = false;
+      resultSfxPlayedRef.current = false;
       processedAttackIdsRef.current.clear();
+      deferredAttacksRef.current = [];
+      cursedMsMapRef.current.clear();
 
       const startMs = docData.durationSec * 1000;
       timeMsRef.current = startMs;
@@ -326,7 +376,8 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         heartbeatMs: 0,
       };
     }
-    if (role === 'host') {
+    const amHost = matchDoc.hostUid === currentUser.uid;
+    if (amHost) {
       return {
         uid: matchDoc.guestUid,
         name: matchDoc.guestName || 'Rival',
@@ -348,30 +399,33 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       combo: matchDoc.hostCombo,
       heartbeatMs: matchDoc.hostHeartbeatMs,
     };
-  }, [matchDoc, role]);
+  }, [matchDoc, currentUser.uid]);
 
   const myTilesLeft = boardTiles.length + tray.length + (pocketTile ? 1 : 0);
 
-  // Throttled live telemetry sync to Firestore (no-op for local Bot duel)
-  const pushLiveState = useCallback((force = false) => {
-    if (isBotMatchRef.current) return;
-    const id = matchIdRef.current;
-    if (!id || phaseRef.current !== 'PLAYING') return;
-    const now = Date.now();
-    if (!force && now - lastSyncAtRef.current < 650) return;
-    lastSyncAtRef.current = now;
+  // Throttled live telemetry sync to Firestore (no-op for local Bot duel or finished duel)
+  const pushLiveState = useCallback(
+    (force = false) => {
+      if (isBotMatchRef.current || finishedSentRef.current) return;
+      const id = matchIdRef.current;
+      if (!id || phaseRef.current !== 'PLAYING') return;
+      const now = Date.now();
+      if (!force && now - lastSyncAtRef.current < 1100) return;
+      lastSyncAtRef.current = now;
 
-    const totalLeft =
-      boardTilesRef.current.length + trayRef.current.length + (pocketRef.current ? 1 : 0);
-    void syncPvpLiveState(
-      id,
-      roleRef.current,
-      totalLeft,
-      Math.round(timeMsRef.current),
-      sentCountRef.current,
-      comboRef.current
-    );
-  }, []);
+      const totalLeft =
+        boardTilesRef.current.length + trayRef.current.length + (pocketRef.current ? 1 : 0);
+      void syncPvpLiveState(
+        id,
+        resolveMyRole(),
+        totalLeft,
+        Math.round(timeMsRef.current),
+        sentCountRef.current,
+        comboRef.current
+      );
+    },
+    [resolveMyRole]
+  );
 
   // Subscribe to match document whenever matchId is active (Firestore matches only)
   useEffect(() => {
@@ -384,10 +438,25 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
           if (phaseRef.current === 'WAITING') {
             setPhase('LOBBY');
             setMatchId(null);
+            matchDocRef.current = null;
+            setMatchDoc(null);
           }
           return;
         }
-        setMatchDoc(docData);
+
+        const prevDoc = matchDocRef.current;
+        matchDocRef.current = docData;
+
+        const derivedRole: PvpRole = docData.hostUid === currentUser.uid ? 'host' : 'guest';
+        if (roleRef.current !== derivedRole) {
+          roleRef.current = derivedRole;
+          setRole(derivedRole);
+        }
+
+        // Only push React state when opponent telemetry, status, or winner changed (skips own write echoes!)
+        if (docData.status === 'finished' || didMatchDocChangeForUi(prevDoc, docData, currentUser.uid)) {
+          setMatchDoc(docData);
+        }
 
         if (docData.status === 'cancelled' && phaseRef.current === 'WAITING') {
           setPhase('LOBBY');
@@ -405,17 +474,23 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
           triggerHaptic('unlock');
         }
 
-        // Transition to RESULT when match finishes (either side)
-        if (docData.status === 'finished' && phaseRef.current !== 'RESULT') {
+        // Transition to RESULT (or reconcile photo-finish winner) when server locks 'finished'
+        if (docData.status === 'finished') {
           finishedSentRef.current = true;
-          setPhase('RESULT');
-          const didWin = docData.winnerUid === currentUser.uid;
-          if (didWin) {
-            audioEngine.playVictory(true);
-            triggerHaptic('match');
-          } else {
-            audioEngine.playGameOver();
-            triggerHaptic('danger');
+          setServerConfirmedResult(true);
+          if (phaseRef.current !== 'RESULT') {
+            setPhase('RESULT');
+          }
+          if (!resultSfxPlayedRef.current) {
+            resultSfxPlayedRef.current = true;
+            const didWin = docData.winnerUid === currentUser.uid;
+            if (didWin) {
+              audioEngine.playVictory(true);
+              triggerHaptic('match');
+            } else {
+              audioEngine.playGameOver();
+              triggerHaptic('danger');
+            }
           }
         }
       },
@@ -427,9 +502,10 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     return () => unsub();
   }, [matchId, isBotMatch, currentUser.uid, initializeDuelFromMatch, t.pvpSyncError]);
 
-  // Grant Spirit Coin reward once per finished match
+  // Grant Spirit Coin reward once per server-confirmed finished match (or local Bot duel)
   useEffect(() => {
     if (phase !== 'RESULT' || !matchDoc || matchDoc.status !== 'finished') return;
+    if (!isBotMatch && !serverConfirmedResult) return;
     if (rewardClaimedForMatch === matchDoc.id) return;
     setRewardClaimedForMatch(matchDoc.id);
     const won = matchDoc.winnerUid === currentUser.uid;
@@ -441,7 +517,15 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         ? PVP_WIN_COINS
         : PVP_LOSE_COINS;
     onRewardCoins(reward, won);
-  }, [phase, matchDoc, isBotMatch, rewardClaimedForMatch, currentUser.uid, onRewardCoins]);
+  }, [
+    phase,
+    matchDoc,
+    isBotMatch,
+    serverConfirmedResult,
+    rewardClaimedForMatch,
+    currentUser.uid,
+    onRewardCoins,
+  ]);
 
   // Waiting queue timer, heartbeat, and simultaneous quick-match reconciler
   useEffect(() => {
@@ -482,66 +566,17 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     };
   }, [phase, matchId, currentUser, displayName, avatarBadge]);
 
-  // 3-2-1 Duel Countdown
-  useEffect(() => {
-    if (phase !== 'COUNTDOWN') return;
-    const startAt = performance.now();
-    setCountdownNum(3);
-
-    const tick = window.setInterval(() => {
-      const elapsed = performance.now() - startAt;
-      const remaining = COUNTDOWN_TOTAL_MS - elapsed;
-      if (remaining <= 0) {
-        window.clearInterval(tick);
-        duelStartedAtRef.current = Date.now();
-        setPhase('PLAYING');
-        audioEngine.playFeverStart();
-        triggerHaptic('match');
-        return;
-      }
-      const nextNum = Math.ceil(remaining / 1000);
-      setCountdownNum((prev) => {
-        if (prev !== nextNum) {
-          audioEngine.playTimerTick(nextNum);
-        }
-        return nextNum;
-      });
-    }, 100);
-
-    return () => window.clearInterval(tick);
-  }, [phase]);
-
-  // Enqueue incoming attack into 1.8s telegraph window (allows Match-3 Deflect counter-play!)
-  const queueIncomingAttack = useCallback(
-    (id: string, tileType: TileType, atkCombo: number) => {
-      if (processedAttackIdsRef.current.has(id)) return;
-      processedAttackIdsRef.current.add(id);
-      const nowMs = Date.now();
-      const entry: PendingIncomingAttack = {
-        id,
-        tileType,
-        combo: Math.max(1, atkCombo),
-        receivedAtMs: nowMs,
-        landsAtMs: nowMs + PVP_DEFLECT_WINDOW_MS,
-      };
-      const next = [...pendingIncomingRef.current, entry];
-      pendingIncomingRef.current = next;
-      setPendingIncoming(next);
-      audioEngine.playTimerWarning();
-      triggerHaptic('tap');
-    },
-    []
-  );
-
-  // Land matured incoming attacks onto the player's PvP board (with Combo Curses!)
+  // Land incoming 3-tile attacks directly onto the player's PvP board (with Combo Curses!)
   const landIncomingAttacks = useCallback(
-    (matured: PendingIncomingAttack[]) => {
-      if (matured.length === 0) return;
+    (incoming: IncomingAttackPayload[]) => {
+      if (incoming.length === 0 || finishedSentRef.current) return;
       let nextBoard = boardTilesRef.current;
       const allSpawnedIds: string[] = [];
-      let lastTileType: TileType = matured[matured.length - 1].tileType;
+      let lastTileType: TileType = incoming[incoming.length - 1].tileType;
+      let hadMirage = false;
+      let hadCursed = false;
 
-      for (const atk of matured) {
+      for (const atk of incoming) {
         lastTileType = atk.tileType;
         const result = spawnIncomingPvpTiles(
           nextBoard,
@@ -553,25 +588,41 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         );
         nextBoard = result.tiles;
         allSpawnedIds.push(...result.spawnedIds);
+        if (result.appliedMirage) hadMirage = true;
+        if (result.appliedCursed) {
+          hadCursed = true;
+          for (const sid of result.spawnedIds) {
+            const spawnedTile = nextBoard.find((b) => b.id === sid);
+            if (spawnedTile?.cursed) {
+              cursedMsMapRef.current.set(sid, spawnedTile.cursedMs);
+            }
+          }
+        }
       }
 
       boardTilesRef.current = nextBoard;
       setBoardTiles(nextBoard);
-      setMyReceivedCount((c) => c + matured.length * 3);
+      setMyReceivedCount((c) => c + incoming.length * 3);
 
+      audioEngine.playTimerWarning();
       audioEngine.playSpiritWhisper();
       triggerHaptic('danger');
       setIsShaking(true);
-      scheduleTimeout(() => setIsShaking(false), 260);
+      scheduleTimeout(() => setIsShaking(false), 280);
       setIncomingFlashIds(new Set(allSpawnedIds));
-      scheduleTimeout(() => setIncomingFlashIds(EMPTY_ID_SET), 750);
+      scheduleTimeout(() => setIncomingFlashIds(EMPTY_ID_SET), 950);
 
-      const totalDropped = matured.length * 3;
+      const totalDropped = incoming.length * 3;
       const tileName = t.tiles[lastTileType];
+      const curseSuffix = hadCursed
+        ? ` · ${t.pvpCurseCountdownTag}`
+        : hadMirage
+          ? ` · ${t.pvpCurseMirageTag}`
+          : '';
       showBanner(
-        t.pvpIncomingBanner
+        `${t.pvpIncomingBanner
           .replace('{count}', String(totalDropped))
-          .replace('{tile}', tileName),
+          .replace('{tile}', tileName)}${curseSuffix}`,
         'incoming'
       );
 
@@ -584,78 +635,198 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       showBanner,
       pushLiveState,
       t.pvpIncomingBanner,
+      t.pvpCurseCountdownTag,
+      t.pvpCurseMirageTag,
       t.tiles,
     ]
   );
 
-  // Subscribe to incoming 3-tile attacks during active live Firestore duel
+  // 3-2-1 Duel Countdown (flushes any early attacks received during countdown immediately on GO!)
   useEffect(() => {
-    if (!matchId || isBotMatch || (phase !== 'PLAYING' && phase !== 'COUNTDOWN')) return;
+    if (phase !== 'COUNTDOWN') return;
+    const startAt = performance.now();
+    setCountdownNum(3);
 
-    const unsub = subscribeToIncomingPvpAttacks(matchId, currentUser.uid, (attacks: PvpAttackEvent[]) => {
-      if (phaseRef.current !== 'PLAYING') return;
-      for (const atk of attacks) {
-        if (!processedAttackIdsRef.current.has(atk.id)) {
-          queueIncomingAttack(atk.id, atk.tileType, atk.combo);
+    const tick = window.setInterval(() => {
+      const elapsed = performance.now() - startAt;
+      const remaining = COUNTDOWN_TOTAL_MS - elapsed;
+      if (remaining <= 0) {
+        window.clearInterval(tick);
+        duelStartedAtRef.current = Date.now();
+        phaseRef.current = 'PLAYING';
+        setPhase('PLAYING');
+        audioEngine.playFeverStart();
+        triggerHaptic('match');
+        if (deferredAttacksRef.current.length > 0 && !finishedSentRef.current) {
+          const queued = deferredAttacksRef.current;
+          deferredAttacksRef.current = [];
+          landIncomingAttacks(queued);
+        }
+        return;
+      }
+      const nextNum = Math.ceil(remaining / 1000);
+      setCountdownNum((prev) => {
+        if (prev !== nextNum) {
+          audioEngine.playTimerTick(nextNum);
+        }
+        return nextNum;
+      });
+    }, 100);
+
+    return () => window.clearInterval(tick);
+  }, [phase, landIncomingAttacks]);
+
+  // Continuous real-time listener for incoming 3-tile attacks across COUNTDOWN + PLAYING
+  // (Never tears down on COUNTDOWN -> PLAYING transition, and buffers any attack arriving during countdown!)
+  const isDuelListening = Boolean(
+    matchId && !isBotMatch && (phase === 'COUNTDOWN' || phase === 'PLAYING')
+  );
+
+  useEffect(() => {
+    if (!isDuelListening || !matchId) return;
+
+    const unsub = subscribeToIncomingPvpAttacks(
+      matchId,
+      currentUser.uid,
+      (attacks: PvpAttackEvent[]) => {
+        if (finishedSentRef.current) return;
+        const fresh: IncomingAttackPayload[] = [];
+        for (const atk of attacks) {
+          if (!processedAttackIdsRef.current.has(atk.id)) {
+            processedAttackIdsRef.current.add(atk.id);
+            fresh.push({
+              id: atk.id,
+              tileType: atk.tileType,
+              combo: Math.max(1, atk.combo),
+            });
+          }
+        }
+        if (fresh.length === 0) return;
+
+        if (phaseRef.current === 'COUNTDOWN') {
+          deferredAttacksRef.current.push(...fresh);
+          return;
+        }
+        if (phaseRef.current === 'PLAYING') {
+          landIncomingAttacks(fresh);
         }
       }
-    });
+    );
 
     return () => unsub();
-  }, [matchId, isBotMatch, phase, currentUser.uid, queueIncomingAttack]);
+  }, [isDuelListening, matchId, currentUser.uid, landIncomingAttacks]);
 
-  // End duel helper (supports both Firestore live matches and local AI Bot duels)
+  // Instant duel finish helper (1-RTT Firestore updateDoc + optimistic immediate RESULT transition!)
   const triggerDuelEnd = useCallback(
-    (winnerUid: string, winReason: 'cleared' | 'timer' | 'tray_full' | 'forfeit') => {
+    (
+      winnerUid: string,
+      winReason: 'cleared' | 'timer' | 'tray_full' | 'forfeit',
+      options?: { overrideMyTilesLeft?: number; delayResultUiMs?: number }
+    ) => {
       if (finishedSentRef.current) return;
       finishedSentRef.current = true;
-      const totalLeft =
+      deferredAttacksRef.current = [];
+
+      const computedLeft =
         boardTilesRef.current.length + trayRef.current.length + (pocketRef.current ? 1 : 0);
+      const finalTilesLeft =
+        options?.overrideMyTilesLeft !== undefined ? options.overrideMyTilesLeft : computedLeft;
+      const finalTimeMs = Math.round(timeMsRef.current);
+      const finalSent = sentCountRef.current;
+      const myResolvedRole = resolveMyRole();
+
+      const applyLocalResultTransition = () => {
+        setMatchDoc((prev) => {
+          if (!prev) return prev;
+          if (prev.status === 'finished') return prev;
+          const optimistic: PvpMatchDoc =
+            myResolvedRole === 'host'
+              ? {
+                  ...prev,
+                  status: 'finished',
+                  winnerUid,
+                  winReason,
+                  hostTilesLeft: finalTilesLeft,
+                  hostTimeMs: finalTimeMs,
+                  hostSentCount: finalSent,
+                  ...(isBotMatchRef.current
+                    ? {
+                        guestTilesLeft: botStateRef.current.tilesLeft,
+                        guestTimeMs: Math.round(botStateRef.current.timeMs),
+                        guestSentCount: botStateRef.current.sentCount,
+                      }
+                    : {}),
+                }
+              : {
+                  ...prev,
+                  status: 'finished',
+                  winnerUid,
+                  winReason,
+                  guestTilesLeft: finalTilesLeft,
+                  guestTimeMs: finalTimeMs,
+                  guestSentCount: finalSent,
+                };
+          matchDocRef.current = optimistic;
+          return optimistic;
+        });
+
+        phaseRef.current = 'RESULT';
+        setPhase('RESULT');
+        if (!resultSfxPlayedRef.current) {
+          resultSfxPlayedRef.current = true;
+          const didWin = winnerUid === currentUser.uid;
+          if (didWin) {
+            audioEngine.playVictory(true);
+            triggerHaptic('match');
+          } else {
+            audioEngine.playGameOver();
+            triggerHaptic('danger');
+          }
+        }
+      };
 
       if (isBotMatchRef.current) {
-        setMatchDoc((prev) =>
-          prev
-            ? {
-                ...prev,
-                status: 'finished',
-                winnerUid,
-                winReason,
-                hostTilesLeft: totalLeft,
-                hostTimeMs: Math.round(timeMsRef.current),
-                hostSentCount: sentCountRef.current,
-                guestTilesLeft: botStateRef.current.tilesLeft,
-                guestTimeMs: Math.round(botStateRef.current.timeMs),
-                guestSentCount: botStateRef.current.sentCount,
-              }
-            : prev
-        );
-        setPhase('RESULT');
-        const didWin = winnerUid === currentUser.uid;
-        if (didWin) {
-          audioEngine.playVictory(true);
-          triggerHaptic('match');
+        setServerConfirmedResult(true);
+        if (options?.delayResultUiMs && options.delayResultUiMs > 0) {
+          scheduleTimeout(applyLocalResultTransition, options.delayResultUiMs);
         } else {
-          audioEngine.playGameOver();
-          triggerHaptic('danger');
+          applyLocalResultTransition();
         }
         return;
       }
 
-      if (!matchIdRef.current) return;
+      const activeMatchId = matchIdRef.current;
+      if (!activeMatchId) return;
+
+      // Fire 1-RTT atomic Firestore finish immediately (in parallel with any short pop animation!)
       void finishPvpMatch(
-        matchIdRef.current,
-        roleRef.current,
+        activeMatchId,
+        myResolvedRole,
         winnerUid,
         winReason,
-        totalLeft,
-        Math.round(timeMsRef.current),
-        sentCountRef.current
-      );
+        finalTilesLeft,
+        finalTimeMs,
+        finalSent
+      ).then((res) => {
+        if (res.match && res.match.status === 'finished') {
+          matchDocRef.current = res.match;
+          setMatchDoc(res.match);
+          setServerConfirmedResult(true);
+        } else if (res.ok) {
+          setServerConfirmedResult(true);
+        }
+      });
+
+      if (options?.delayResultUiMs && options.delayResultUiMs > 0) {
+        scheduleTimeout(applyLocalResultTransition, options.delayResultUiMs);
+      } else {
+        applyLocalResultTransition();
+      }
     },
-    [currentUser.uid]
+    [currentUser.uid, resolveMyRole, scheduleTimeout]
   );
 
-  // High-FPS personal survival countdown timer, Telegraph landing, Cursed ticking & AI Bot simulation
+  // High-FPS personal survival countdown timer, 1Hz Cursed tile ticking & AI Bot simulation
   useEffect(() => {
     if (phase !== 'PLAYING') return;
 
@@ -675,46 +846,38 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       const dt = Math.min(250, nowPerf - lastTick);
       lastTick = nowPerf;
 
-      // 1. Check pending incoming attack telegraph timers
-      if (pendingIncomingRef.current.length > 0) {
-        setNowClockMs(nowWall);
-        const matured: PendingIncomingAttack[] = [];
-        const stillWaiting: PendingIncomingAttack[] = [];
-        for (const item of pendingIncomingRef.current) {
-          if (nowWall >= item.landsAtMs) {
-            matured.push(item);
-          } else {
-            stillWaiting.push(item);
-          }
-        }
-        if (matured.length > 0) {
-          pendingIncomingRef.current = stillWaiting;
-          setPendingIncoming(stillWaiting);
-          landIncomingAttacks(matured);
-        }
-      }
-
-      // 2. Tick any Cursed Combo-Curse tiles on the PvP board
-      let cursedChanged = false;
-      let eruptedTileId: string | null = null;
+      // 1. Tick any Cursed Combo-Curse tiles at 1Hz React state updates (zero 12.5Hz board cloning!)
       const curBoard = boardTilesRef.current;
-      let updatedBoard = curBoard;
+      let needsCursedUiSync = false;
+      let eruptedTileId: string | null = null;
       for (let i = 0; i < curBoard.length; i++) {
         const b = curBoard[i];
         if (b.cursed && !(b.shadow && !b.revealed)) {
-          if (!cursedChanged) {
-            updatedBoard = curBoard.map((tItem) => ({ ...tItem }));
-            cursedChanged = true;
-          }
-          const nextCursedMs = Math.max(0, b.cursedMs - dt);
-          updatedBoard[i].cursedMs = nextCursedMs;
-          if (nextCursedMs <= 0) {
-            updatedBoard[i].cursed = false;
+          const prevMs = cursedMsMapRef.current.get(b.id) ?? b.cursedMs;
+          const nextMs = Math.max(0, prevMs - dt);
+          cursedMsMapRef.current.set(b.id, nextMs);
+          if (nextMs <= 0) {
             eruptedTileId = b.id;
+            needsCursedUiSync = true;
+          } else if (Math.ceil(nextMs / 1000) !== Math.ceil(b.cursedMs / 1000)) {
+            needsCursedUiSync = true;
           }
         }
       }
-      if (cursedChanged) {
+      if (needsCursedUiSync) {
+        let updatedBoard = curBoard.map((tile) => {
+          if (!tile.cursed) return tile;
+          const tracked = cursedMsMapRef.current.get(tile.id);
+          if (tracked === undefined) return tile;
+          if (tracked <= 0) {
+            cursedMsMapRef.current.delete(tile.id);
+            return { ...tile, cursed: false, cursedMs: 0 };
+          }
+          if (tracked !== tile.cursedMs) {
+            return { ...tile, cursedMs: tracked };
+          }
+          return tile;
+        });
         if (eruptedTileId) {
           const shrouded = shroudUncoveredTiles(updatedBoard, 1, eruptedTileId);
           updatedBoard = shrouded.tiles;
@@ -725,13 +888,13 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         setBoardTiles(updatedBoard);
       }
 
-      // 3. Reset combo if window expired
+      // 2. Reset combo if window expired
       if (comboRef.current > 0 && nowWall - lastMatchAtRef.current > COMBO_WINDOW_MS) {
         comboRef.current = 0;
         setCombo(0);
       }
 
-      // 4. Personal timer tick
+      // 3. Personal timer tick (direct DOM transform for 60fps bar + quantized React clock)
       const nextMs = Math.max(0, timeMsRef.current - dt);
       timeMsRef.current = nextMs;
 
@@ -759,21 +922,17 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         }
       }
 
-      // Personal survival timer ran out -> opponent wins
+      // Personal survival timer ran out -> opponent wins immediately
       if (nextMs <= 0) {
         setDisplayTimeMs(0);
-        const oppUid = isBotMatchRef.current
-          ? BOT_UID
-          : roleRef.current === 'host'
-            ? matchDocRef.current?.guestUid
-            : matchDocRef.current?.hostUid;
+        const oppUid = resolveOpponentUid();
         if (oppUid) {
           triggerDuelEnd(oppUid, 'timer');
           return;
         }
       }
 
-      // 5. AI Spirit Rival Bot simulation loop
+      // 4. AI Spirit Rival Bot simulation loop
       if (isBotMatchRef.current) {
         const bot = botStateRef.current;
         bot.timeMs = Math.max(0, bot.timeMs - dt);
@@ -783,7 +942,6 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         }
 
         if (nowWall >= bot.nextActionAtMs) {
-          // Bot clears a triplet every ~2.6s - 3.9s (adaptive pacing so duels feel thrilling)
           bot.tilesLeft = Math.max(0, bot.tilesLeft - 3);
           bot.combo = Math.random() < 0.72 ? Math.min(6, bot.combo + 1) : 1;
           const botBonus =
@@ -802,10 +960,12 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
             bot.attackSeq += 1;
             const atkTile =
               ALL_TILE_TYPES[Math.floor(Math.random() * ALL_TILE_TYPES.length)];
-            queueIncomingAttack(`bot_atk_${bot.attackSeq}_${nowWall}`, atkTile, bot.combo);
+            landIncomingAttacks([
+              { id: `bot_atk_${bot.attackSeq}_${nowWall}`, tileType: atkTile, combo: bot.combo },
+            ]);
           }
 
-          const pacingBase = bot.tilesLeft < 12 ? 2900 : 2550;
+          const pacingBase = bot.tilesLeft < 12 ? 3050 : 2700;
           bot.nextActionAtMs = nowWall + pacingBase + Math.random() * 1350;
 
           setMatchDoc((prev) =>
@@ -842,7 +1002,8 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
 
       const docData = matchDocRef.current;
       if (docData && Date.now() - duelStartedAtRef.current > 10_000) {
-        const oppHb = roleRef.current === 'host' ? docData.guestHeartbeatMs : docData.hostHeartbeatMs;
+        const myRoleNow = resolveMyRole();
+        const oppHb = myRoleNow === 'host' ? docData.guestHeartbeatMs : docData.hostHeartbeatMs;
         if (oppHb > 0 && Date.now() - oppHb > OPPONENT_DISCONNECT_TIMEOUT_MS) {
           triggerDuelEnd(currentUser.uid, 'forfeit');
         }
@@ -859,20 +1020,23 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     pushLiveState,
     triggerDuelEnd,
     landIncomingAttacks,
-    queueIncomingAttack,
+    resolveMyRole,
+    resolveOpponentUid,
     showBanner,
     t.cursedEruptToast,
   ]);
 
-  // === Match-3 Resolution + Send 3 Tiles to Opponent + Win/Loss Check ===
+  // === Match-3 Resolution + Direct +3 Tile Attack + Instant Win/Loss Check ===
   useEffect(() => {
-    if (phase !== 'PLAYING' || isResolvingMatch || finishedSentRef.current) return;
+    if (phase !== 'PLAYING' || matchingInProgressRef.current || finishedSentRef.current) return;
 
     const match = findTrayMatchIndices(tray);
     if (match) {
-      setIsResolvingMatch(true);
-      isResolvingRef.current = true;
-      setMatchingIndices(match.indices);
+      const matchedTileIds = match.indices.map((i) => tray[i].id);
+      const idSet = new Set(matchedTileIds);
+      matchingInProgressRef.current = true;
+      matchingIdsRef.current = idSet;
+      setMatchingIds(idSet);
 
       const now = Date.now();
       const nextCombo =
@@ -913,23 +1077,35 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         )})`;
       }
 
-      // Counter-Deflect Check! Matching 3 during the 1.8s incoming telegraph cancels & bounces +3 tiles back!
+      // Check immediate Board Clear Victory BEFORE anything else!
       const willClearBoard =
         boardTilesRef.current.length === 0 &&
         trayRef.current.length <= 3 &&
         !pocketRef.current;
+
+      if (willClearBoard) {
+        // Lock victory immediately so no late attack can cancel it, and fire 1-RTT finish NOW!
+        triggerDuelEnd(currentUser.uid, 'cleared', {
+          overrideMyTilesLeft: 0,
+          delayResultUiMs: MATCH_CLEAR_ANIM_MS,
+        });
+        scheduleTimeout(() => {
+          const remainingTray = trayRef.current.filter((item) => !idSet.has(item.id));
+          trayRef.current = remainingTray;
+          setTray(remainingTray);
+          matchingIdsRef.current = EMPTY_ID_SET;
+          setMatchingIds(EMPTY_ID_SET);
+          matchingInProgressRef.current = false;
+        }, MATCH_CLEAR_ANIM_MS);
+        return;
+      }
+
+      // Every Match-3 sends 3 matching tiles directly onto the opponent's board!
       const bonusSecText = (bonusMs / 1000).toFixed(1).replace(/\.0$/, '');
-
-      let deflectedAttack = false;
-      if (pendingIncomingRef.current.length > 0 && !willClearBoard) {
-        const [, ...restIncoming] = pendingIncomingRef.current;
-        pendingIncomingRef.current = restIncoming;
-        setPendingIncoming(restIncoming);
-        deflectedAttack = true;
-
-        audioEngine.playHolyBlessing();
-        triggerHaptic('unlock');
-
+      const nextCharge = attackChargeTilesRef.current + 3;
+      if (nextCharge >= PVP_TILES_PER_ATTACK) {
+        attackChargeTilesRef.current = 0;
+        setAttackChargeTiles(0);
         sentCountRef.current += 3;
         setMySentCount(sentCountRef.current);
 
@@ -946,104 +1122,56 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
           );
         } else {
           const mId = matchIdRef.current;
-          const oppUid =
-            roleRef.current === 'host'
-              ? matchDocRef.current?.guestUid
-              : matchDocRef.current?.hostUid;
+          const oppUid = resolveOpponentUid();
           if (mId && oppUid) {
-            void sendPvpTileAttack(mId, currentUser.uid, oppUid, match.type, Math.max(3, nextCombo));
+            void sendPvpTileAttack(mId, currentUser.uid, oppUid, match.type, nextCombo);
           }
         }
 
-        showBanner(t.pvpDeflectBanner, 'attack');
-      }
-
-      // Every Match-3 sends 3 curse tiles directly to the opponent (when PVP_TILES_PER_ATTACK === 3)
-      if (!deflectedAttack) {
-        const nextCharge = attackChargeTilesRef.current + 3;
-        if (nextCharge >= PVP_TILES_PER_ATTACK) {
-          attackChargeTilesRef.current = 0;
-          setAttackChargeTiles(0);
-
-          if (!willClearBoard) {
-            sentCountRef.current += 3;
-            setMySentCount(sentCountRef.current);
-
-            if (isBotMatchRef.current) {
-              botStateRef.current.tilesLeft += 3;
-              setMatchDoc((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      guestTilesLeft: botStateRef.current.tilesLeft,
-                      hostSentCount: sentCountRef.current,
-                    }
-                  : prev
-              );
-            } else {
-              const mId = matchIdRef.current;
-              const oppUid =
-                roleRef.current === 'host'
-                  ? matchDocRef.current?.guestUid
-                  : matchDocRef.current?.hostUid;
-              if (mId && oppUid) {
-                void sendPvpTileAttack(mId, currentUser.uid, oppUid, match.type, nextCombo);
-              }
-            }
-
-            showBanner(
-              t.pvpSentBanner
-                .replace('{tile}', t.tiles[match.type])
-                .replace('{sec}', bonusSecText),
-              'attack'
-            );
-          }
-        } else {
-          attackChargeTilesRef.current = nextCharge;
-          setAttackChargeTiles(nextCharge);
-
-          if (!willClearBoard) {
-            showBanner(
-              t.pvpChargeBanner
-                .replace('{cur}', String(nextCharge))
-                .replace('{max}', String(PVP_TILES_PER_ATTACK))
-                .replace('{sec}', bonusSecText),
-              'info'
-            );
-          }
-        }
+        showBanner(
+          t.pvpSentBanner
+            .replace('{tile}', t.tiles[match.type])
+            .replace('{sec}', bonusSecText),
+          'attack'
+        );
+      } else {
+        attackChargeTilesRef.current = nextCharge;
+        setAttackChargeTiles(nextCharge);
+        showBanner(
+          t.pvpChargeBanner
+            .replace('{cur}', String(nextCharge))
+            .replace('{max}', String(PVP_TILES_PER_ATTACK))
+            .replace('{sec}', bonusSecText),
+          'info'
+        );
       }
 
       scheduleTimeout(() => {
-        const idxSet = new Set(match.indices);
-        const remainingTray = trayRef.current.filter((_, idx) => !idxSet.has(idx));
+        const remainingTray = trayRef.current.filter((item) => !idSet.has(item.id));
         trayRef.current = remainingTray;
         setTray(remainingTray);
-        setMatchingIndices([]);
-        setIsResolvingMatch(false);
-        isResolvingRef.current = false;
+        matchingIdsRef.current = EMPTY_ID_SET;
+        setMatchingIds(EMPTY_ID_SET);
+        matchingInProgressRef.current = false;
 
-        // Check immediate Board Clear Victory!
+        // Re-check board clear in case player cleared remaining tiles during the 155ms pop
         if (
+          !finishedSentRef.current &&
           boardTilesRef.current.length === 0 &&
           remainingTray.length === 0 &&
           !pocketRef.current
         ) {
-          triggerDuelEnd(currentUser.uid, 'cleared');
+          triggerDuelEnd(currentUser.uid, 'cleared', { overrideMyTilesLeft: 0 });
         } else {
           pushLiveState(true);
         }
-      }, 210);
+      }, MATCH_CLEAR_ANIM_MS);
       return;
     }
 
-    // Check Tray Full Loss (opponent survives longer!)
+    // Check Tray Full Loss (opponent wins immediately!)
     if (tray.length >= MAX_TRAY_SLOTS) {
-      const oppUid = isBotMatchRef.current
-        ? BOT_UID
-        : roleRef.current === 'host'
-          ? matchDocRef.current?.guestUid
-          : matchDocRef.current?.hostUid;
+      const oppUid = resolveOpponentUid();
       if (oppUid) {
         triggerDuelEnd(oppUid, 'tray_full');
       }
@@ -1051,45 +1179,22 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
   }, [
     tray,
     phase,
-    isResolvingMatch,
     currentUser.uid,
+    resolveOpponentUid,
     scheduleTimeout,
     showBanner,
     pushLiveState,
     triggerDuelEnd,
     t.pvpChargeBanner,
-    t.pvpDeflectBanner,
     t.pvpSentBanner,
     t.tiles,
   ]);
 
-  // Compute sorted board tiles + cover detection (same fast O(n^2/2) pass as GameBoard)
-  const renderedBoardTiles = useMemo(() => {
-    const sorted = [...boardTiles].sort((a, b) => {
-      if (a.layer !== b.layer) return a.layer - b.layer;
-      if (a.row !== b.row) return a.row - b.row;
-      return a.col - b.col;
-    });
-    const len = sorted.length;
-    const result = new Array<{ tile: BoardTile; covered: boolean; playable: boolean }>(len);
-    for (let i = 0; i < len; i++) {
-      const tile = sorted[i];
-      let covered = false;
-      for (let j = i + 1; j < len; j++) {
-        const other = sorted[j];
-        if (
-          other.layer > tile.layer &&
-          Math.abs(tile.col - other.col) < 2 &&
-          Math.abs(tile.row - other.row) < 2
-        ) {
-          covered = true;
-          break;
-        }
-      }
-      result[i] = { tile, covered, playable: !covered && !tile.bound };
-    }
-    return result;
-  }, [boardTiles]);
+  // Compute sorted board tiles + cover detection via optimized shared helper
+  const renderedBoardTiles = useMemo(
+    () => (phase === 'COUNTDOWN' || phase === 'PLAYING' ? computeRenderedBoardTiles(boardTiles) : []),
+    [boardTiles, phase]
+  );
 
   // Board geometry
   const { unitSize, tilePx, boardWidthPx, boardHeightPx } = useMemo(() => {
@@ -1107,13 +1212,14 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     };
   }, [boardBounds.width, boardBounds.height, levelData.gridCols, levelData.gridRows]);
 
-  // Referentially stable tap handler for memoized GameBoard
+  // Referentially stable tap handler for memoized GameBoard (snappy rapid taps even during 155ms pop!)
   const handleTapTileId = useCallback(
     (tileId: string) => {
-      if (phaseRef.current !== 'PLAYING' || isResolvingRef.current || finishedSentRef.current) return;
+      if (phaseRef.current !== 'PLAYING' || finishedSentRef.current) return;
       const curBoard = boardTilesRef.current;
       const curTray = trayRef.current;
-      if (curTray.length >= MAX_TRAY_SLOTS) return;
+      const effectiveTrayLen = curTray.length - matchingIdsRef.current.size;
+      if (effectiveTrayLen >= MAX_TRAY_SLOTS || curTray.length >= MAX_TRAY_SLOTS + 2) return;
 
       const tile = curBoard.find((b) => b.id === tileId);
       if (!tile) return;
@@ -1168,10 +1274,11 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
             dy: targetY - fromRect.top,
             scaleEnd: Math.max(0.55, Math.min(1, toRect.width / Math.max(1, fromRect.width))),
           },
-          200
+          155
         );
       }
 
+      cursedMsMapRef.current.delete(tile.id);
       const rawRemaining = curBoard.filter((b) => b.id !== tile.id);
       const { tiles: nextBoard } = updateBoardAfterRemoval(rawRemaining, new Set([tile.id]));
       const nextTray = [...curTray];
@@ -1185,14 +1292,23 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       trayRef.current = nextTray;
       setBoardTiles(nextBoard);
       setTray(nextTray);
-      pushLiveState(false);
+
+      // Avoid firing a redundant live-state write if this tap completes the final board-clearing Match-3
+      const willFinishNow =
+        nextBoard.length === 0 &&
+        !pocketRef.current &&
+        nextTray.length === 3 &&
+        Boolean(findTrayMatchIndices(nextTray));
+      if (!willFinishNow) {
+        pushLiveState(false);
+      }
     },
     [pushLiveState, showBanner, t.mirageShatterToast]
   );
 
   // Fair PvP built-in Spirit Pocket (hold 1 tile from tray, tap to recall)
   const handlePocketTap = useCallback(() => {
-    if (phaseRef.current !== 'PLAYING' || isResolvingRef.current || finishedSentRef.current) return;
+    if (phaseRef.current !== 'PLAYING' || matchingInProgressRef.current || finishedSentRef.current) return;
     if (pocketRef.current) {
       if (trayRef.current.length >= MAX_TRAY_SLOTS) {
         audioEngine.playBlockedTap();
@@ -1224,7 +1340,7 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
   const handlePvpShuffle = useCallback(() => {
     if (
       phaseRef.current !== 'PLAYING' ||
-      isResolvingRef.current ||
+      matchingInProgressRef.current ||
       finishedSentRef.current ||
       shuffleLeft <= 0 ||
       boardTilesRef.current.length < 2
@@ -1299,7 +1415,9 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     setIsBotMatch(true);
     isBotMatchRef.current = true;
     setRole('host');
+    roleRef.current = 'host';
     setMatchId(syntheticId);
+    matchDocRef.current = syntheticDoc;
     setMatchDoc(syntheticDoc);
     setRewardClaimedForMatch(null);
     initializedSeedRef.current = syntheticId;
@@ -1327,10 +1445,14 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     setLobbyBusy(true);
     setIsBotMatch(false);
     isBotMatchRef.current = false;
+    setServerConfirmedResult(false);
+    matchDocRef.current = null;
+    setMatchDoc(null);
     initializedSeedRef.current = null;
     setRewardClaimedForMatch(null);
     try {
       const res = await findOrCreateQuickPvpMatch(currentUser, displayName, avatarBadge);
+      roleRef.current = res.role;
       setRole(res.role);
       setMatchId(res.matchId);
       setPhase('WAITING');
@@ -1349,10 +1471,16 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     audioEngine.unlock();
     setLobbyError(null);
     setLobbyBusy(true);
+    setIsBotMatch(false);
+    isBotMatchRef.current = false;
+    setServerConfirmedResult(false);
+    matchDocRef.current = null;
+    setMatchDoc(null);
     initializedSeedRef.current = null;
     setRewardClaimedForMatch(null);
     try {
       const res = await createPrivatePvpRoom(currentUser, displayName, avatarBadge);
+      roleRef.current = res.role;
       setRole(res.role);
       setMatchId(res.matchId);
       setPhase('WAITING');
@@ -1378,10 +1506,16 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       audioEngine.unlock();
       setLobbyError(null);
       setLobbyBusy(true);
+      setIsBotMatch(false);
+      isBotMatchRef.current = false;
+      setServerConfirmedResult(false);
+      matchDocRef.current = null;
+      setMatchDoc(null);
       initializedSeedRef.current = null;
       setRewardClaimedForMatch(null);
       try {
         const res = await joinPrivatePvpRoom(currentUser, displayName, avatarBadge, clean);
+        roleRef.current = res.role;
         setRole(res.role);
         setMatchId(res.matchId);
         setPhase('WAITING');
@@ -1414,7 +1548,10 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     const curId = matchIdRef.current;
     setPhase('LOBBY');
     setMatchId(null);
+    matchDocRef.current = null;
     setMatchDoc(null);
+    setIsBotMatch(false);
+    isBotMatchRef.current = false;
     initializedSeedRef.current = null;
     if (curId && roleRef.current === 'host') {
       await cancelWaitingPvpMatch(curId);
@@ -1432,18 +1569,14 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
 
   const handleSurrender = useCallback(() => {
     setConfirmSurrender(false);
-    const oppUid = isBotMatchRef.current
-      ? BOT_UID
-      : roleRef.current === 'host'
-        ? matchDocRef.current?.guestUid
-        : matchDocRef.current?.hostUid;
+    const oppUid = resolveOpponentUid();
     if (oppUid) {
       triggerDuelEnd(oppUid, 'forfeit');
     } else {
       setPhase('LOBBY');
       setMatchId(null);
     }
-  }, [triggerDuelEnd]);
+  }, [resolveOpponentUid, triggerDuelEnd]);
 
   // === RENDER: LOBBY ===
   if (phase === 'LOBBY') {
@@ -1722,13 +1855,14 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       : didWin
         ? PVP_WIN_COINS
         : PVP_LOSE_COINS;
-    const myFinalTiles = role === 'host' ? matchDoc.hostTilesLeft : matchDoc.guestTilesLeft;
-    const oppFinalTiles = role === 'host' ? matchDoc.guestTilesLeft : matchDoc.hostTilesLeft;
+    const amHost = matchDoc.hostUid === currentUser.uid;
+    const myFinalTiles = amHost ? matchDoc.hostTilesLeft : matchDoc.guestTilesLeft;
+    const oppFinalTiles = amHost ? matchDoc.guestTilesLeft : matchDoc.hostTilesLeft;
     const myFinalSent = Math.max(
       mySentCount,
-      role === 'host' ? matchDoc.hostSentCount : matchDoc.guestSentCount
+      amHost ? matchDoc.hostSentCount : matchDoc.guestSentCount
     );
-    const oppFinalSent = role === 'host' ? matchDoc.guestSentCount : matchDoc.hostSentCount;
+    const oppFinalSent = amHost ? matchDoc.guestSentCount : matchDoc.hostSentCount;
 
     let reasonText = '';
     if (matchDoc.winReason === 'cleared') {
@@ -2019,52 +2153,8 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         ref={boardStageRef}
         className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden px-1 py-1"
       >
-        {/* Incoming Attack 1.8s Telegraph Bar (Match 3 to DEFLECT!) */}
-        {pendingIncoming.length > 0 && phase === 'PLAYING' && (() => {
-          const nextAtk = pendingIncoming[0];
-          const remainMs = Math.max(0, nextAtk.landsAtMs - nowClockMs);
-          const pct = Math.max(0, Math.min(100, (remainMs / PVP_DEFLECT_WINDOW_MS) * 100));
-          return (
-            <div className="pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-[340px] rounded-xl bg-rose-950/95 border-2 border-amber-300/90 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(244,63,94,0.65)] animate-pulse">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold">
-                <div className="flex items-center gap-1.5 min-w-0 text-amber-200">
-                  <Shield className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span className="truncate">
-                    {t.pvpIncomingTelegraphLabel
-                      .replace('{count}', String(pendingIncoming.length * 3))
-                      .replace('{tile}', t.tiles[nextAtk.tileType])}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {nextAtk.combo >= 3 && (
-                    <span className="px-1 py-0.5 rounded bg-purple-600/80 text-[9px] text-white">
-                      {t.pvpCurseMirageTag}
-                    </span>
-                  )}
-                  {nextAtk.combo >= 5 && (
-                    <span className="px-1 py-0.5 rounded bg-red-600/90 text-[9px] text-white">
-                      {t.pvpCurseCountdownTag}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="mt-1 flex items-center gap-2">
-                <span className="text-[10px] font-bold text-rose-100 whitespace-nowrap">
-                  {t.pvpIncomingTelegraphHint}
-                </span>
-                <div className="flex-1 h-1.5 rounded-full bg-black/60 overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-amber-300 to-rose-400 transition-all duration-75"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-
         {/* Live Attack / Incoming Toast */}
-        {bannerText && pendingIncoming.length === 0 && (
+        {bannerText && (
           <div
             className={`pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-xl border text-[11px] font-bold whitespace-nowrap shadow-lg animate-fade-in ${
               bannerText.tone === 'incoming'
@@ -2141,7 +2231,7 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
           >
             {Array.from({ length: MAX_TRAY_SLOTS }).map((_, idx) => {
               const item = tray[idx];
-              const isMatching = matchingIndices.includes(idx);
+              const isMatching = Boolean(item && matchingIds.has(item.id));
               const accent = item ? TILE_ACCENT_COLORS[item.type] : null;
               return (
                 <div
@@ -2234,4 +2324,4 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       <MatchFxOverlay ref={fxRef} />
     </div>
   );
-};
+});

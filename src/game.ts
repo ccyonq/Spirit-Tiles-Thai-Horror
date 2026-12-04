@@ -731,35 +731,36 @@ export function spawnIncomingPvpTiles(
   const shouldMirage = curseCombo >= 3 && otherTypes.length > 0;
   const shouldCurse = curseCombo >= 5;
 
+  // Prefer prominent upper/central layers first so incoming +3 attack tiles appear unmistakably in view
+  const layerOrder = [2, 1, 3, 0, 4, 5];
+
   for (let i = 0; i < 3; i++) {
     let chosen: { col: number; row: number; layer: number } | null = null;
+    let bestGlobalScore = -Infinity;
 
-    // Scan layers 0..5 to find uncovered slots that don't overlap any tile on the same layer
-    for (let layer = 0; layer <= 5 && !chosen; layer++) {
+    for (let li = 0; li < layerOrder.length; li++) {
+      const layer = layerOrder[li];
       const offset = layer % 2 === 1 ? 1 : 0;
-      const candidates: Array<{ col: number; row: number; layer: number; score: number }> = [];
+      // Small bonus for visible upper layers (1-3) so tiles land prominently near center instead of hidden outer corners
+      const layerVisibilityBonus = layer >= 1 && layer <= 3 ? 2.4 : layer === 0 ? 0.5 : -0.6;
 
       for (let r = offset; r <= gridRows - 2 - offset; r += 2) {
         for (let c = offset; c <= gridCols - 2 - offset; c += 2) {
-          const probe = { id: '__probe__', col: c, row: r, layer };
-          let overlapsSameLayer = false;
-          let coveredByHigher = false;
-
+          let blocked = false;
           for (let j = 0; j < nextTiles.length; j++) {
             const existing = nextTiles[j];
-            if (existing.layer === layer && slotsOverlap(probe, existing)) {
-              overlapsSameLayer = true;
-              break;
-            }
-            if (existing.layer > layer && slotsOverlap(probe, existing)) {
-              coveredByHigher = true;
+            if (
+              existing.layer >= layer &&
+              Math.abs(c - existing.col) < 2 &&
+              Math.abs(r - existing.row) < 2
+            ) {
+              blocked = true;
               break;
             }
           }
+          if (blocked) continue;
 
-          if (overlapsSameLayer || coveredByHigher) continue;
-
-          // Prefer central-ish positions spaced away from other newly dropped tiles in this triplet
+          // Prefer central-ish positions spaced nicely away from the other newly dropped tiles in this triplet
           const distFromCenter = Math.hypot(c + 1 - gridCols / 2, r + 1 - gridRows / 2);
           let spacingBonus = 0;
           if (placedCoords.length > 0) {
@@ -768,16 +769,20 @@ export function spawnIncomingPvpTiles(
               const d = Math.hypot(c - p.col, r - p.row);
               if (d < minDist) minDist = d;
             }
-            spacingBonus = Math.min(minDist, 6) * 1.4;
+            spacingBonus = Math.min(minDist, 6) * 1.35;
           }
-          const score = 10 - distFromCenter * 0.65 + spacingBonus + Math.random() * 1.8;
-          candidates.push({ col: c, row: r, layer, score });
+          const score =
+            10 + layerVisibilityBonus - distFromCenter * 0.72 + spacingBonus + Math.random() * 1.4;
+          if (score > bestGlobalScore) {
+            bestGlobalScore = score;
+            chosen = { col: c, row: r, layer };
+          }
         }
       }
 
-      if (candidates.length > 0) {
-        candidates.sort((a, b) => b.score - a.score);
-        chosen = candidates[0];
+      // Stop scanning deeper fallback layers once we have a strong central upper-layer candidate
+      if (chosen && li >= 1 && bestGlobalScore >= 8) {
+        break;
       }
     }
 
@@ -821,6 +826,49 @@ export function spawnIncomingPvpTiles(
     appliedMirage: shouldMirage,
     appliedCursed: shouldCurse,
   };
+}
+
+export function computeRenderedBoardTiles(
+  boardTiles: BoardTile[]
+): Array<{ tile: BoardTile; covered: boolean; playable: boolean }> {
+  const len = boardTiles.length;
+  if (len === 0) return [];
+  const sorted = [...boardTiles].sort((a, b) => {
+    if (a.layer !== b.layer) return a.layer - b.layer;
+    if (a.row !== b.row) return a.row - b.row;
+    return a.col - b.col;
+  });
+
+  // Precompute the starting index of the next higher layer for every tile to skip same-layer comparisons
+  const nextLayerStart = new Int32Array(len);
+  let nextStart = len;
+  for (let i = len - 1; i >= 0; i--) {
+    if (i < len - 1 && sorted[i].layer !== sorted[i + 1].layer) {
+      nextStart = i + 1;
+    }
+    nextLayerStart[i] = nextStart;
+  }
+
+  const result = new Array<{ tile: BoardTile; covered: boolean; playable: boolean }>(len);
+  for (let i = 0; i < len; i++) {
+    const tile = sorted[i];
+    const tCol = tile.col;
+    const tRow = tile.row;
+    let covered = false;
+    for (let j = nextLayerStart[i]; j < len; j++) {
+      const other = sorted[j];
+      const dc = tCol - other.col;
+      if (dc > -2 && dc < 2) {
+        const dr = tRow - other.row;
+        if (dr > -2 && dr < 2) {
+          covered = true;
+          break;
+        }
+      }
+    }
+    result[i] = { tile, covered, playable: !covered && !tile.bound };
+  }
+  return result;
 }
 
 export function getSortedTrayInsertIndex(tray: TrayTile[], type: TileType): number {
@@ -1002,6 +1050,7 @@ export function findThirdEyeTriplet(
   boardTiles: BoardTile[],
   tray: TrayTile[]
 ): { trayIdsToClear: string[]; boardIdsToClear: string[]; type: TileType } | null {
+  if (boardTiles.length === 0) return null;
   const trayCounts = new Map<TileType, TrayTile[]>();
   for (const t of tray) {
     if (!trayCounts.has(t.type)) trayCounts.set(t.type, []);

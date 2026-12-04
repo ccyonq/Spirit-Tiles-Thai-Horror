@@ -626,11 +626,8 @@ service cloud.firestore {
 
         allow list: if isSignedIn()
           && request.query.limit != null
-          && request.query.limit <= 60
-          && (
-            existing().targetUid == request.auth.uid
-            || existing().senderUid == request.auth.uid
-          );
+          && request.query.limit <= 200
+          && existing().targetUid == request.auth.uid;
 
         allow create: if isVerifiedUser()
           && isValidId(matchId)

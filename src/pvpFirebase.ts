@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth';
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -504,6 +505,32 @@ export async function syncPvpLiveState(
   }
 }
 
+function isTransientFirestoreError(err: unknown): boolean {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  return (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    code === 'aborted' ||
+    code === 'resource-exhausted'
+  );
+}
+
+/** Fetch a PvP match document once (useful for photo-finish reconciliation) */
+export async function getPvpMatchOnce(matchId: string): Promise<PvpMatchDoc | null> {
+  const db = getFirestoreDb();
+  if (!db) return null;
+  try {
+    const snap = await getDoc(doc(db, PVP_MATCHES_COLLECTION, matchId));
+    if (!snap.exists()) return null;
+    return hydrateMatchDoc(snap.id, snap.data() as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
 /** Launch a 3-tile attack to the opponent's board whenever a triplet is matched */
 export async function sendPvpTileAttack(
   matchId: string,
@@ -511,28 +538,50 @@ export async function sendPvpTileAttack(
   targetUid: string,
   tileType: TileType,
   combo: number
-): Promise<void> {
+): Promise<boolean> {
   const db = getFirestoreDb();
-  if (!db || !targetUid || targetUid === senderUid) return;
+  if (!db || !targetUid || targetUid === senderUid) return false;
 
   const attackId = `atk_${Date.now()}_${randomIdChunk(6)}`;
   const attackRef = doc(db, PVP_MATCHES_COLLECTION, matchId, 'attacks', attackId);
-  try {
-    await setDoc(attackRef, {
-      matchId,
-      senderUid,
-      targetUid,
-      tileType: sanitizeTileType(tileType),
-      count: 3,
-      combo: clampInt(combo, 1, 99, 1),
-      createdAt: serverTimestamp(),
-    });
-  } catch {
-    // Ignore if match just ended milliseconds ago
+  const payload = {
+    matchId,
+    senderUid,
+    targetUid,
+    tileType: sanitizeTileType(tileType),
+    count: 3,
+    combo: clampInt(combo, 1, 99, 1),
+    createdAt: serverTimestamp(),
+  };
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await setDoc(attackRef, payload);
+      return true;
+    } catch (err) {
+      if (attempt === 0 && isTransientFirestoreError(err)) {
+        await new Promise((r) => window.setTimeout(r, 160));
+        continue;
+      }
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      // permission-denied can happen legitimately if the match finished milliseconds ago
+      if (code !== 'permission-denied') {
+        console.warn('PvP sendPvpTileAttack failed:', err);
+      }
+      return false;
+    }
   }
+  return false;
 }
 
-/** Atomically lock the match into terminal 'finished' status (first valid finisher wins) */
+/**
+ * Atomically lock the match into terminal 'finished' status in 1 RTT (zero transaction contention!).
+ * Firestore rules enforce existing().status == 'active' and existing().status != 'finished',
+ * guaranteeing that only the first valid finisher succeeds even under concurrent live-state writes.
+ */
 export async function finishPvpMatch(
   matchId: string,
   role: PvpRole,
@@ -541,47 +590,57 @@ export async function finishPvpMatch(
   myTilesLeft: number,
   myTimeMs: number,
   mySentCount: number
-): Promise<void> {
+): Promise<{ ok: boolean; match: PvpMatchDoc | null }> {
   const db = getFirestoreDb();
-  if (!db) return;
+  if (!db) return { ok: false, match: null };
 
   const matchRef = doc(db, PVP_MATCHES_COLLECTION, matchId);
   const clampedTiles = clampInt(myTilesLeft, 0, 300, 0);
   const clampedTime = clampInt(myTimeMs, 0, PVP_MAX_TIME_SEC * 1000, 0);
   const clampedSent = clampInt(mySentCount, 0, 999, 0);
 
-  try {
-    await runTransaction(db, async (tx) => {
-      const snap = await tx.get(matchRef);
-      if (!snap.exists()) return;
-      const d = snap.data() as Record<string, unknown>;
-      if (d.status !== 'active') return;
+  const updateData =
+    role === 'host'
+      ? {
+          status: 'finished',
+          winnerUid,
+          winReason,
+          hostTilesLeft: clampedTiles,
+          hostTimeMs: clampedTime,
+          hostSentCount: clampedSent,
+          updatedAt: serverTimestamp(),
+        }
+      : {
+          status: 'finished',
+          winnerUid,
+          winReason,
+          guestTilesLeft: clampedTiles,
+          guestTimeMs: clampedTime,
+          guestSentCount: clampedSent,
+          updatedAt: serverTimestamp(),
+        };
 
-      const updateData =
-        role === 'host'
-          ? {
-              status: 'finished',
-              winnerUid,
-              winReason,
-              hostTilesLeft: clampedTiles,
-              hostTimeMs: clampedTime,
-              hostSentCount: clampedSent,
-              updatedAt: serverTimestamp(),
-            }
-          : {
-              status: 'finished',
-              winnerUid,
-              winReason,
-              guestTilesLeft: clampedTiles,
-              guestTimeMs: clampedTime,
-              guestSentCount: clampedSent,
-              updatedAt: serverTimestamp(),
-            };
-      tx.update(matchRef, updateData);
-    });
-  } catch {
-    // Match likely already finished concurrently by opponent
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await updateDoc(matchRef, updateData);
+      return { ok: true, match: null };
+    } catch (err) {
+      if (attempt < 2 && isTransientFirestoreError(err)) {
+        await new Promise((r) => window.setTimeout(r, 120 * (attempt + 1)));
+        continue;
+      }
+      // Likely already transitioned to 'finished' by opponent in a photo-finish: read authoritative result
+      const latest = await getPvpMatchOnce(matchId);
+      if (latest && latest.status === 'finished') {
+        return { ok: true, match: latest };
+      }
+      console.warn('PvP finishPvpMatch error:', err);
+      return { ok: false, match: latest };
+    }
   }
+
+  const latest = await getPvpMatchOnce(matchId);
+  return { ok: Boolean(latest && latest.status === 'finished'), match: latest };
 }
 
 /** Real-time listener on the PvP match document */
@@ -610,11 +669,11 @@ export function subscribeToPvpMatch(
   );
 }
 
-/** Real-time listener for incoming 3-tile attacks targeted at the signed-in player */
+/** Real-time O(1) incremental listener for incoming 3-tile attacks targeted at the signed-in player */
 export function subscribeToIncomingPvpAttacks(
   matchId: string,
   myUid: string,
-  onAttacks: (attacks: PvpAttackEvent[]) => void,
+  onNewAttacks: (attacks: PvpAttackEvent[]) => void,
   onError?: (err: unknown) => void
 ): () => void {
   const db = getFirestoreDb();
@@ -623,18 +682,20 @@ export function subscribeToIncomingPvpAttacks(
   const q = query(
     collection(db, PVP_MATCHES_COLLECTION, matchId, 'attacks'),
     where('targetUid', '==', myUid),
-    limit(50)
+    limit(200)
   );
 
   return onSnapshot(
     q,
     (snap) => {
-      const events: PvpAttackEvent[] = [];
-      snap.forEach((docSnap) => {
+      const added: PvpAttackEvent[] = [];
+      for (const change of snap.docChanges()) {
+        if (change.type !== 'added') continue;
+        const docSnap = change.doc;
         const d = docSnap.data() as Record<string, unknown>;
         const ts = d.createdAt as Timestamp | undefined;
         const createdAtMs = ts && typeof ts.toMillis === 'function' ? ts.toMillis() : Date.now();
-        events.push({
+        added.push({
           id: docSnap.id,
           matchId: String(d.matchId || matchId),
           senderUid: String(d.senderUid || ''),
@@ -644,9 +705,13 @@ export function subscribeToIncomingPvpAttacks(
           combo: clampInt(d.combo, 1, 99, 1),
           createdAtMs,
         });
-      });
-      events.sort((a, b) => a.createdAtMs - b.createdAtMs);
-      onAttacks(events);
+      }
+      if (added.length > 1) {
+        added.sort((a, b) => a.createdAtMs - b.createdAtMs);
+      }
+      if (added.length > 0) {
+        onNewAttacks(added);
+      }
     },
     (error) => {
       if (onError) onError(error);

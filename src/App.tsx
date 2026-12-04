@@ -57,6 +57,7 @@ import {
   calculateLevelStars,
   calculateStageCoinReward,
   computeHeartState,
+  computeRenderedBoardTiles,
   findThirdEyeTriplet,
   findTrayMatchIndices,
   generateDailyShrineLevel,
@@ -2556,8 +2557,11 @@ export default function App() {
 
   // === Power-Up 3: Third Eye (Auto-Match) — Usable Only While Playing ===
   const canUseThirdEye = useMemo(
-    () => Boolean(findThirdEyeTriplet(boardTiles, tray)),
-    [boardTiles, tray]
+    () =>
+      screen === 'PLAYING' &&
+      progress.thirdEyeCount > 0 &&
+      Boolean(findThirdEyeTriplet(boardTiles, tray)),
+    [screen, progress.thirdEyeCount, boardTiles, tray]
   );
 
   const handleThirdEye = useCallback(() => {
@@ -2989,31 +2993,24 @@ export default function App() {
   const boardWidthPx = levelData.gridCols * unitSize;
   const boardHeightPx = levelData.gridRows * unitSize;
 
-  const renderedBoardTiles = useMemo(() => {
-    const sorted = [...boardTiles].sort((a, b) => {
-      if (a.layer !== b.layer) return a.layer - b.layer;
-      if (a.row !== b.row) return a.row - b.row;
-      return a.col - b.col;
-    });
-    const n = sorted.length;
-    return sorted.map((tile, idx) => {
-      let covered = false;
-      // Since sorted ascending by layer, only tiles after idx with higher layer can cover tile
-      for (let j = idx + 1; j < n; j++) {
-        const other = sorted[j];
-        if (
-          other.layer > tile.layer &&
-          Math.abs(tile.col - other.col) < 2 &&
-          Math.abs(tile.row - other.row) < 2
-        ) {
-          covered = true;
-          break;
-        }
-      }
-      const playable = !covered && !tile.bound;
-      return { tile, covered, playable };
-    });
-  }, [boardTiles]);
+  const renderedBoardTiles = useMemo(
+    () => (screen === 'PLAYING' ? computeRenderedBoardTiles(boardTiles) : []),
+    [boardTiles, screen]
+  );
+
+  const handleExitPvp = useCallback(() => {
+    resetToScreen('MENU');
+  }, [resetToScreen]);
+
+  const handlePvpRewardCoins = useCallback(
+    (coins: number) => {
+      commitProgress((prev) => ({
+        ...prev,
+        spiritCoins: Math.min(1000000, prev.spiritCoins + coins),
+      }));
+    },
+    [commitProgress]
+  );
 
   const flyingIdSet = useMemo(() => new Set(flyingIds), [flyingIds]);
   const effectiveTrayCount = Math.max(0, tray.length - matchingIds.size);
@@ -4396,13 +4393,8 @@ export default function App() {
               displayName={progress.displayName || currentUser.displayName || 'Spirit Hunter'}
               avatarBadge={progress.avatarBadge}
               isOnline={isOnline}
-              onExit={() => resetToScreen('MENU')}
-              onRewardCoins={(coins) => {
-                commitProgress((prev) => ({
-                  ...prev,
-                  spiritCoins: Math.min(1000000, prev.spiritCoins + coins),
-                }));
-              }}
+              onExit={handleExitPvp}
+              onRewardCoins={handlePvpRewardCoins}
             />
           </Suspense>
         )}

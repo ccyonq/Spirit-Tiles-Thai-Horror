@@ -46,7 +46,7 @@ export const EndlessBlessingModal: React.FC<EndlessBlessingModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md px-3 py-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090412]/90 px-3 py-4"
       role="dialog"
       aria-modal="true"
     >

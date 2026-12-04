@@ -658,6 +658,7 @@ export const PVP_INITIAL_TIME_SEC = 60;
 export const PVP_MAX_TIME_SEC = 90;
 export const PVP_MATCH_TIME_BONUS_MS = 2500;
 export const PVP_COMBO3_TIME_BONUS_MS = 2000;
+export const PVP_TILES_PER_ATTACK = 6; // Send 3 tiles to rival after every 6 tiles matched (2 triplets)
 export const PVP_WIN_COINS = 25;
 export const PVP_LOSE_COINS = 8;
 

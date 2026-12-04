@@ -281,8 +281,10 @@ export interface TranslationDict {
   pvpSurrenderBtn: string;
   pvpSurrenderConfirm: string;
   pvpSentBanner: string;
+  pvpChargeBanner: string;
   pvpIncomingBanner: string;
   pvpSentShort: string;
+  pvpChargeShort: string;
   pvpReceivedShort: string;
   pvpVictoryHeadline: string;
   pvpDefeatHeadline: string;
@@ -532,7 +534,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     pvpMenuSub: '0 ♥ · 1v1 Live Match',
     pvpModeShort: 'PvP 1v1',
     pvpModeDesc: '0 ♥ · Live duel',
-    pvpSubtitle: 'Race a live opponent on identical cursed boards! Every 3-match sends 3 tiles onto your rival’s board.',
+    pvpSubtitle: 'Race a live opponent on identical cursed boards! Every 6 tiles matched sends 3 curse tiles onto your rival’s board.',
     pvpRivalLabel: 'Rival',
     pvpFindMatchBtn: 'Find Match (Auto)',
     pvpConnecting: 'Joining Queue...',
@@ -543,7 +545,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     pvpRoomCodePlaceholder: 'Enter 6-char room code',
     pvpJoinRoomBtn: 'Join',
     pvpRulesTitle: 'How PvP Works',
-    pvpRule1: 'Match 3 identical tiles to send 3 curse tiles directly onto your opponent’s board.',
+    pvpRule1: 'Match 6 tiles (2 triplets) to send 3 curse tiles onto your opponent’s board — keeping both boards draining for a fast duel!',
     pvpRule2: 'Clear your entire board first for instant victory — both sides start on the exact same layout.',
     pvpRule3: 'Matching 3 adds +2.5s to your survival timer (+2s extra per x3 combo). Outlast your rival’s timer or tray to win!',
     pvpSearchingTitle: 'Finding Opponent',
@@ -551,12 +553,14 @@ export const i18n: Record<Lang, TranslationDict> = {
     pvpShareCodeHint: 'Share this code with your friend to start the duel:',
     pvpSearchingDesc: 'Waiting for another Spirit Hunter in the matchmaking queue. The duel starts automatically once paired.',
     pvpCancelSearch: 'Cancel Matchmaking',
-    pvpCountdownTip: 'Match 3 to send tiles to your rival!',
+    pvpCountdownTip: 'Match 6 tiles to send +3 curse tiles to your rival!',
     pvpSurrenderBtn: 'Surrender',
     pvpSurrenderConfirm: 'Surrender this PvP duel?',
     pvpSentBanner: 'Sent +3 {tile} to Rival! (+{sec}s)',
+    pvpChargeBanner: 'Curse charged {cur}/{max} (+{sec}s)',
     pvpIncomingBanner: 'Rival sent +{count} {tile}!',
     pvpSentShort: 'Sent',
+    pvpChargeShort: 'Charge',
     pvpReceivedShort: 'Incoming',
     pvpVictoryHeadline: 'DUEL VICTORY!',
     pvpDefeatHeadline: 'DUEL DEFEAT',
@@ -924,7 +928,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     pvpMenuSub: 'ไม่ใช้ ♥ · ดวลสด 1v1',
     pvpModeShort: 'ดวล PvP',
     pvpModeDesc: '0 ♥ · ดวลสด 1v1',
-    pvpSubtitle: 'ดวลสดบนกระดานเดียวกันกับผู้เล่นอื่น! ทุกครั้งที่จับคู่ครบ 3 ใบ ไพ่ทั้ง 3 ใบจะพุ่งไปโผล่ฝั่งคู่แข่งทันที',
+    pvpSubtitle: 'ดวลสดบนกระดานเดียวกันกับผู้เล่นอื่น! ทุกครั้งที่จับคู่ครบ 6 ใบ จะส่งไพ่คำสาป 3 ใบไปโผล่ฝั่งคู่แข่ง',
     pvpRivalLabel: 'คู่แข่ง',
     pvpFindMatchBtn: 'จับคู่ต่อสู้อัตโนมัติ',
     pvpConnecting: 'กำลังเข้าคิว...',
@@ -935,7 +939,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     pvpRoomCodePlaceholder: 'กรอกรหัสห้อง 6 หลัก',
     pvpJoinRoomBtn: 'เข้าร่วม',
     pvpRulesTitle: 'กติกาโหมด PvP',
-    pvpRule1: 'เมื่อจับคู่ไพ่เหมือนกันครบ 3 ใบ ไพ่ชุดนั้นจะถูกส่งไปเพิ่มบนกระดานฝั่งคู่แข่ง 3 ใบทันที',
+    pvpRule1: 'เมื่อจับคู่ไพ่ครบ 6 ใบ (2 ชุด) จะส่งไพ่คำสาป 3 ใบไปเพิ่มบนกระดานคู่แข่ง ทำให้ไพ่ทั้งสองฝั่งลดลงเรื่อยๆ จบเกมไวและสนุก!',
     pvpRule2: 'ใครเคลียร์ไพ่บนกระดานหมดก่อนเป็นฝ่ายชนะทันที (ทั้งสองฝั่งเริ่มด้วยกระดานเหมือนกัน)',
     pvpRule3: 'จับคู่ 3 ใบช่วยต่อเวลา +2.5 วิ (คอมโบ x3 ได้เพิ่มอีก +2 วิ) ใครรอดเวลาได้นานกว่าหรือทำให้อีกฝั่งแท่นเต็มก่อนชนะ!',
     pvpSearchingTitle: 'กำลังค้นหาคู่แข่ง',
@@ -943,12 +947,14 @@ export const i18n: Record<Lang, TranslationDict> = {
     pvpShareCodeHint: 'ส่งรหัสนี้ให้เพื่อนเพื่อเริ่มดวลสดทันที:',
     pvpSearchingDesc: 'กำลังรอผู้ปราบผีอีกคนในระบบจับคู่ เมื่อพบคู่แข่งแล้วการประลองจะเริ่มโดยอัตโนมัติ',
     pvpCancelSearch: 'ยกเลิกการจับคู่',
-    pvpCountdownTip: 'จับคู่ 3 ใบเพื่อส่งไพ่ไปป่วนฝั่งคู่แข่ง!',
+    pvpCountdownTip: 'จับคู่ครบ 6 ใบ เพื่อส่งไพ่ +3 ใบไปป่วนฝั่งคู่แข่ง!',
     pvpSurrenderBtn: 'ยอมแพ้',
     pvpSurrenderConfirm: 'ต้องการยอมแพ้การประลองนี้หรือไม่?',
     pvpSentBanner: 'ส่ง +3 {tile} ไปฝั่งคู่แข่ง! (+{sec} วิ)',
+    pvpChargeBanner: 'ชาร์จคำสาป {cur}/{max} (+{sec} วิ)',
     pvpIncomingBanner: 'คู่แข่งส่ง +{count} {tile} มาฝั่งคุณ!',
     pvpSentShort: 'ส่งโจมตี',
+    pvpChargeShort: 'ชาร์จ',
     pvpReceivedShort: 'รับโจมตี',
     pvpVictoryHeadline: 'ชนะการประลอง!',
     pvpDefeatHeadline: 'พ่ายแพ้การประลอง',

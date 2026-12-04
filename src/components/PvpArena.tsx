@@ -22,6 +22,7 @@ import {
   PVP_LOSE_COINS,
   PVP_MATCH_TIME_BONUS_MS,
   PVP_MAX_TIME_SEC,
+  PVP_TILES_PER_ATTACK,
   PVP_WIN_COINS,
   findTrayMatchIndices,
   generatePvpBoard,
@@ -133,6 +134,7 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
   const [combo, setCombo] = useState(0);
   const [mySentCount, setMySentCount] = useState(0);
   const [myReceivedCount, setMyReceivedCount] = useState(0);
+  const [attackChargeTiles, setAttackChargeTiles] = useState(0);
   const [displayTimeMs, setDisplayTimeMs] = useState(PVP_INITIAL_TIME_SEC * 1000);
   const [bannerText, setBannerText] = useState<{ text: string; tone: 'attack' | 'incoming' | 'info' } | null>(
     null
@@ -161,6 +163,7 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
   const comboRef = useRef(0);
   const lastMatchAtRef = useRef(0);
   const sentCountRef = useRef(0);
+  const attackChargeTilesRef = useRef(0);
   const lastSyncAtRef = useRef(0);
   const duelStartedAtRef = useRef(0);
   const finishedSentRef = useRef(false);
@@ -252,6 +255,8 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
       setMySentCount(0);
       sentCountRef.current = 0;
       setMyReceivedCount(0);
+      setAttackChargeTiles(0);
+      attackChargeTilesRef.current = 0;
       setIncomingFlashIds(EMPTY_ID_SET);
       setConfirmSurrender(false);
       setBannerText(null);
@@ -678,26 +683,52 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         )})`;
       }
 
-      // Launch 3 matched tiles to opponent's board!
-      sentCountRef.current += 3;
-      setMySentCount(sentCountRef.current);
-
-      const mId = matchIdRef.current;
-      const oppUid =
-        roleRef.current === 'host'
-          ? matchDocRef.current?.guestUid
-          : matchDocRef.current?.hostUid;
-      if (mId && oppUid) {
-        void sendPvpTileAttack(mId, currentUser.uid, oppUid, match.type, nextCombo);
-      }
-
+      // Accumulate matched tiles: send 3 tiles to opponent once 6 tiles have been matched
+      const nextCharge = attackChargeTilesRef.current + 3;
       const bonusSecText = (bonusMs / 1000).toFixed(1).replace(/\.0$/, '');
-      showBanner(
-        t.pvpSentBanner
-          .replace('{tile}', t.tiles[match.type])
-          .replace('{sec}', bonusSecText),
-        'attack'
-      );
+      const willClearBoard =
+        boardTilesRef.current.length === 0 &&
+        trayRef.current.length <= 3 &&
+        !pocketRef.current;
+
+      if (nextCharge >= PVP_TILES_PER_ATTACK) {
+        attackChargeTilesRef.current = 0;
+        setAttackChargeTiles(0);
+
+        if (!willClearBoard) {
+          sentCountRef.current += 3;
+          setMySentCount(sentCountRef.current);
+
+          const mId = matchIdRef.current;
+          const oppUid =
+            roleRef.current === 'host'
+              ? matchDocRef.current?.guestUid
+              : matchDocRef.current?.hostUid;
+          if (mId && oppUid) {
+            void sendPvpTileAttack(mId, currentUser.uid, oppUid, match.type, nextCombo);
+          }
+
+          showBanner(
+            t.pvpSentBanner
+              .replace('{tile}', t.tiles[match.type])
+              .replace('{sec}', bonusSecText),
+            'attack'
+          );
+        }
+      } else {
+        attackChargeTilesRef.current = nextCharge;
+        setAttackChargeTiles(nextCharge);
+
+        if (!willClearBoard) {
+          showBanner(
+            t.pvpChargeBanner
+              .replace('{cur}', String(nextCharge))
+              .replace('{max}', String(PVP_TILES_PER_ATTACK))
+              .replace('{sec}', bonusSecText),
+            'info'
+          );
+        }
+      }
 
       scheduleTimeout(() => {
         const idxSet = new Set(match.indices);
@@ -741,6 +772,7 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
     showBanner,
     pushLiveState,
     triggerDuelEnd,
+    t.pvpChargeBanner,
     t.pvpSentBanner,
     t.tiles,
   ]);
@@ -1706,17 +1738,25 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
           </button>
         </div>
 
-        {/* Bottom Status + Free PvP Spirit Wind Button */}
+        {/* Bottom Status + Attack Charge + Free PvP Spirit Wind Button */}
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <div className="flex items-center gap-2 text-purple-200/80 font-semibold tabular-nums">
-            <span className="inline-flex items-center gap-1 text-emerald-300">
-              <Zap className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-2 text-purple-200/80 font-semibold tabular-nums min-w-0">
+            <span
+              className={`inline-flex items-center gap-1 whitespace-nowrap ${
+                attackChargeTiles > 0 ? 'text-amber-300 font-bold' : 'text-purple-200/75'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              {attackChargeTiles}/{PVP_TILES_PER_ATTACK}
+            </span>
+            <span className="text-purple-400/40">·</span>
+            <span className="inline-flex items-center gap-1 text-emerald-300 whitespace-nowrap">
               {t.pvpSentShort}: {mySentCount}
             </span>
             <span className="text-purple-400/40">·</span>
-            <span className="inline-flex items-center gap-1 text-rose-300">
-              <Swords className="w-3.5 h-3.5" />
-              {t.pvpReceivedShort}: {myReceivedCount}
+            <span className="inline-flex items-center gap-1 text-rose-300 whitespace-nowrap">
+              <Swords className="w-3.5 h-3.5 shrink-0" />
+              {myReceivedCount}
             </span>
           </div>
 

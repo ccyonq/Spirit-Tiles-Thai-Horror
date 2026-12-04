@@ -31,7 +31,6 @@ import {
   type Firestore,
   type Timestamp,
 } from 'firebase/firestore';
-import firebaseAppletConfig from '../firebase-applet-config.json';
 import {
   ALL_INVENTORY_ITEMS,
   MAX_HEARTS,
@@ -41,15 +40,40 @@ import {
 import { ALL_TILE_TYPES, GHOST_BADGES, type GhostBadge, type TileType } from './tileArt';
 import type { Lang } from './i18n';
 
-// Clearly documented Firebase configuration loaded from provisioned config
+interface FirebaseAppletConfigShape {
+  apiKey?: string;
+  authDomain?: string;
+  projectId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  appId?: string;
+  firestoreDatabaseId?: string;
+}
+
+// Optional local config load: works seamlessly in AI Studio while allowing firebase-applet-config.json
+// to be excluded from Git repositories and supplied via VITE_FIREBASE_* env vars in CI/CD.
+const localConfigModules = import.meta.glob<{ default: FirebaseAppletConfigShape }>(
+  '../firebase-applet-config.json',
+  { eager: true }
+);
+const localAppletConfig: FirebaseAppletConfigShape =
+  localConfigModules['../firebase-applet-config.json']?.default ?? {};
+
 const firebaseConfig = {
-  apiKey: firebaseAppletConfig.apiKey,
-  authDomain: firebaseAppletConfig.authDomain,
-  projectId: firebaseAppletConfig.projectId,
-  storageBucket: firebaseAppletConfig.storageBucket,
-  messagingSenderId: firebaseAppletConfig.messagingSenderId,
-  appId: firebaseAppletConfig.appId,
-  firestoreDatabaseId: firebaseAppletConfig.firestoreDatabaseId,
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || localAppletConfig.apiKey || '',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || localAppletConfig.authDomain || '',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || localAppletConfig.projectId || '',
+  storageBucket:
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || localAppletConfig.storageBucket || '',
+  messagingSenderId:
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
+    localAppletConfig.messagingSenderId ||
+    '',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || localAppletConfig.appId || '',
+  firestoreDatabaseId:
+    import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID ||
+    localAppletConfig.firestoreDatabaseId ||
+    '',
 };
 
 const isFirebaseConfigured = Boolean(

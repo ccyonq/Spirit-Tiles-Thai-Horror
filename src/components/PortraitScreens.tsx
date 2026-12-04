@@ -2199,7 +2199,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
             <button
               type="button"
               onClick={onSignIn}
-              disabled={!firebaseReady || !isOnline || authActionPending}
+              disabled={!isOnline || authActionPending}
               className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-[#3f070c] via-[#7c0e17] to-[#320509] disabled:opacity-55 border border-red-500/45 text-stone-50 font-display font-bold text-base tracking-wider shadow-[0_12px_36px_rgba(127,29,29,0.55),inset_0_1px_0_rgba(254,202,202,0.18)] hover:brightness-115 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
             >
               {authActionPending ? (

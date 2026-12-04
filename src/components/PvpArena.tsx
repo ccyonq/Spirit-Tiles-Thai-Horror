@@ -958,7 +958,7 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         showBanner(t.pvpDeflectBanner, 'attack');
       }
 
-      // Accumulate matched tiles: send 3 tiles to opponent once 6 tiles have been matched
+      // Every Match-3 sends 3 curse tiles directly to the opponent (when PVP_TILES_PER_ATTACK === 3)
       if (!deflectedAttack) {
         const nextCharge = attackChargeTilesRef.current + 3;
         if (nextCharge >= PVP_TILES_PER_ATTACK) {
@@ -2191,18 +2191,22 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
           </button>
         </div>
 
-        {/* Bottom Status + Attack Charge + Free PvP Spirit Wind Button */}
+        {/* Bottom Status + Free PvP Spirit Wind Button */}
         <div className="flex items-center justify-between gap-2 text-[11px]">
           <div className="flex items-center gap-2 text-purple-200/80 font-semibold tabular-nums min-w-0">
-            <span
-              className={`inline-flex items-center gap-1 whitespace-nowrap ${
-                attackChargeTiles > 0 ? 'text-amber-300 font-bold' : 'text-purple-200/75'
-              }`}
-            >
-              <Zap className="w-3.5 h-3.5 shrink-0" />
-              {attackChargeTiles}/{PVP_TILES_PER_ATTACK}
-            </span>
-            <span className="text-purple-400/40">·</span>
+            {PVP_TILES_PER_ATTACK > 3 && (
+              <>
+                <span
+                  className={`inline-flex items-center gap-1 whitespace-nowrap ${
+                    attackChargeTiles > 0 ? 'text-amber-300 font-bold' : 'text-purple-200/75'
+                  }`}
+                >
+                  <Zap className="w-3.5 h-3.5 shrink-0" />
+                  {attackChargeTiles}/{PVP_TILES_PER_ATTACK}
+                </span>
+                <span className="text-purple-400/40">·</span>
+              </>
+            )}
             <span className="inline-flex items-center gap-1 text-emerald-300 whitespace-nowrap">
               {t.pvpSentShort}: {mySentCount}
             </span>

@@ -1,5 +1,5 @@
 import type { TileType } from './tileArt';
-import type { InventoryItemId } from './game';
+import type { AmuletId, EndlessBlessingId, InventoryItemId } from './game';
 
 export type Lang = 'en' | 'th';
 
@@ -305,6 +305,89 @@ export interface TranslationDict {
   pvpRoomNotFound: string;
   pvpRoomFull: string;
   pvpCannotJoinSelf: string;
+  // Signature Spirit Tile Powers
+  powerIncenseToast: string;
+  powerLanternToast: string;
+  powerKrisMirageToast: string;
+  powerKrisBossToast: string;
+  powerKumanToast: string;
+  tilePowersTitle: string;
+  tilePowersSub: string;
+  tilePowerLotusDesc: string;
+  tilePowerIncenseDesc: string;
+  tilePowerLanternDesc: string;
+  tilePowerKrisDesc: string;
+  tilePowerKumanDesc: string;
+  // Boss Curse Gauge, Practice Mode, 50% Refund & Daily Heart Bonus
+  bossCurseGaugeLabel: string;
+  bossCurseImminent: string;
+  bossPracticeBanner: string;
+  bossPracticeBtn: string;
+  bossPracticeSub: string;
+  bossPracticeCompleteTitle: string;
+  bossPracticeCompleteSub: string;
+  bossChallengeRealBtn: string;
+  bossRefundNotice: string;
+  dailyHeartRestoredNotice: string;
+  // Endless Shrine Blessings
+  blessingModalTitle: string;
+  blessingModalSub: string;
+  blessingPickHint: string;
+  blessingActiveTitle: string;
+  blessingStackTag: string;
+  blessings: Record<EndlessBlessingId, { name: string; desc: string; shortTag: string }>;
+  // Thai Amulets & Compendium Mastery
+  tabBestiary: string;
+  tabAmulets: string;
+  amuletEquippedSlots: string;
+  amuletEquipBtn: string;
+  amuletEquippedTag: string;
+  amuletUnequipBtn: string;
+  amuletBuyBtn: string;
+  amuletMilestoneLabel: string;
+  amuletUnlockedToast: string;
+  amuletMaxEquippedToast: string;
+  amuletMenuEmpty: string;
+  amuletFreePocketTag: string;
+  masteryTierLabel: string;
+  masteryMaxTag: string;
+  amulets: Record<AmuletId, { name: string; desc: string; milestoneHint: string }>;
+  // PvP Deflect, Combo Curses & AI Spirit Bot
+  pvpDeflectBanner: string;
+  pvpIncomingTelegraphLabel: string;
+  pvpIncomingTelegraphHint: string;
+  pvpCurseMirageTag: string;
+  pvpCurseCountdownTag: string;
+  pvpBotBtn: string;
+  pvpBotDesc: string;
+  pvpSummonBotBtn: string;
+  pvpBotName: string;
+  pvpBotTag: string;
+  pvpBotRewardLabel: string;
+  // Interactive Onboarding Tutorial
+  tutorialStartBtn: string;
+  tutorialReplayBtn: string;
+  tutorialSkipBtn: string;
+  tutorialBackBtn: string;
+  tutorialNextBtn: string;
+  tutorialFinishBtn: string;
+  tutorialStepLabel: string;
+  tutorialStep1Title: string;
+  tutorialStep1Desc: string;
+  tutorialStep1Hint: string;
+  tutorialStep1Done: string;
+  tutorialStep1TrayLabel: string;
+  tutorialStep2Title: string;
+  tutorialStep2Desc: string;
+  tutorialStep3Title: string;
+  tutorialStep3Desc: string;
+  tutorialStep3BossTip: string;
+  tutorialStep4Title: string;
+  tutorialStep4Desc: string;
+  tutorialStep4EndlessTip: string;
+  tutorialStep5Title: string;
+  tutorialStep5Desc: string;
+  tutorialStep5DailyTip: string;
   // Item Metadata & Descriptions
   items: Record<InventoryItemId, { name: string; desc: string; tag: string }>;
   // Danger
@@ -581,6 +664,145 @@ export const i18n: Record<Lang, TranslationDict> = {
     pvpRoomNotFound: 'Room code not found. Double-check the code with your friend.',
     pvpRoomFull: 'That duel room has already started or closed.',
     pvpCannotJoinSelf: 'You cannot join your own room.',
+    powerIncenseToast: 'Incense Smoke! Cursed timers frozen for 4.5s.',
+    powerLanternToast: 'Spirit Lantern! Combo +1.5s & Shadow peek active.',
+    powerKrisMirageToast: 'Sacred Kris! Shattered a Mirage decoy.',
+    powerKrisBossToast: 'Sacred Kris! Pushed Boss Curse Gauge back 35%!',
+    powerKumanToast: 'Kuman Thong Blessing! +{coins} Spirit Coins',
+    tilePowersTitle: 'Signature Spirit Tile Powers',
+    tilePowersSub: 'Matching 3 of these special tiles triggers instant ritual effects:',
+    tilePowerLotusDesc: 'Holy Seal wave: snaps a Sai Sin thread or reveals Shadow mist.',
+    tilePowerIncenseDesc: 'Freezes all Cursed tile countdowns on the board for 4.5s.',
+    tilePowerLanternDesc: 'Extends Combo window +1.5s and reveals hidden Shadow tiles for 2.5s.',
+    tilePowerKrisDesc: 'Shatters 1 Mirage decoy or knocks a Boss Curse Gauge back 35%.',
+    tilePowerKumanDesc: 'Drops +2 Spirit Coins per match (+3 during Overdrive Fever).',
+    bossCurseGaugeLabel: 'Boss Curse',
+    bossCurseImminent: 'INCOMING!',
+    bossPracticeBanner: 'Practice Mode · 0 ♥ · Free',
+    bossPracticeBtn: 'Practice Boss (Free · 0 ♥)',
+    bossPracticeSub: 'Learn patterns with no heart or coin cost',
+    bossPracticeCompleteTitle: 'Boss Practice Cleared',
+    bossPracticeCompleteSub: 'You mastered this shrine pattern! Challenge the real Boss to claim stars, coins & loot.',
+    bossChallengeRealBtn: 'Challenge Real Boss',
+    bossRefundNotice: '50% Boss Tribute Refunded: +{coins} Spirit Coins',
+    dailyHeartRestoredNotice: 'Daily Shrine Blessing: +1 ♥ Restored!',
+    blessingModalTitle: 'Shrine Blessing',
+    blessingModalSub: 'Wave {wave} Cleared · Choose 1 passive blessing for this Endless run',
+    blessingPickHint: 'Timer paused while choosing',
+    blessingActiveTitle: 'Active Blessings',
+    blessingStackTag: 'x{count}',
+    blessings: {
+      matchTime: {
+        name: 'Candle of Endurance',
+        desc: 'Gain +0.6s extra time on every match-3 clear.',
+        shortTag: '+0.6s/Match',
+      },
+      comboExtend: {
+        name: 'Swift Chant',
+        desc: 'Combo timer lasts +1.5s longer so streaks stay alive.',
+        shortTag: '+1.5s Combo',
+      },
+      autoSnap: {
+        name: 'Sacred Thread Cutter',
+        desc: 'Every 2nd match snaps 1 Sai Sin lock or reveals 1 Shadow.',
+        shortTag: 'Auto Snap',
+      },
+      doubleGold: {
+        name: 'Golden Offering',
+        desc: 'Doubles wave-clear Spirit Gold & Kuman Thong coin drops.',
+        shortTag: '2x Gold',
+      },
+      mirrorSight: {
+        name: 'Mirror Sight',
+        desc: 'Automatically shatters all Mirage decoys at wave start.',
+        shortTag: 'No Mirage',
+      },
+      candleHeal: {
+        name: 'Altar Flame',
+        desc: 'Instantly restores +10s and raises max timer cap by +10s.',
+        shortTag: '+10s Heal',
+      },
+    },
+    tabBestiary: 'Bestiary',
+    tabAmulets: 'Amulets',
+    amuletEquippedSlots: 'Equipped ({count}/2)',
+    amuletEquipBtn: 'Equip',
+    amuletEquippedTag: 'Equipped',
+    amuletUnequipBtn: 'Unequip',
+    amuletBuyBtn: 'Unlock ({cost} Coins)',
+    amuletMilestoneLabel: 'Free Unlock: {cur}/{target}',
+    amuletUnlockedToast: 'Amulet Unlocked: {name}!',
+    amuletMaxEquippedToast: 'You can equip up to 2 Amulets. Unequip one first.',
+    amuletMenuEmpty: 'Equip up to 2 Amulets',
+    amuletFreePocketTag: 'Free',
+    masteryTierLabel: 'Tier {tier}',
+    masteryMaxTag: 'Mastered',
+    amulets: {
+      takrutSpeed: {
+        name: 'Takrut of Swiftness',
+        desc: 'Extends Combo timer window by +1.2s in all solo modes.',
+        milestoneHint: 'Banish 15 total triplets',
+      },
+      monkRosary: {
+        name: 'Monk’s Prayer Rosary',
+        desc: 'White Lotus & Sacred Yant Holy Seal snaps 2 Sai Sin or reveals 3 Shadows.',
+        milestoneHint: 'Banish 10 Lotus/Yant triplets',
+      },
+      goldenKuman: {
+        name: 'Golden Kuman Pendant',
+        desc: 'Grants +25% bonus Spirit Coins on Campaign, Daily & Endless clears.',
+        milestoneHint: 'Banish 8 Kuman Thong triplets',
+      },
+      mirrorWard: {
+        name: 'Mirror Ward Talisman',
+        desc: 'Highlights Mirage decoys and auto-shatters the 1st Mirage each stage.',
+        milestoneHint: 'Banish 8 Mirror/Krasue triplets',
+      },
+      candleRelic: {
+        name: 'Sacred Beeswax Candle',
+        desc: 'Starts Campaign, Boss & Daily stages with +5s extra ritual time.',
+        milestoneHint: 'Banish 25 total triplets',
+      },
+      spiritPouch: {
+        name: 'Monastic Relic Pouch',
+        desc: 'Grants 1 free Spirit Pocket use every stage without using inventory.',
+        milestoneHint: 'Banish 20 total triplets',
+      },
+    },
+    pvpDeflectBanner: 'DEFLECTED! Sent +3 Counter back to Rival!',
+    pvpIncomingTelegraphLabel: 'INCOMING +{count} {tile}!',
+    pvpIncomingTelegraphHint: 'Match 3 now to DEFLECT!',
+    pvpCurseMirageTag: 'MIRAGE',
+    pvpCurseCountdownTag: 'CURSED',
+    pvpBotBtn: 'Duel Spirit Rival Bot (Instant · 0 ♥)',
+    pvpBotDesc: 'Instant 1v1 duel vs AI Spirit Rival · +{coins} Coins on win',
+    pvpSummonBotBtn: 'Summon Spirit Rival Bot Now',
+    pvpBotName: 'Spirit Rival',
+    pvpBotTag: 'AI Bot',
+    pvpBotRewardLabel: '+{coins} Coins (Bot Duel)',
+    tutorialStartBtn: 'Interactive Tutorial',
+    tutorialReplayBtn: 'Replay Tutorial',
+    tutorialSkipBtn: 'Skip',
+    tutorialBackBtn: 'Back',
+    tutorialNextBtn: 'Next',
+    tutorialFinishBtn: 'Enter Shrine',
+    tutorialStepLabel: 'Step {cur} / {total}',
+    tutorialStep1Title: 'Banish 3 Matching Spirits',
+    tutorialStep1Desc: 'Tap bright, uncovered tiles to place them into your 7-slot Altar Tray. Match 3 identical spirits to banish them before the tray fills up!',
+    tutorialStep1Hint: 'Try it now: tap the 3 glowing White Lotus tiles below.',
+    tutorialStep1Done: 'Curse banished! You’re ready for the deeper secrets.',
+    tutorialStep1TrayLabel: 'Mini Altar Tray',
+    tutorialStep2Title: 'Signature Spirit Tile Powers',
+    tutorialStep2Desc: 'Five special tiles trigger bonus magic whenever you banish a triplet—prioritize them when curses close in!',
+    tutorialStep3Title: 'Hazards & Boss Counter-Play',
+    tutorialStep3Desc: 'Watch out for Sai Sin locks, hidden Shadow mist, ticking red Cursed fuses, and cracked Mirage decoys.',
+    tutorialStep3BossTip: 'Bosses fill a visible Curse Gauge before striking. Match Kris Daggers to knock it back 35%, chain x8+ combos to freeze drain, or test Bosses risk-free in Practice Mode (50% coin refund on real Boss defeat)!',
+    tutorialStep4Title: 'Thai Amulets & Shrine Blessings',
+    tutorialStep4Desc: 'Banishing spirits unlocks Bestiary Mastery and passive Thai Amulets—equip up to 2 in Bestiary → Amulets for permanent perks.',
+    tutorialStep4EndlessTip: 'In Endless Mode (0 ♥), every 2 cleared waves pause the clock to let you draft 1 of 3 roguelike Shrine Blessings!',
+    tutorialStep5Title: 'PvP Counter-Deflect & Daily Heart',
+    tutorialStep5Desc: 'In PvP 1v1, incoming enemy attacks warn you for 1.8s—complete a Match-3 in time to DEFLECT and bounce +3 tiles back! x3+ combos attach Mirage/Cursed traps, or duel the Instant Spirit Bot anytime.',
+    tutorialStep5DailyTip: 'Daily Cursed Shrine restores +1 ♥ when cleared below max hearts, and Endless / PvP require 0 ♥!',
     items: {
       rewind: {
         name: 'Rewind',
@@ -641,8 +863,8 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       kuman: {
         title: 'Kuman Thong (กุมารทอง)',
-        danger: 'Class B · Guardian Child',
-        lore: 'A gilded spirit child bound by ancient ritual. Brings fortune when appeased, or mischievous misfortune when ignored.',
+        danger: 'Power · +2 Coins / Match',
+        lore: 'A gilded guardian child bound by ancient ritual. Banishing 3 Kuman Thong tiles grants +2 Spirit Coins (+3 during Fever) right in the stage.',
       },
       sanphraphum: {
         title: 'San Phra Phum (ศาลพระภูมิ)',
@@ -651,23 +873,23 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       yant: {
         title: 'Sacred Yant (ผ้ายันต์)',
-        danger: 'Relic · Holy Seal',
+        danger: 'Power · Holy Seal Wave',
         lore: 'Sacred geometric Unalome talisman. Banishing 3 Sacred Yants releases a golden seal wave that snaps Sai Sin locks or lifts Shadow mist.',
       },
       lotus: {
         title: 'White Lotus (ดอกบัวขาว)',
-        danger: 'Relic · Pure Offering',
-        lore: 'Moonlit lotus offered to calm vengeful ghosts. Banishing 3 White Lotuses triggers a Holy Water wave clearing curses on the board.',
+        danger: 'Power · Holy Water Wave',
+        lore: 'Moonlit lotus offered to calm vengeful ghosts. Banishing 3 White Lotuses triggers a Holy Seal wave clearing Sai Sin locks or Shadow mist.',
       },
       incense: {
         title: 'Incense Sticks (ธูปสามดอก)',
-        danger: 'Ritual · Summoning Smoke',
-        lore: 'Three glowing embers linking the mortal realm to the spirit world. When smoke bends backward, something unseen is standing close.',
+        danger: 'Power · Freeze Curses 4.5s',
+        lore: 'Three glowing embers linking the mortal realm to the spirit world. Matching 3 pauses all ticking Cursed tile fuses on the board for 4.5 seconds.',
       },
       lantern: {
         title: 'Spirit Lantern (โคมวิญญาณ)',
-        danger: 'Relic · Soul Beacon',
-        lore: 'Cyan temple flame that illuminates cursed corridors and guards travelers from wandering off the shrine path.',
+        danger: 'Power · +1.5s Combo & Peek',
+        lore: 'Cyan temple flame that illuminates cursed corridors. Matching 3 extends your Combo window +1.5s and reveals hidden Shadow tiles for 2.5s.',
       },
       mirror: {
         title: 'Cursed Mirror (กระจกต้องสาป)',
@@ -676,8 +898,8 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       kris: {
         title: 'Sacred Kris (มีดหมอ)',
-        danger: 'Weapon · Exorcism Blade',
-        lore: 'Wavy ceremonial blade forged with sacred inscriptions to sever dark attachments and banish stubborn apparitions.',
+        danger: 'Power · Break Mirage / Boss -35%',
+        lore: 'Wavy ceremonial exorcism blade. Matching 3 shatters 1 Mirage decoy immediately, or pushes a Boss’s Curse Attack gauge back by 35%.',
       },
       betel: {
         title: 'Betel Offering (หมากพลู)',
@@ -975,6 +1197,145 @@ export const i18n: Record<Lang, TranslationDict> = {
     pvpRoomNotFound: 'ไม่พบห้องประลองนี้ กรุณาตรวจสอบรหัสกับเพื่อนอีกครั้ง',
     pvpRoomFull: 'ห้องประลองนี้เริ่มเกมไปแล้วหรือถูกปิดแล้ว',
     pvpCannotJoinSelf: 'คุณไม่สามารถเข้าร่วมห้องของตัวเองได้',
+    powerIncenseToast: 'ควันธูปสะกด! แช่แข็งเวลาไพ่ต้องสาป 4.5 วิ',
+    powerLanternToast: 'โคมวิญญาณ! ต่อคอมโบ +1.5 วิ และส่องทะลุเงามืด',
+    powerKrisMirageToast: 'มีดหมออาคม! ทำลายภาพลวงตา 1 ใบทันที',
+    powerKrisBossToast: 'มีดหมออาคม! ผลักเกจคำสาปบอสถอยหลัง 35%!',
+    powerKumanToast: 'โชคกุมารทอง! +{coins} เหรียญอาคม',
+    tilePowersTitle: 'พลังพิเศษประจำไพ่ผีไทย',
+    tilePowersSub: 'เมื่อจับคู่ 3 ใบของไพ่พิเศษเหล่านี้ จะปลดปล่อยอาคมเสริมทันที:',
+    tilePowerLotusDesc: 'คลื่นมนตรา: ตัดสายสิญจน์ 1 เส้น หรือเปิดหมอกมืดบนกระดาน',
+    tilePowerIncenseDesc: 'หยุดเวลาไพ่ต้องสาปสีแดงทุกใบไว้ชั่วคราว 4.5 วินาที',
+    tilePowerLanternDesc: 'ต่อเวลาคอมโบ +1.5 วิ และส่องเห็นไพ่ใต้เงามืดนาน 2.5 วิ',
+    tilePowerKrisDesc: 'ทำลายภาพลวงตา 1 ใบทันที หรือลดเกจโจมตีบอสลง 35%',
+    tilePowerKumanDesc: 'รับโบนัส +2 เหรียญอาคมต่อครั้ง (+3 ระหว่างอาคมเดือด)',
+    bossCurseGaugeLabel: 'เกจคำสาปบอส',
+    bossCurseImminent: 'กำลังโจมตี!',
+    bossPracticeBanner: 'โหมดฝึกซ้อมบอส · 0 ♥ · ฟรี',
+    bossPracticeBtn: 'ฝึกซ้อมบอส (ฟรี · 0 ♥)',
+    bossPracticeSub: 'ซ้อมจับจังหวะบอสโดยไม่เสียหัวใจหรือเหรียญ',
+    bossPracticeCompleteTitle: 'ฝึกซ้อมบอสสำเร็จ!',
+    bossPracticeCompleteSub: 'คุณจับจังหวะบอสได้แล้ว! ท้าดวลบอสจริงเพื่อรับดาว เหรียญ และไอเทมดรอป',
+    bossChallengeRealBtn: 'ท้าดวลบอสจริง',
+    bossRefundNotice: 'คืนค่าบูชาบอส 50%: +{coins} เหรียญอาคม',
+    dailyHeartRestoredNotice: 'พรศาลรายวัน: ฟื้นฟู +1 ♥!',
+    blessingModalTitle: 'พรศาลเจ้า',
+    blessingModalSub: 'ผ่านระลอกที่ {wave} · เลือกพรเสริมพลัง 1 อย่างสำหรับรอบนี้',
+    blessingPickHint: 'หยุดเวลาชั่วคราวขณะเลือกพร',
+    blessingActiveTitle: 'พรที่ใช้งานอยู่',
+    blessingStackTag: 'x{count}',
+    blessings: {
+      matchTime: {
+        name: 'เทียนต่อชะตา',
+        desc: 'รับเวลาเพิ่ม +0.6 วินาที ทุกครั้งที่จับคู่ 3 สำเร็จ',
+        shortTag: '+0.6 วิ/คู่',
+      },
+      comboExtend: {
+        name: 'คาถารัวเร็ว',
+        desc: 'ต่ออายุแถบคอมโบให้นานขึ้นอีก +1.5 วินาที',
+        shortTag: 'คอมโบ +1.5 วิ',
+      },
+      autoSnap: {
+        name: 'มีดตัดสายสิญจน์',
+        desc: 'ทุกๆ การจับคู่ครั้งที่ 2 จะตัดสายสิญจน์ 1 ใบหรือเปิดเงามืด 1 ใบ',
+        shortTag: 'ตัดสายสิญจน์',
+      },
+      doubleGold: {
+        name: 'พานทองคำ',
+        desc: 'รับเหรียญผ่านระลอกและเหรียญกุมารทองเพิ่มเป็น 2 เท่า',
+        shortTag: 'เหรียญ x2',
+      },
+      mirrorSight: {
+        name: 'เนตรสลายมายา',
+        desc: 'ทำลายภาพลวงตาทุกใบอัตโนมัติทันทีที่เริ่มระลอกใหม่',
+        shortTag: 'ไร้ภาพลวงตา',
+      },
+      candleHeal: {
+        name: 'เปลวเทียนศักดิ์สิทธิ์',
+        desc: 'ฟื้นเวลาทันที +10 วิ และเพิ่มเพดานเวลาสูงสุด +10 วิ',
+        shortTag: 'ฟื้น +10 วิ',
+      },
+    },
+    tabBestiary: 'ตำนานผี',
+    tabAmulets: 'เครื่องราง',
+    amuletEquippedSlots: 'สวมใส่ ({count}/2)',
+    amuletEquipBtn: 'สวมใส่',
+    amuletEquippedTag: 'สวมใส่อยู่',
+    amuletUnequipBtn: 'ถอดออก',
+    amuletBuyBtn: 'ปลดล็อก ({cost} เหรียญ)',
+    amuletMilestoneLabel: 'ปลดฟรี: {cur}/{target}',
+    amuletUnlockedToast: 'ปลดล็อกเครื่องราง: {name}!',
+    amuletMaxEquippedToast: 'สวมใส่ได้สูงสุด 2 ชิ้น กรุณาถอดชิ้นเดิมออกก่อน',
+    amuletMenuEmpty: 'สวมใส่เครื่องรางได้สูงสุด 2 ชิ้น',
+    amuletFreePocketTag: 'ฟรี',
+    masteryTierLabel: 'ขั้น {tier}',
+    masteryMaxTag: 'เชี่ยวชาญสูงสุด',
+    amulets: {
+      takrutSpeed: {
+        name: 'ตะกรุดว่องไว',
+        desc: 'ยืดเวลาแถบคอมโบเพิ่มขึ้น +1.2 วินาทีในโหมดเล่นเดี่ยวทั้งหมด',
+        milestoneHint: 'ปราบวิญญาณสะสมครบ 15 ชุด',
+      },
+      monkRosary: {
+        name: 'ลูกประคำพระอาจารย์',
+        desc: 'พลังดอกบัวขาว/ผ้ายันต์จะตัดสายสิญจน์ 2 ใบ หรือเปิดเงามืด 3 ใบ',
+        milestoneHint: 'ปราบดอกบัวขาว/ผ้ายันต์ครบ 10 ชุด',
+      },
+      goldenKuman: {
+        name: 'จี้กุมารทองคำ',
+        desc: 'เพิ่มโบนัสเหรียญอาคม +25% จากด่านหลัก ด่านรายวัน และโหมดไร้ที่สิ้นสุด',
+        milestoneHint: 'ปราบกุมารทองครบ 8 ชุด',
+      },
+      mirrorWard: {
+        name: 'ยันต์กันกระจกมายา',
+        desc: 'แสดงสัญลักษณ์เตือนบนไพ่ลวงตา และทำลายภาพลวงตาใบแรกของด่านอัตโนมัติ',
+        milestoneHint: 'ปราบกระจกต้องสาป/กระสือครบ 8 ชุด',
+      },
+      candleRelic: {
+        name: 'เทียนขี้ผึ้งปลุกเสก',
+        desc: 'เริ่มด่านหลัก ด่านบอส และด่านรายวันด้วยเวลาพิเศษเพิ่ม +5 วินาที',
+        milestoneHint: 'ปราบวิญญาณสะสมครบ 25 ชุด',
+      },
+      spiritPouch: {
+        name: 'ย่ามเก็บของขลัง',
+        desc: 'รับสิทธิ์ใช้ช่องเก็บวิญญาณฟรี 1 ครั้งต่อด่าน โดยไม่หักจากคลัง',
+        milestoneHint: 'ปราบวิญญาณสะสมครบ 20 ชุด',
+      },
+    },
+    pvpDeflectBanner: 'สะท้อนกลับสำเร็จ! เด้ง +3 ไพ่กลับใส่คู่แข่ง!',
+    pvpIncomingTelegraphLabel: 'กำลังโดนส่ง +{count} {tile}!',
+    pvpIncomingTelegraphHint: 'รีบจับคู่ 3 เพื่อสะท้อนกลับ!',
+    pvpCurseMirageTag: 'ลวงตา',
+    pvpCurseCountdownTag: 'ต้องสาป',
+    pvpBotBtn: 'ดวลบอทวิญญาณ (เล่นทันที · 0 ♥)',
+    pvpBotDesc: 'ดวล 1v1 กับ AI บอทวิญญาณทันที · ชนะรับ +{coins} เหรียญ',
+    pvpSummonBotBtn: 'อัญเชิญบอทวิญญาณมาดวลทันที',
+    pvpBotName: 'บอทวิญญาณ',
+    pvpBotTag: 'AI บอท',
+    pvpBotRewardLabel: '+{coins} เหรียญ (ดวลบอท)',
+    tutorialStartBtn: 'โหมดสอนเล่นแบบโต้ตอบ',
+    tutorialReplayBtn: 'ดูวิธีเล่นอีกครั้ง',
+    tutorialSkipBtn: 'ข้าม',
+    tutorialBackBtn: 'ย้อนกลับ',
+    tutorialNextBtn: 'ถัดไป',
+    tutorialFinishBtn: 'เข้าสู่ศาลเจ้า',
+    tutorialStepLabel: 'ขั้นตอนที่ {cur} / {total}',
+    tutorialStep1Title: 'จับคู่ไพ่ผี 3 ใบเพื่อปราบ',
+    tutorialStep1Desc: 'แตะไพ่ที่สว่างและไม่ถูกทับเพื่อส่งลงแท่นบูชา 7 ช่อง จับคู่ไพ่เหมือนกัน 3 ใบให้ทันก่อนแท่นเต็ม!',
+    tutorialStep1Hint: 'ลองเล่นเลย: แตะไพ่ดอกบัวขาวเรืองแสง 3 ใบด้านล่าง',
+    tutorialStep1Done: 'ปราบวิญญาณสำเร็จ! พร้อมเรียนรู้พลังพิเศษขั้นต่อไป',
+    tutorialStep1TrayLabel: 'แท่นบูชาจำลอง',
+    tutorialStep2Title: 'พลังพิเศษของไพ่ผีไทย',
+    tutorialStep2Desc: 'ไพ่พิเศษ 5 ชนิดจะปลดปล่อยพลังอาคมเมื่อจับคู่ครบ 3 ใบ เลือกจับคู่ให้ถูกจังหวะเพื่อพลิกเกม!',
+    tutorialStep3Title: 'คำสาปและวิธีรับมือบอส',
+    tutorialStep3Desc: 'ระวังไพ่พันสายสิญจน์ เงามืด ไพ่ต้องสาปนับถอยหลังสีแดง และไพ่ภาพลวงตาที่ต้องแตะ 1 ครั้งเพื่อสลาย',
+    tutorialStep3BossTip: 'บอสมีเกจคำสาปแสดงก่อนโจมตี ใช้มีดหมอผลักเกจถอย 35% ทำคอมโบ x8+ แช่แข็งเวลา หรือลองโหมดฝึกซ้อมบอสฟรี (หากแพ้บอสจริงยังได้เหรียญคืน 50%)!',
+    tutorialStep4Title: 'เครื่องรางไทย & พรศาลเจ้า',
+    tutorialStep4Desc: 'ปราบวิญญาณสะสมเพื่อปลดล็อกเครื่องรางไทยในสมุดขลัง → เครื่องราง สวมใส่ได้สูงสุด 2 ชิ้นเพื่อรับบัฟถาวร',
+    tutorialStep4EndlessTip: 'ในโหมดไร้ที่สิ้นสุด (0 ♥) ทุกๆ 2 ระลอกที่ผ่านจะหยุดเวลาให้เลือกพรศาลเจ้า 1 จาก 3 แบบ!',
+    tutorialStep5Title: 'สะท้อนโจมตี PvP & ฟื้นหัวใจรายวัน',
+    tutorialStep5Desc: 'ในโหมด PvP 1v1 การโจมตีของคู่แข่งจะเตือนล่วงหน้า 1.8 วิ หากคุณจับคู่ 3 ทันจะสะท้อน +3 ไพ่กลับไปทันที! คอมโบ x3+ ติดกับดักลวงตา/ต้องสาป หรือกดดวลบอท AI ได้ตลอดเวลา',
+    tutorialStep5DailyTip: 'เคลียร์ด่านรายวันเมื่อหัวใจไม่เต็มรับ +1 ♥ ฟรี และโหมดไร้ที่สิ้นสุด/PvP ใช้ 0 ♥!',
     items: {
       rewind: {
         name: 'ย้อนเวลา',
@@ -1035,8 +1396,8 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       kuman: {
         title: 'กุมารทอง',
-        danger: 'ระดับ B · วิญญาณคุ้มครอง',
-        lore: 'วิญญาณเด็กน้อยสีทองตามความเชื่อโบราณ ผู้ใดบูชาด้วยสัจจะย่อมได้รับโชคลาภและแรงหนุน',
+        danger: 'พลังพิเศษ · +2 เหรียญ/ชุด',
+        lore: 'วิญญาณเด็กน้อยสีทองตามความเชื่อโบราณ เมื่อจับคู่ 3 ใบจะมอบ +2 เหรียญอาคมทันที (+3 ระหว่างอาคมเดือด)',
       },
       sanphraphum: {
         title: 'ศาลพระภูมิ',
@@ -1045,23 +1406,23 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       yant: {
         title: 'ผ้ายันต์',
-        danger: 'ของขลัง · มนตราปลดผนึก',
+        danger: 'พลังพิเศษ · คลื่นมนตรา',
         lore: 'ผ้ายันต์อุณาโลมสีทอง เมื่อจับคู่ครบ 3 ใบจะปล่อยคลื่นแสงศักดิ์สิทธิ์ช่วยคลายสายสิญจน์หรือเปิดหมอกมืด',
       },
       lotus: {
         title: 'ดอกบัวขาว',
-        danger: 'ของขลัง · น้ำมนต์บริสุทธิ์',
-        lore: 'ดอกบัวแสงจันทร์ที่ใช้บูชาและสงบจิตวิญญาณอาฆาต เมื่อจับคู่ครบ 3 ใบจะล้างคำสาปบนกระดานทันที',
+        danger: 'พลังพิเศษ · น้ำมนต์ล้างสาป',
+        lore: 'ดอกบัวแสงจันทร์ที่ใช้บูชาและสงบจิตวิญญาณอาฆาต เมื่อจับคู่ครบ 3 ใบจะปล่อยคลื่นมนตราคลายสายสิญจน์หรือเปิดเงามืด',
       },
       incense: {
         title: 'ธูปสามดอก',
-        danger: 'พิธีกรรม · ควันสื่อวิญญาณ',
-        lore: 'สื่อกลางเชื่อมโลกมนุษย์และโลกวิญญาณ หากควันธูปลอยย้อนทิศ แปลว่ามีบางสิ่งกำลังยืนอยู่ใกล้คุณ',
+        danger: 'พลังพิเศษ · แช่คำสาป 4.5 วิ',
+        lore: 'สื่อกลางเชื่อมโลกมนุษย์และโลกวิญญาณ เมื่อจับคู่ 3 ใบจะหยุดเวลานับถอยหลังของไพ่ต้องสาปทุกใบชั่วคราว 4.5 วินาที',
       },
       lantern: {
         title: 'โคมวิญญาณ',
-        danger: 'ของขลัง · แสงนำทาง',
-        lore: 'โคมเพลิงสีฟ้าครามที่ส่องสว่างท่ามกลางศาลร้าง ปกป้องผู้ปราบผีไม่ให้หลงทางในเงามืด',
+        danger: 'พลังพิเศษ · คอมโบ +1.5 วิ & ส่องเงา',
+        lore: 'โคมเพลิงสีฟ้าครามที่ส่องสว่างท่ามกลางศาลร้าง เมื่อจับคู่ 3 ใบจะต่อเวลาคอมโบ +1.5 วิ และส่องเห็นไพ่ใต้เงามืด 2.5 วิ',
       },
       mirror: {
         title: 'กระจกต้องสาป',
@@ -1070,8 +1431,8 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       kris: {
         title: 'มีดหมอ',
-        danger: 'ศาสตราวุธ · ปราบมาร',
-        lore: 'มีดอาคมลงอักขระโบราณ ใช้ตัดสายใยอาถรรพ์และขับไล่ภูตผีที่ดื้อรั้น',
+        danger: 'พลังพิเศษ · สลายมายา / ลดเกจบอส 35%',
+        lore: 'มีดอาคมลงอักขระโบราณ เมื่อจับคู่ 3 ใบจะทำลายภาพลวงตา 1 ใบทันที หรือผลักเกจโจมตีของบอสถอยหลัง 35%',
       },
       betel: {
         title: 'หมากพลู',

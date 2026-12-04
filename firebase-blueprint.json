@@ -97,6 +97,18 @@
           "type": "integer",
           "description": "Fastest clear duration in milliseconds for dailyBestDate."
         },
+        "equippedAmulets": {
+          "type": "array",
+          "description": "Up to 2 equipped Thai Amulet identifiers granting passive ritual perks."
+        },
+        "unlockedAmulets": {
+          "type": "array",
+          "description": "List of unlocked Thai Amulet identifiers earned via milestones or Spirit Coins."
+        },
+        "tutorialCompleted": {
+          "type": "boolean",
+          "description": "Whether the player has completed or dismissed the one-time interactive tutorial."
+        },
         "musicEnabled": {
           "type": "boolean",
           "description": "Ambient music preference."

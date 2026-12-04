@@ -27,7 +27,10 @@ interface BoardTileItemProps {
   isHiddenShadow: boolean;
   isCursedActive: boolean;
   cursedSec: number;
+  cursedPaused: boolean;
   isMirageActive: boolean;
+  lanternPeekActive: boolean;
+  mirrorWardActive: boolean;
   isUnbinding: boolean;
   isRevealing: boolean;
   isShroudedFlash: boolean;
@@ -54,7 +57,10 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
     isHiddenShadow,
     isCursedActive,
     cursedSec,
+    cursedPaused,
     isMirageActive,
+    lanternPeekActive,
+    mirrorWardActive,
     isUnbinding,
     isRevealing,
     isShroudedFlash,
@@ -145,7 +151,14 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
       >
         <div className="w-full h-full p-[2px] flex items-center justify-center relative overflow-hidden rounded-[12px]">
           {isHiddenShadow ? (
-            <ShadowSpiritFace className="w-full h-full rounded-[10px]" />
+            lanternPeekActive ? (
+              <>
+                <TileIcon type={displayType} className="w-full h-full rounded-[10px] opacity-80" />
+                <div className="pointer-events-none absolute inset-0 rounded-[10px] bg-cyan-950/40 border border-cyan-300/75" />
+              </>
+            ) : (
+              <ShadowSpiritFace className="w-full h-full rounded-[10px]" />
+            )
           ) : (
             <TileIcon type={displayType} className="w-full h-full rounded-[10px]" />
           )}
@@ -159,20 +172,31 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
 
           {/* Cursed Tile Countdown Badge */}
           {isCursedActive && (
-            <span className="pointer-events-none absolute top-0.5 right-0.5 px-1.5 rounded-md bg-rose-500 text-[9px] font-mono font-extrabold text-white leading-tight">
-              {cursedSec}
+            <span
+              className={`pointer-events-none absolute top-0.5 right-0.5 px-1.5 rounded-md text-[9px] font-mono font-extrabold text-white leading-tight ${
+                cursedPaused ? 'bg-cyan-500 ring-1 ring-cyan-200' : 'bg-rose-500'
+              }`}
+            >
+              {cursedPaused ? `❄${cursedSec}` : cursedSec}
             </span>
           )}
 
           {/* Mirage Cracked-Mirror Overlay (cached SVG texture) */}
           {isMirageActive && (
-            <img
-              src={MIRAGE_CRACK_OVERLAY_URI}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              className="pointer-events-none absolute inset-0 w-full h-full"
-            />
+            <>
+              <img
+                src={MIRAGE_CRACK_OVERLAY_URI}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="pointer-events-none absolute inset-0 w-full h-full"
+              />
+              {mirrorWardActive && (
+                <span className="pointer-events-none absolute top-0.5 left-0.5 px-1 rounded bg-purple-600/90 border border-amber-300/80 text-[8px] font-black text-amber-200 leading-tight">
+                  !
+                </span>
+              )}
+            </>
           )}
 
           {/* Sai Sin Sacred White Ribbon & Charm Knot Overlay (cached SVG texture) */}
@@ -218,6 +242,9 @@ interface GameBoardProps {
   shroudedFlashIds: Set<string>;
   swappedFlashIds: Set<string>;
   incomingFlashIds?: Set<string>;
+  lanternPeekActive?: boolean;
+  cursedPaused?: boolean;
+  mirrorWardActive?: boolean;
   shadowTitle: string;
   tileLabels: Record<TileType, string>;
   onTapTileId: (tileId: string) => void;
@@ -239,6 +266,9 @@ export const GameBoard: React.FC<GameBoardProps> = React.memo(
     shroudedFlashIds,
     swappedFlashIds,
     incomingFlashIds,
+    lanternPeekActive = false,
+    cursedPaused = false,
+    mirrorWardActive = false,
     shadowTitle,
     tileLabels,
     onTapTileId,
@@ -276,7 +306,10 @@ export const GameBoard: React.FC<GameBoardProps> = React.memo(
               isHiddenShadow={isHiddenShadow}
               isCursedActive={isCursedActive}
               cursedSec={cursedSec}
+              cursedPaused={cursedPaused}
               isMirageActive={isMirageActive}
+              lanternPeekActive={lanternPeekActive}
+              mirrorWardActive={mirrorWardActive}
               isUnbinding={unboundFlashIds.size > 0 && unboundFlashIds.has(tile.id)}
               isRevealing={revealedFlashIds.size > 0 && revealedFlashIds.has(tile.id)}
               isShroudedFlash={shroudedFlashIds.size > 0 && shroudedFlashIds.has(tile.id)}

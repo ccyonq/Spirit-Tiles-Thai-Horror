@@ -23,6 +23,7 @@ import {
   Infinity as InfinityIcon,
   Package,
   Store,
+  Sparkles,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -44,8 +45,11 @@ import {
   type Lang,
 } from './i18n';
 import {
+  ALL_AMULET_IDS,
+  AMULET_SPECS,
   ENDLESS_COUNTDOWN_SEC,
   ENDLESS_WAVE_BONUS_SEC,
+  MAX_EQUIPPED_AMULETS,
   MAX_HEARTS,
   MAX_TRAY_SLOTS,
   applyHolySealBonus,
@@ -57,20 +61,27 @@ import {
   findTrayMatchIndices,
   generateDailyShrineLevel,
   generateEndlessWave,
+  generatePracticeBossLevel,
   generateSolvableLevel,
   getBossEntryCost,
   getEndlessWaveClearBonus,
   getSortedTrayInsertIndex,
   getTodayDateKey,
+  isAmuletMilestoneMet,
   isTileCovered,
   isTilePlayable,
+  rollEndlessBlessingChoices,
   rollEndlessLoot,
   rollStageLoot,
+  shatterAllMirageTiles,
+  shatterOneMirageTile,
   shroudUncoveredTiles,
   shuffleBoardTiles,
   swapUncoveredTiles,
   updateBoardAfterRemoval,
+  type AmuletId,
   type BoardTile,
+  type EndlessBlessingId,
   type GeneratedLevel,
   type InventoryItemId,
   type TrayTile,
@@ -122,6 +133,8 @@ import {
 import { HorrorMistAtmosphere } from './components/HorrorMistAtmosphere';
 import { GameBoard } from './components/GameBoard';
 import { MatchFxOverlay, type FlyingTileAnim, type MatchFxHandle } from './components/MatchFxOverlay';
+import { TutorialOverlay } from './components/TutorialOverlay';
+import { EndlessBlessingModal } from './components/EndlessBlessingModal';
 
 const SpiritMarket = lazy(() =>
   import('./components/SpiritMarket').then((m) => ({ default: m.SpiritMarket }))
@@ -192,6 +205,9 @@ export default function App() {
 
   // === Portrait Screens Navigation & Market State ===
   const [insufficientCoinsCost, setInsufficientCoinsCost] = useState<number>(0);
+  const [shortageBossLevel, setShortageBossLevel] = useState<number>(0);
+  const [showTutorial, setShowTutorial] = useState<boolean>(false);
+  const [compendiumInitialTab, setCompendiumInitialTab] = useState<'bestiary' | 'amulets'>('bestiary');
   const [heartNowMs, setHeartNowMs] = useState<number>(() => Date.now());
 
   const [marketListings, setMarketListings] = useState<MarketListing[]>([]);
@@ -345,8 +361,14 @@ export default function App() {
   const [mechanicBanner, setMechanicBanner] = useState<'saiSin' | 'shadow' | 'cursed' | 'boss' | null>(null);
   const [bossFreezeRemainingMs, setBossFreezeRemainingMs] = useState<number>(0);
   const [bossEnragedPhase, setBossEnragedPhase] = useState<number>(0);
+  const [bossCurseWarning, setBossCurseWarning] = useState<boolean>(false);
   const [freezeSnapKey, setFreezeSnapKey] = useState<number>(0);
   const [timeGainPopups, setTimeGainPopups] = useState<TimeGainPopup[]>([]);
+  const [cursedPaused, setCursedPaused] = useState<boolean>(false);
+  const [lanternPeekActive, setLanternPeekActive] = useState<boolean>(false);
+  const [freePocketAvailable, setFreePocketAvailable] = useState<boolean>(false);
+  const [lastBossRefundCoins, setLastBossRefundCoins] = useState<number>(0);
+  const [lastDailyHeartRestored, setLastDailyHeartRestored] = useState<boolean>(false);
 
   // Endless Mode Survival State (whole-second quantized during play to avoid 12.5Hz root re-renders)
   const [endlessSurvivedMs, setEndlessSurvivedMs] = useState<number>(0);
@@ -355,10 +377,16 @@ export default function App() {
   const [endlessFinalGold, setEndlessFinalGold] = useState<number>(0);
   const [endlessEndReason, setEndlessEndReason] = useState<'tray' | 'timeout'>('timeout');
   const [endlessDroppedLoot, setEndlessDroppedLoot] = useState<InventoryItemId[]>([]);
+  const [endlessBlessings, setEndlessBlessings] = useState<EndlessBlessingId[]>([]);
+  const [pendingBlessingChoices, setPendingBlessingChoices] = useState<EndlessBlessingId[] | null>(
+    null
+  );
+  const [pendingBlessingWave, setPendingBlessingWave] = useState<number>(0);
 
   // Refs for geometry, direct-DOM timer bar, isolated FX overlay & race-free interval access
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const timerBarFillRef = useRef<HTMLDivElement | null>(null);
+  const bossCurseBarRef = useRef<HTMLDivElement | null>(null);
   const fxRef = useRef<MatchFxHandle | null>(null);
   const tileDomRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const traySlotRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -380,9 +408,15 @@ export default function App() {
   const bossFreezeDisplayDeciRef = useRef<number>(0);
   const bossDrainAudioAccumRef = useRef<number>(0);
   const bossAttackAccumRef = useRef<number>(0);
+  const bossCurseWarnRef = useRef<boolean>(false);
   const krasueRoamAccumRef = useRef<number>(0);
   const heartbeatAccumRef = useRef<number>(0);
   const feverRemainingRef = useRef<number>(0);
+  const cursedPauseRemainingRef = useRef<number>(0);
+  const lanternPeekRemainingRef = useRef<number>(0);
+  const stageKumanCoinsRef = useRef<number>(0);
+  const freePocketChargesRef = useRef<number>(0);
+  const stageMaxTimeMsRef = useRef<number>(levelData.config.timeLimitSec * 1000);
   const bossEnragedPhaseRef = useRef<number>(0);
   const cursedMsMapRef = useRef<Map<string, number>>(new Map());
 
@@ -392,6 +426,10 @@ export default function App() {
   const endlessWavesClearedRef = useRef<number>(0);
   const endlessDroppedLootRef = useRef<InventoryItemId[]>([]);
   const endlessEndedRef = useRef<boolean>(false);
+  const endlessBlessingsRef = useRef<EndlessBlessingId[]>([]);
+  endlessBlessingsRef.current = endlessBlessings;
+  const endlessMatchCountRef = useRef<number>(0);
+  const endlessMaxTimeMsRef = useRef<number>(ENDLESS_COUNTDOWN_SEC * 1000);
 
   const initialTileCountRef = useRef<number>(levelData.tiles.length);
   const levelStartTimeMsRef = useRef<number>(Date.now());
@@ -821,7 +859,106 @@ export default function App() {
     [commitProgress]
   );
 
-  // === Initialize Level (Campaign or Daily Shrine) ===
+  // === Equippable Thai Amulets & Onboarding Tutorial Handlers ===
+  const equippedAmuletSet = useMemo(
+    () => new Set<AmuletId>(progress.equippedAmulets || []),
+    [progress.equippedAmulets]
+  );
+
+  const openCompendiumTab = useCallback(
+    (tab: 'bestiary' | 'amulets') => {
+      setCompendiumInitialTab(tab);
+      pushScreen('COMPENDIUM');
+    },
+    [pushScreen]
+  );
+
+  const handleToggleEquipAmulet = useCallback(
+    (id: AmuletId) => {
+      audioEngine.unlock();
+      const prev = progressRef.current;
+      const isUnlocked =
+        (prev.unlockedAmulets || []).includes(id) || isAmuletMilestoneMet(id, prev.banishedCounts);
+      if (!isUnlocked) {
+        audioEngine.playBlockedTap();
+        return;
+      }
+      const currentEquipped = prev.equippedAmulets || [];
+      if (currentEquipped.includes(id)) {
+        audioEngine.playTileTap();
+        commitProgress((p) => ({
+          ...p,
+          equippedAmulets: (p.equippedAmulets || []).filter((item) => item !== id),
+        }));
+      } else {
+        if (currentEquipped.length >= MAX_EQUIPPED_AMULETS) {
+          audioEngine.playBlockedTap();
+          triggerHaptic('danger');
+          showStatusToast(i18n[langRef.current].amuletMaxEquippedToast, 2600);
+          return;
+        }
+        audioEngine.playHolyBlessing();
+        triggerHaptic('unlock');
+        commitProgress((p) => {
+          const nextUnlocked = new Set<AmuletId>(p.unlockedAmulets || []);
+          nextUnlocked.add(id);
+          return {
+            ...p,
+            unlockedAmulets: Array.from(nextUnlocked),
+            equippedAmulets: [...(p.equippedAmulets || []), id].slice(0, MAX_EQUIPPED_AMULETS),
+          };
+        });
+      }
+    },
+    [commitProgress, showStatusToast]
+  );
+
+  const handleUnlockAmuletWithCoins = useCallback(
+    (id: AmuletId) => {
+      audioEngine.unlock();
+      const prev = progressRef.current;
+      const alreadyUnlocked =
+        (prev.unlockedAmulets || []).includes(id) || isAmuletMilestoneMet(id, prev.banishedCounts);
+      if (alreadyUnlocked) return;
+      const cost = AMULET_SPECS[id].coinCost;
+      if (prev.spiritCoins < cost) {
+        audioEngine.playBlockedTap();
+        triggerHaptic('danger');
+        return;
+      }
+      audioEngine.playChestClaim();
+      triggerHaptic('unlock');
+      commitProgress((p) => {
+        const nextUnlocked = Array.from(new Set<AmuletId>([...(p.unlockedAmulets || []), id]));
+        const curEquipped = p.equippedAmulets || [];
+        const nextEquipped =
+          curEquipped.length < MAX_EQUIPPED_AMULETS && !curEquipped.includes(id)
+            ? [...curEquipped, id]
+            : curEquipped;
+        return {
+          ...p,
+          spiritCoins: Math.max(0, p.spiritCoins - cost),
+          unlockedAmulets: nextUnlocked,
+          equippedAmulets: nextEquipped,
+        };
+      });
+      const name = i18n[langRef.current].amulets[id].name;
+      showStatusToast(i18n[langRef.current].amuletUnlockedToast.replace('{name}', name), 2800);
+    },
+    [commitProgress, showStatusToast]
+  );
+
+  const handleCompleteTutorial = useCallback(() => {
+    setShowTutorial(false);
+    if (!progressRef.current.tutorialCompleted) {
+      commitProgress((prev) => ({
+        ...prev,
+        tutorialCompleted: true,
+      }));
+    }
+  }, [commitProgress]);
+
+  // === Initialize Level (Campaign, Practice Boss, Daily Shrine, or Endless Wave 1) ===
   const initGeneratedLevel = useCallback((generated: GeneratedLevel) => {
     audioEngine.unlock();
     if (matchTimerRef.current !== null) {
@@ -854,16 +991,22 @@ export default function App() {
     }
     setIsSwirling(false);
 
+    const eq = new Set<AmuletId>(progressRef.current.equippedAmulets || []);
+    let initialTiles = generated.tiles;
+    if (eq.has('mirrorWard')) {
+      initialTiles = shatterOneMirageTile(initialTiles).tiles;
+    }
+
     matchingInProgressRef.current = false;
     heartLostThisAttemptRef.current = false;
-    initialTileCountRef.current = generated.tiles.length;
+    initialTileCountRef.current = initialTiles.length;
     levelStartTimeMsRef.current = Date.now();
     powerUpsUsedRef.current = 0;
 
     setLevelData(generated);
-    setBoardTiles(generated.tiles);
+    setBoardTiles(initialTiles);
     cursedMsMapRef.current.clear();
-    for (const tile of generated.tiles) {
+    for (const tile of initialTiles) {
       if (tile.cursed) cursedMsMapRef.current.set(tile.id, tile.cursedMs);
     }
     setTray([]);
@@ -882,6 +1025,16 @@ export default function App() {
     setMaxCombo(1);
     setFeverActive(false);
     feverRemainingRef.current = 0;
+    cursedPauseRemainingRef.current = 0;
+    setCursedPaused(false);
+    lanternPeekRemainingRef.current = 0;
+    setLanternPeekActive(false);
+    stageKumanCoinsRef.current = 0;
+    const freePockets = eq.has('spiritPouch') ? 1 : 0;
+    freePocketChargesRef.current = freePockets;
+    setFreePocketAvailable(freePockets > 0);
+    setLastBossRefundCoins(0);
+    setLastDailyHeartRestored(false);
     setJumpscareFlash(null);
     setEventToast(null);
     setGameOverReason('tray');
@@ -895,30 +1048,44 @@ export default function App() {
     setEndlessFinalGold(0);
     setEndlessEndReason('timeout');
     setEndlessDroppedLoot([]);
+    setEndlessBlessings([]);
+    endlessBlessingsRef.current = [];
+    setPendingBlessingChoices(null);
+    setPendingBlessingWave(0);
     endlessSurvivedMsRef.current = 0;
     endlessSurvivedSecRef.current = 0;
     endlessWaveBonusGoldRef.current = 0;
     endlessWavesClearedRef.current = 0;
     endlessDroppedLootRef.current = [];
     endlessEndedRef.current = false;
-    const initTimeMs = generated.config.timeLimitSec * 1000;
+    endlessMatchCountRef.current = 0;
+    endlessMaxTimeMsRef.current = ENDLESS_COUNTDOWN_SEC * 1000;
+
+    const candleBonusMs = !generated.config.isEndless && eq.has('candleRelic') ? 5000 : 0;
+    const initTimeMs = generated.config.timeLimitSec * 1000 + candleBonusMs;
+    stageMaxTimeMsRef.current = initTimeMs;
     timeRemainingRef.current = initTimeMs;
     setTimeRemainingMs(initTimeMs);
-    lastTimerDisplayBucketRef.current = generated.config.timeLimitSec * 10;
+    lastTimerDisplayBucketRef.current = Math.ceil(initTimeMs / 100);
     if (timerBarFillRef.current) {
       timerBarFillRef.current.style.transform = 'scaleX(1)';
+    }
+    if (bossCurseBarRef.current) {
+      bossCurseBarRef.current.style.transform = 'scaleX(0)';
     }
     bossFreezeRef.current = 0;
     bossFreezeDisplayDeciRef.current = 0;
     bossDrainAudioAccumRef.current = generated.config.isBoss ? -1100 : 0;
     bossAttackAccumRef.current = 0;
+    bossCurseWarnRef.current = false;
+    setBossCurseWarning(false);
     krasueRoamAccumRef.current = 0;
     heartbeatAccumRef.current = 0;
     bossEnragedPhaseRef.current = 0;
     setBossFreezeRemainingMs(0);
     setBossEnragedPhase(0);
     setFreezeSnapKey(0);
-    lastWholeSecRef.current = generated.config.timeLimitSec;
+    lastWholeSecRef.current = Math.ceil(initTimeMs / 1000);
     warningPlayedRef.current = false;
     comboCountRef.current = 0;
     comboRemainingRef.current = 0;
@@ -969,6 +1136,13 @@ export default function App() {
     [initGeneratedLevel]
   );
 
+  const startPracticeBoss = useCallback(
+    (lvl: number) => {
+      initGeneratedLevel(generatePracticeBossLevel(lvl));
+    },
+    [initGeneratedLevel]
+  );
+
   const startDailyShrine = useCallback(() => {
     initGeneratedLevel(generateDailyShrineLevel(getTodayDateKey()));
   }, [initGeneratedLevel]);
@@ -991,6 +1165,7 @@ export default function App() {
       const hasUpdate = await checkForUpdate();
       if (hasUpdate) return;
 
+      const bossCost = getBossEntryCost(lvl);
       const currentHearts = computeHeartState(
         progressRef.current.hearts,
         progressRef.current.heartsUpdatedAtMs,
@@ -999,16 +1174,17 @@ export default function App() {
       if (currentHearts.hearts <= 0) {
         audioEngine.playBlockedTap();
         triggerHaptic('danger');
+        setShortageBossLevel(bossCost > 0 ? lvl : 0);
         pushScreen('OUT_OF_HEARTS');
         return;
       }
 
-      const bossCost = getBossEntryCost(lvl);
       if (bossCost > 0) {
         if (progressRef.current.spiritCoins < bossCost) {
           audioEngine.playBlockedTap();
           triggerHaptic('danger');
           setInsufficientCoinsCost(bossCost);
+          setShortageBossLevel(lvl);
           pushScreen('INSUFFICIENT_COINS');
           return;
         }
@@ -1036,6 +1212,7 @@ export default function App() {
     if (currentHearts.hearts <= 0) {
       audioEngine.playBlockedTap();
       triggerHaptic('danger');
+      setShortageBossLevel(0);
       pushScreen('OUT_OF_HEARTS');
       return;
     }
@@ -1053,17 +1230,25 @@ export default function App() {
   }, [checkForUpdate, startEndlessMode, updateAvailable]);
 
   // === Ritual Timer, Combo Freeze, Boss Attacks, Krasue Roam, Fever & Cursed Tile Loop ===
-  const isTimerPaused = !isAuthenticatedAndSynced || screen !== 'PLAYING';
+  const isTimerPaused =
+    !isAuthenticatedAndSynced ||
+    screen !== 'PLAYING' ||
+    pendingBlessingChoices !== null ||
+    showTutorial;
 
   useEffect(() => {
     if (isTimerPaused) return;
 
-    const totalStageMs = Math.max(1, levelData.config.timeLimitSec * 1000);
     let lastTick = performance.now();
     const intervalId = window.setInterval(() => {
       const now = performance.now();
       const dt = Math.min(250, Math.max(0, now - lastTick));
       lastTick = now;
+
+      const totalStageMs = Math.max(
+        1,
+        levelData.config.isEndless ? endlessMaxTimeMsRef.current : stageMaxTimeMsRef.current
+      );
 
       // 1. Combo Streak Countdown (drives Boss Freeze cleanly without per-tick React churn)
       let isBossFrozenByCombo = false;
@@ -1098,7 +1283,7 @@ export default function App() {
         setBossFreezeRemainingMs(0);
       }
 
-      // 2. Overdrive Fever duration (only triggers React update when Fever ends)
+      // 2. Overdrive Fever, Incense Pause & Lantern Shadow Peek durations
       if (feverRemainingRef.current > 0) {
         const nextFever = Math.max(0, feverRemainingRef.current - dt);
         feverRemainingRef.current = nextFever;
@@ -1107,11 +1292,35 @@ export default function App() {
         }
       }
 
-      // 3. Boss Freeze Shield, Drain & Periodic Boss Curses
+      if (cursedPauseRemainingRef.current > 0) {
+        const nextPause = Math.max(0, cursedPauseRemainingRef.current - dt);
+        cursedPauseRemainingRef.current = nextPause;
+        if (nextPause <= 0) {
+          setCursedPaused(false);
+        }
+      }
+
+      if (lanternPeekRemainingRef.current > 0) {
+        const nextPeek = Math.max(0, lanternPeekRemainingRef.current - dt);
+        lanternPeekRemainingRef.current = nextPeek;
+        if (nextPeek <= 0) {
+          setLanternPeekActive(false);
+        }
+      }
+
+      // 3. Boss Freeze Shield, Drain, Visible Curse Telegraph & Periodic Boss Curses
       let drainFactor = 1.0;
       if (levelData.config.isBoss) {
+        const bossKind = levelData.config.bossKind ?? 'krasue';
+        const attackInterval =
+          bossKind === 'krasue' ? 12000 : bossKind === 'phitakhon' ? 13000 : 14000;
+
         if (isBossFrozenByCombo) {
           drainFactor = 0;
+          if (bossCurseWarnRef.current) {
+            bossCurseWarnRef.current = false;
+            setBossCurseWarning(false);
+          }
         } else {
           drainFactor = levelData.config.bossDrainMultiplier;
           const drainCadenceMs = Math.max(
@@ -1124,13 +1333,27 @@ export default function App() {
             audioEngine.playBossDrainPulse(levelData.config.bossDrainMultiplier);
           }
 
-          // Boss Unique Attack Cadence
-          const bossKind = levelData.config.bossKind ?? 'krasue';
-          const attackInterval =
-            bossKind === 'krasue' ? 12000 : bossKind === 'phitakhon' ? 13000 : 14000;
+          // Boss Unique Attack Cadence + Visible Curse Meter
           bossAttackAccumRef.current += dt;
+          const curseRatio = Math.max(0, Math.min(1, bossAttackAccumRef.current / attackInterval));
+          if (bossCurseBarRef.current) {
+            bossCurseBarRef.current.style.transform = `scaleX(${curseRatio})`;
+          }
+          const imminent = curseRatio >= 0.8;
+          if (imminent !== bossCurseWarnRef.current) {
+            bossCurseWarnRef.current = imminent;
+            setBossCurseWarning(imminent);
+          }
+
           if (bossAttackAccumRef.current >= attackInterval) {
             bossAttackAccumRef.current = 0;
+            if (bossCurseBarRef.current) {
+              bossCurseBarRef.current.style.transform = 'scaleX(0)';
+            }
+            if (bossCurseWarnRef.current) {
+              bossCurseWarnRef.current = false;
+              setBossCurseWarning(false);
+            }
             const currentTiles = boardTilesRef.current;
             const dict = i18n[lang];
 
@@ -1211,31 +1434,33 @@ export default function App() {
         }
       }
 
-      // 4. Tick uncovered Cursed Haunting tiles (only trigger React board update when whole second changes or hits 0!)
-      const snapshot = boardTilesRef.current;
-      let needsCursedSync = false;
-      for (let i = 0; i < snapshot.length; i++) {
-        const tile = snapshot[i];
-        if (tile.cursed && tile.cursedMs > 0 && isTilePlayable(tile, snapshot)) {
-          const prevMs = cursedMsMapRef.current.get(tile.id) ?? tile.cursedMs;
-          const nextMs = Math.max(0, prevMs - dt);
-          cursedMsMapRef.current.set(tile.id, nextMs);
-          if (Math.ceil(nextMs / 1000) !== Math.ceil(tile.cursedMs / 1000) || nextMs <= 0) {
-            needsCursedSync = true;
+      // 4. Tick uncovered Cursed Haunting tiles (frozen while Incense Smoke is active!)
+      if (cursedPauseRemainingRef.current <= 0) {
+        const snapshot = boardTilesRef.current;
+        let needsCursedSync = false;
+        for (let i = 0; i < snapshot.length; i++) {
+          const tile = snapshot[i];
+          if (tile.cursed && tile.cursedMs > 0 && isTilePlayable(tile, snapshot)) {
+            const prevMs = cursedMsMapRef.current.get(tile.id) ?? tile.cursedMs;
+            const nextMs = Math.max(0, prevMs - dt);
+            cursedMsMapRef.current.set(tile.id, nextMs);
+            if (Math.ceil(nextMs / 1000) !== Math.ceil(tile.cursedMs / 1000) || nextMs <= 0) {
+              needsCursedSync = true;
+            }
           }
         }
-      }
-      if (needsCursedSync) {
-        setBoardTiles((prev) =>
-          prev.map((tile) => {
-            if (!tile.cursed) return tile;
-            const tracked = cursedMsMapRef.current.get(tile.id);
-            if (tracked !== undefined && tracked !== tile.cursedMs) {
-              return { ...tile, cursedMs: tracked };
-            }
-            return tile;
-          })
-        );
+        if (needsCursedSync) {
+          setBoardTiles((prev) =>
+            prev.map((tile) => {
+              if (!tile.cursed) return tile;
+              const tracked = cursedMsMapRef.current.get(tile.id);
+              if (tracked !== undefined && tracked !== tile.cursedMs) {
+                return { ...tile, cursedMs: tracked };
+              }
+              return tile;
+            })
+          );
+        }
       }
 
       // 5. Dynamic Horror Heartbeat Pulse when Altar is tense or Candle low
@@ -1361,16 +1586,18 @@ export default function App() {
     }
   }, [boardTiles.length, levelData.config.bossKind, levelData.config.isBoss, screen, triggerJumpscare]);
 
-  // Finish Endless Survival Run (0 Hearts lost, awards Gold + any wave-clear loot drops)
+  // Finish Endless Survival Run (0 Hearts lost, awards Gold + Golden Kuman bonus + wave loot)
   const finishEndlessRun = useCallback(
     (reason: 'tray' | 'timeout') => {
       if (endlessEndedRef.current) return;
       endlessEndedRef.current = true;
 
-      const earnedGold = calculateEndlessSurvivalGold(
+      const baseGold = calculateEndlessSurvivalGold(
         endlessSurvivedMsRef.current,
         endlessWaveBonusGoldRef.current
       );
+      const eq = new Set<AmuletId>(progressRef.current.equippedAmulets || []);
+      const earnedGold = eq.has('goldenKuman') ? Math.round(baseGold * 1.25) : baseGold;
       setEndlessFinalGold(earnedGold);
       setEndlessEndReason(reason);
 
@@ -1392,31 +1619,67 @@ export default function App() {
     [commitProgress, resetToScreen]
   );
 
+  // Unified Stage Defeat Handler (supports Practice Boss risk-free + 50% Boss coin refund!)
+  const handleStageDefeat = useCallback(
+    (reason: 'tray' | 'timeout') => {
+      const cfg = levelData.config;
+      if (cfg.isPractice) {
+        setLastBossRefundCoins(0);
+        setGameOverReason(reason);
+        resetToScreen('GAME_OVER');
+        if (reason === 'timeout') {
+          audioEngine.playTimeout();
+        } else {
+          audioEngine.playGameOver();
+        }
+        triggerHaptic('danger');
+        return;
+      }
+
+      deductHeartOnFail();
+
+      if (cfg.isBoss && !cfg.isDaily) {
+        const refund = Math.floor(getBossEntryCost(cfg.level) * 0.5);
+        setLastBossRefundCoins(refund);
+        if (refund > 0) {
+          commitProgress((prev) => ({
+            ...prev,
+            spiritCoins: Math.min(1000000, prev.spiritCoins + refund),
+          }));
+        }
+      } else {
+        setLastBossRefundCoins(0);
+      }
+
+      setGameOverReason(reason);
+      resetToScreen('GAME_OVER');
+      if (cfg.isBoss && !cfg.isDaily) {
+        audioEngine.playBossPenalty();
+      } else if (reason === 'timeout') {
+        audioEngine.playTimeout();
+      } else {
+        audioEngine.playGameOver();
+      }
+      triggerHaptic('danger');
+    },
+    [commitProgress, deductHeartOnFail, levelData.config, resetToScreen]
+  );
+
   // Trigger Timeout Game Over immediately when countdown reaches 0
   useEffect(() => {
-    if (screen !== 'PLAYING') return;
+    if (screen !== 'PLAYING' || pendingBlessingChoices !== null) return;
     if (timeRemainingMs <= 0) {
       if (levelData.config.isEndless) {
         finishEndlessRun('timeout');
         return;
       }
-      deductHeartOnFail();
-      setGameOverReason('timeout');
-      resetToScreen('GAME_OVER');
-      if (levelData.config.isBoss && !levelData.config.isDaily) {
-        audioEngine.playBossPenalty();
-      } else {
-        audioEngine.playTimeout();
-      }
-      triggerHaptic('danger');
+      handleStageDefeat('timeout');
     }
   }, [
-    deductHeartOnFail,
     finishEndlessRun,
-    levelData.config.isBoss,
-    levelData.config.isDaily,
+    handleStageDefeat,
     levelData.config.isEndless,
-    resetToScreen,
+    pendingBlessingChoices,
     screen,
     timeRemainingMs,
   ]);
@@ -1443,15 +1706,39 @@ export default function App() {
     [lang]
   );
 
-  // === Handle Level Clear (Campaign + Daily Cursed Shrine + 3 Stars + Stage Loot Drops) ===
+  // === Handle Level Clear (Campaign + Practice Boss + Daily Cursed Shrine + 3 Stars + Stage Loot) ===
   const triggerVictory = useCallback(
-    (clearedLevel: number, isBoss: boolean, isDaily: boolean, dailyKey?: string) => {
+    (
+      clearedLevel: number,
+      isBoss: boolean,
+      isDaily: boolean,
+      dailyKey?: string,
+      isPractice?: boolean
+    ) => {
       resetToScreen('VICTORY');
       audioEngine.playVictory(isBoss || isDaily);
       triggerHaptic('match');
 
       const finalRemainingMs = timeRemainingRef.current;
       setTimeRemainingMs(finalRemainingMs);
+
+      if (isPractice) {
+        setEarnedStars(3);
+        setCoinsEarned(0);
+        setDroppedLoot([]);
+        setLastDailyHeartRestored(false);
+        if (boardStageRef.current) {
+          const rect = boardStageRef.current.getBoundingClientRect();
+          spawnMatchBurst(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+            'lantern',
+            5
+          );
+        }
+        return;
+      }
+
       const stars = calculateLevelStars(
         finalRemainingMs,
         levelData.config.timeLimitSec,
@@ -1460,7 +1747,12 @@ export default function App() {
       );
       setEarnedStars(stars);
 
-      const earnedCoinReward = calculateStageCoinReward(clearedLevel, isBoss, isDaily, stars);
+      const eq = new Set<AmuletId>(progressRef.current.equippedAmulets || []);
+      const baseCoinReward =
+        calculateStageCoinReward(clearedLevel, isBoss, isDaily, stars) + stageKumanCoinsRef.current;
+      const earnedCoinReward = eq.has('goldenKuman')
+        ? Math.round(baseCoinReward * 1.25)
+        : baseCoinReward;
       setCoinsEarned(earnedCoinReward);
 
       const lootDrops = rollStageLoot(isBoss);
@@ -1501,6 +1793,8 @@ export default function App() {
         const elapsedMs = Math.max(1000, Date.now() - levelStartTimeMsRef.current);
         setClearTimeMs(elapsedMs);
         const key = dailyKey || getTodayDateKey();
+        const now = Date.now();
+        let restoredHeart = false;
 
         const nextSnapshot = commitProgress((prev) => {
           const isSameDay = prev.dailyBestDate === key;
@@ -1509,8 +1803,19 @@ export default function App() {
               ? elapsedMs
               : Math.min(prev.dailyBestTimeMs, elapsedMs);
 
+          const curHeartState = computeHeartState(prev.hearts, prev.heartsUpdatedAtMs, now);
+          let nextHearts = curHeartState.hearts;
+          let nextHeartsUpdatedAt = curHeartState.heartsUpdatedAtMs;
+          if (curHeartState.hearts < MAX_HEARTS) {
+            restoredHeart = true;
+            nextHearts = Math.min(MAX_HEARTS, curHeartState.hearts + 1);
+            nextHeartsUpdatedAt = nextHearts >= MAX_HEARTS ? now : curHeartState.heartsUpdatedAtMs;
+          }
+
           return {
             ...prev,
+            hearts: nextHearts,
+            heartsUpdatedAtMs: nextHeartsUpdatedAt,
             totalClears: prev.totalClears + 1,
             spiritCoins: Math.min(1000000, prev.spiritCoins + earnedCoinReward),
             rewindCount: Math.min(999, prev.rewindCount + addRewind),
@@ -1524,6 +1829,11 @@ export default function App() {
           };
         });
 
+        setLastDailyHeartRestored(restoredHeart);
+        if (restoredHeart) {
+          setHeartNowMs(now);
+        }
+
         const u = userRef.current;
         if (u && isFirebaseAvailable() && navigator.onLine && nextSnapshot) {
           submitDailyLeaderboardRun(u, nextSnapshot, key, elapsedMs, maxCombo, stars).catch(
@@ -1535,6 +1845,7 @@ export default function App() {
         return;
       }
 
+      setLastDailyHeartRestored(false);
       const nextLevelNum = clearedLevel + 1;
       commitProgress((prev) => {
         const levelKey = String(clearedLevel);
@@ -1571,27 +1882,87 @@ export default function App() {
   );
 
   // Helper to apply time bonus consistently across ref, direct-DOM bar, and display state
-  const applyTimeBonusMs = useCallback(
-    (bonusMs: number, maxStageSec: number) => {
-      const maxMs = maxStageSec * 1000;
-      const updated = Math.min(maxMs, timeRemainingRef.current + bonusMs);
-      timeRemainingRef.current = updated;
-      const updatedSec = Math.ceil(updated / 1000);
-      lastWholeSecRef.current = updatedSec;
-      lastTimerDisplayBucketRef.current =
-        updated <= 10000 ? Math.ceil(updated / 100) : updatedSec * 10;
-      if (updatedSec > 15) warningPlayedRef.current = false;
-      if (timerBarFillRef.current && maxMs > 0) {
-        timerBarFillRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, updated / maxMs))})`;
+  const applyTimeBonusMs = useCallback((bonusMs: number, maxMsOverride?: number) => {
+    const maxMs = maxMsOverride ?? stageMaxTimeMsRef.current;
+    const updated = Math.min(maxMs, timeRemainingRef.current + bonusMs);
+    timeRemainingRef.current = updated;
+    const updatedSec = Math.ceil(updated / 1000);
+    lastWholeSecRef.current = updatedSec;
+    lastTimerDisplayBucketRef.current =
+      updated <= 10000 ? Math.ceil(updated / 100) : updatedSec * 10;
+    if (updatedSec > 15) warningPlayedRef.current = false;
+    if (timerBarFillRef.current && maxMs > 0) {
+      timerBarFillRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, updated / maxMs))})`;
+    }
+    setTimeRemainingMs(updated);
+  }, []);
+
+  // Spawn Next Endless Wave (applying Mirror Sight blessing or Mirror Ward amulet)
+  const spawnNextEndlessWave = useCallback(
+    (nextWave: number) => {
+      const nextGenerated = generateEndlessWave(nextWave);
+      let waveTiles = nextGenerated.tiles;
+      const eq = new Set<AmuletId>(progressRef.current.equippedAmulets || []);
+      if (endlessBlessingsRef.current.includes('mirrorSight')) {
+        waveTiles = shatterAllMirageTiles(waveTiles).tiles;
+      } else if (eq.has('mirrorWard')) {
+        waveTiles = shatterOneMirageTile(waveTiles).tiles;
       }
-      setTimeRemainingMs(updated);
+
+      initialTileCountRef.current = waveTiles.length;
+      cursedMsMapRef.current.clear();
+      for (const tile of waveTiles) {
+        if (tile.cursed) cursedMsMapRef.current.set(tile.id, tile.cursedMs);
+      }
+      setLevelData(nextGenerated);
+      setBoardTiles(waveTiles);
+      setMoveHistory([]);
+
+      setIsEnteringBoard(true);
+      if (boardEnterTimerRef.current !== null) {
+        clearTimeout(boardEnterTimerRef.current);
+      }
+      boardEnterTimerRef.current = window.setTimeout(() => {
+        boardEnterTimerRef.current = null;
+        setIsEnteringBoard(false);
+      }, 320);
+
+      if (boardStageRef.current) {
+        const rect = boardStageRef.current.getBoundingClientRect();
+        spawnMatchBurst(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+          'lotus',
+          4
+        );
+      }
     },
-    []
+    [spawnMatchBurst]
+  );
+
+  const handleSelectEndlessBlessing = useCallback(
+    (blessingId: EndlessBlessingId) => {
+      const nextList = [...endlessBlessingsRef.current, blessingId];
+      endlessBlessingsRef.current = nextList;
+      setEndlessBlessings(nextList);
+
+      if (blessingId === 'candleHeal') {
+        endlessMaxTimeMsRef.current += 10000;
+        applyTimeBonusMs(10000, endlessMaxTimeMsRef.current);
+      }
+
+      audioEngine.playHolyBlessing();
+      triggerHaptic('unlock');
+      const nextWaveNum = pendingBlessingWave + 1;
+      setPendingBlessingChoices(null);
+      spawnNextEndlessWave(nextWaveNum);
+    },
+    [applyTimeBonusMs, pendingBlessingWave, spawnNextEndlessWave]
   );
 
   // === Reactive Match-3 & Loss Evaluator ===
   useEffect(() => {
-    if (screen !== 'PLAYING') return;
+    if (screen !== 'PLAYING' || pendingBlessingChoices !== null) return;
     if (matchingInProgressRef.current) return;
 
     const flyingIdLookup = new Set(flyingIds);
@@ -1607,12 +1978,24 @@ export default function App() {
       matchingInProgressRef.current = true;
       setMatchingIds(idSet);
 
+      const eq = new Set<AmuletId>(progressRef.current.equippedAmulets || []);
+      const activeBlessings = levelData.config.isEndless ? endlessBlessingsRef.current : [];
+      const comboExtendCount = activeBlessings.filter((b) => b === 'comboExtend').length;
+      const matchTimeCount = activeBlessings.filter((b) => b === 'matchTime').length;
+      const hasAutoSnap = activeBlessings.includes('autoSnap');
+      const hasDoubleGold = activeBlessings.includes('doubleGold');
+      const effectiveComboWindowMs =
+        COMBO_WINDOW_MS + (eq.has('takrutSpeed') ? 1200 : 0) + comboExtendCount * 1500;
+      const stageMaxMs = levelData.config.isEndless
+        ? endlessMaxTimeMsRef.current
+        : stageMaxTimeMsRef.current;
+
       if (comboRemainingRef.current > 0) {
         comboCountRef.current += 1;
       } else {
         comboCountRef.current = 1;
       }
-      comboRemainingRef.current = COMBO_WINDOW_MS;
+      comboRemainingRef.current = effectiveComboWindowMs;
       const comboNum = comboCountRef.current;
 
       setActiveCombo(comboNum);
@@ -1622,29 +2005,53 @@ export default function App() {
       audioEngine.playMatchCombo(comboNum);
       triggerHaptic('match');
 
-      // Record banished spirit count in Compendium (debounced cloud write so rapid combos never trigger Firestore echo stalls)
+      // Record banished spirit count in Compendium & auto-unlock milestone Amulets
       const matchedType = match.type;
+      const newlyUnlockedAmulets: AmuletId[] = [];
       commitProgress(
-        (prev) => ({
-          ...prev,
-          banishedCounts: {
+        (prev) => {
+          const nextBanished = {
             ...prev.banishedCounts,
             [matchedType]: Math.min(1000000, (prev.banishedCounts[matchedType] ?? 0) + 1),
-          },
-        }),
+          };
+          const currentUnlocked = new Set<AmuletId>(prev.unlockedAmulets || []);
+          let unlockedChanged = false;
+          for (const aid of ALL_AMULET_IDS) {
+            if (!currentUnlocked.has(aid) && isAmuletMilestoneMet(aid, nextBanished)) {
+              currentUnlocked.add(aid);
+              newlyUnlockedAmulets.push(aid);
+              unlockedChanged = true;
+            }
+          }
+          return {
+            ...prev,
+            banishedCounts: nextBanished,
+            unlockedAmulets: unlockedChanged ? Array.from(currentUnlocked) : prev.unlockedAmulets,
+          };
+        },
         { debounceMs: 2500 }
       );
+      if (newlyUnlockedAmulets.length > 0) {
+        const firstName = i18n[lang].amulets[newlyUnlockedAmulets[0]].name;
+        showStatusToast(i18n[lang].amuletUnlockedToast.replace('{name}', firstName), 3200);
+      }
 
-      // Holy Water / Monastic Seal Bonus when matching White Lotus or Sacred Yant
+      // === Signature Spirit Tile Powers ===
+      let workingBoard = boardTilesRef.current;
+      let boardMutated = false;
+
       if (matchedType === 'lotus' || matchedType === 'yant') {
+        const unbindCount = eq.has('monkRosary') ? 2 : 1;
+        const revealCount = eq.has('monkRosary') ? 3 : 2;
         const { tiles: blessedBoard, unboundIds, revealedIds } = applyHolySealBonus(
-          boardTilesRef.current,
-          1,
-          2
+          workingBoard,
+          unbindCount,
+          revealCount
         );
         audioEngine.playHolyBlessing();
         if (unboundIds.length > 0 || revealedIds.length > 0) {
-          setBoardTiles(blessedBoard);
+          workingBoard = blessedBoard;
+          boardMutated = true;
           if (unboundIds.length > 0) {
             setUnboundFlashIds(new Set(unboundIds));
             window.setTimeout(() => setUnboundFlashIds(EMPTY_ID_SET), 360);
@@ -1655,11 +2062,85 @@ export default function App() {
           }
           showEventToast(i18n[lang].holySealToast);
         }
+      } else if (matchedType === 'incense') {
+        cursedPauseRemainingRef.current = 4500;
+        setCursedPaused(true);
+        audioEngine.playHolyBlessing();
+        showEventToast(i18n[lang].powerIncenseToast, 2200);
+      } else if (matchedType === 'lantern') {
+        comboRemainingRef.current = Math.min(
+          effectiveComboWindowMs + 1500,
+          comboRemainingRef.current + 1500
+        );
+        lanternPeekRemainingRef.current = 2500;
+        setLanternPeekActive(true);
+        audioEngine.playShadowReveal();
+        showEventToast(i18n[lang].powerLanternToast, 2200);
+      } else if (matchedType === 'kris') {
+        const mirageRes = shatterOneMirageTile(workingBoard);
+        if (mirageRes.shatteredId) {
+          workingBoard = mirageRes.tiles;
+          boardMutated = true;
+          setRevealedFlashIds(new Set([mirageRes.shatteredId]));
+          window.setTimeout(() => setRevealedFlashIds(EMPTY_ID_SET), 340);
+          audioEngine.playMirageShatter();
+          showEventToast(i18n[lang].powerKrisMirageToast, 2100);
+        } else if (levelData.config.isBoss) {
+          const bKind = levelData.config.bossKind ?? 'krasue';
+          const atkInterval = bKind === 'krasue' ? 12000 : bKind === 'phitakhon' ? 13000 : 14000;
+          bossAttackAccumRef.current = Math.max(
+            0,
+            bossAttackAccumRef.current - atkInterval * 0.35
+          );
+          const nextRatio = Math.max(0, Math.min(1, bossAttackAccumRef.current / atkInterval));
+          if (bossCurseBarRef.current) {
+            bossCurseBarRef.current.style.transform = `scaleX(${nextRatio})`;
+          }
+          if (nextRatio < 0.8 && bossCurseWarnRef.current) {
+            bossCurseWarnRef.current = false;
+            setBossCurseWarning(false);
+          }
+          audioEngine.playBossFreeze();
+          showEventToast(i18n[lang].powerKrisBossToast, 2100);
+        }
+      } else if (matchedType === 'kuman') {
+        const baseCoins = feverRemainingRef.current > 0 ? 3 : 2;
+        const coinGain = levelData.config.isEndless && hasDoubleGold ? baseCoins * 2 : baseCoins;
+        stageKumanCoinsRef.current += coinGain;
+        if (levelData.config.isEndless) {
+          endlessWaveBonusGoldRef.current += coinGain;
+          setEndlessWaveBonusGold(endlessWaveBonusGoldRef.current);
+        }
+        audioEngine.playMarketTrade();
+        showEventToast(i18n[lang].powerKumanToast.replace('{coins}', String(coinGain)), 1900);
+      }
+
+      // Endless Blessings: +0.6s per match & Auto-Snap Sai Sin/Shadow every 2nd match
+      if (levelData.config.isEndless && matchTimeCount > 0) {
+        applyTimeBonusMs(matchTimeCount * 600, stageMaxMs);
+      }
+      if (levelData.config.isEndless && hasAutoSnap) {
+        endlessMatchCountRef.current += 1;
+        if (endlessMatchCountRef.current % 2 === 0) {
+          const snapRes = applyHolySealBonus(workingBoard, 1, 1);
+          if (snapRes.unboundIds.length > 0 || snapRes.revealedIds.length > 0) {
+            workingBoard = snapRes.tiles;
+            boardMutated = true;
+            if (snapRes.unboundIds.length > 0) {
+              setUnboundFlashIds(new Set(snapRes.unboundIds));
+              window.setTimeout(() => setUnboundFlashIds(EMPTY_ID_SET), 340);
+            }
+            if (snapRes.revealedIds.length > 0) {
+              setRevealedFlashIds(new Set(snapRes.revealedIds));
+              window.setTimeout(() => setRevealedFlashIds(EMPTY_ID_SET), 340);
+            }
+          }
+        }
       }
 
       // Every 3 combos (x3, x6, x9...) restores +3s to the stage timer
       if (comboNum % 3 === 0) {
-        applyTimeBonusMs(3000, levelData.config.timeLimitSec);
+        applyTimeBonusMs(3000, stageMaxMs);
         const popupId = `tg_c3_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         setTimeGainPopups((prev) => [...prev, { id: popupId, text: '+3s' }]);
         window.setTimeout(() => {
@@ -1681,7 +2162,7 @@ export default function App() {
         }
 
         if (!levelData.config.isBoss) {
-          applyTimeBonusMs(1000, levelData.config.timeLimitSec);
+          applyTimeBonusMs(1000, stageMaxMs);
           const popupId = `tg_f_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
           setTimeGainPopups((prev) => [...prev, { id: popupId, text: '+1.0s' }]);
           window.setTimeout(() => {
@@ -1691,22 +2172,27 @@ export default function App() {
 
           // Fever also snaps 1 bound thread
           const { tiles: feverBoard, unboundIds: feverUnbound } = applyHolySealBonus(
-            boardTilesRef.current,
+            workingBoard,
             1,
             0
           );
           if (feverUnbound.length > 0) {
-            setBoardTiles(feverBoard);
+            workingBoard = feverBoard;
+            boardMutated = true;
             setUnboundFlashIds(new Set(feverUnbound));
             window.setTimeout(() => setUnboundFlashIds(EMPTY_ID_SET), 360);
           }
         }
       }
 
+      if (boardMutated) {
+        setBoardTiles(workingBoard);
+      }
+
       // Boss Stage Counter-Mechanics: restore time on Match-3, freeze Boss drain at x8+
       if (levelData.config.isBoss && levelData.config.matchTimeBonusSec > 0) {
         const bonusSec = levelData.config.matchTimeBonusSec;
-        applyTimeBonusMs(Math.round(bonusSec * 1000), levelData.config.timeLimitSec);
+        applyTimeBonusMs(Math.round(bonusSec * 1000), stageMaxMs);
 
         const popupId = `tg_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         setTimeGainPopups((prev) => [...prev, { id: popupId, text: `+${bonusSec.toFixed(1)}s` }]);
@@ -1718,9 +2204,9 @@ export default function App() {
 
         if (comboNum > 7) {
           const wasFrozen = bossFreezeRef.current > 0;
-          bossFreezeRef.current = COMBO_WINDOW_MS;
-          bossFreezeDisplayDeciRef.current = Math.ceil(COMBO_WINDOW_MS / 100);
-          setBossFreezeRemainingMs(COMBO_WINDOW_MS);
+          bossFreezeRef.current = effectiveComboWindowMs;
+          bossFreezeDisplayDeciRef.current = Math.ceil(effectiveComboWindowMs / 100);
+          setBossFreezeRemainingMs(effectiveComboWindowMs);
           if (!wasFrozen) {
             setFreezeSnapKey((k) => k + 1);
             audioEngine.playBossFreeze();
@@ -1757,7 +2243,8 @@ export default function App() {
       if (levelData.config.isEndless) {
         const clearedWave = levelData.config.endlessWave ?? levelData.config.level;
         const nextWave = clearedWave + 1;
-        const waveGold = getEndlessWaveClearBonus(clearedWave);
+        const hasDoubleGold = endlessBlessingsRef.current.includes('doubleGold');
+        const waveGold = getEndlessWaveClearBonus(clearedWave) * (hasDoubleGold ? 2 : 1);
         const waveDrops = rollEndlessLoot();
 
         endlessWavesClearedRef.current += 1;
@@ -1795,7 +2282,7 @@ export default function App() {
           }));
         }
 
-        applyTimeBonusMs(ENDLESS_WAVE_BONUS_SEC * 1000, ENDLESS_COUNTDOWN_SEC);
+        applyTimeBonusMs(ENDLESS_WAVE_BONUS_SEC * 1000, endlessMaxTimeMsRef.current);
 
         const popupId = `tg_ew_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         setTimeGainPopups((prev) => [
@@ -1805,35 +2292,6 @@ export default function App() {
         window.setTimeout(() => {
           setTimeGainPopups((prev) => prev.filter((p) => p.id !== popupId));
         }, 1050);
-
-        const nextGenerated = generateEndlessWave(nextWave);
-        initialTileCountRef.current = nextGenerated.tiles.length;
-        cursedMsMapRef.current.clear();
-        for (const tile of nextGenerated.tiles) {
-          if (tile.cursed) cursedMsMapRef.current.set(tile.id, tile.cursedMs);
-        }
-        setLevelData(nextGenerated);
-        setBoardTiles(nextGenerated.tiles);
-        setMoveHistory([]);
-
-        setIsEnteringBoard(true);
-        if (boardEnterTimerRef.current !== null) {
-          clearTimeout(boardEnterTimerRef.current);
-        }
-        boardEnterTimerRef.current = window.setTimeout(() => {
-          boardEnterTimerRef.current = null;
-          setIsEnteringBoard(false);
-        }, 320);
-
-        if (boardStageRef.current) {
-          const rect = boardStageRef.current.getBoundingClientRect();
-          spawnMatchBurst(
-            rect.left + rect.width / 2,
-            rect.top + rect.height / 2,
-            'lotus',
-            4
-          );
-        }
 
         audioEngine.playHolyBlessing();
         audioEngine.playTimeGain();
@@ -1847,6 +2305,15 @@ export default function App() {
             ? ` · +${waveDrops.map((id) => i18n[lang].items[id].name).join(', ')}`
             : '';
         showEventToast(`${baseWaveToast}${lootSuffix}`, waveDrops.length > 0 ? 3000 : 2400);
+
+        // Every 2 cleared waves (Wave 2, 4, 6...), pause and draft 1 of 3 Shrine Blessings!
+        if (clearedWave % 2 === 0) {
+          const choices = rollEndlessBlessingChoices(endlessBlessingsRef.current, 3);
+          setPendingBlessingWave(clearedWave);
+          setPendingBlessingChoices(choices);
+        } else {
+          spawnNextEndlessWave(nextWave);
+        }
         return;
       }
 
@@ -1854,7 +2321,8 @@ export default function App() {
         levelData.config.level,
         levelData.config.isBoss,
         levelData.config.isDaily,
-        levelData.config.dailyDateKey
+        levelData.config.dailyDateKey,
+        levelData.config.isPractice
       );
       return;
     }
@@ -1865,37 +2333,34 @@ export default function App() {
         finishEndlessRun('tray');
         return;
       }
-      deductHeartOnFail();
-      setGameOverReason('tray');
-      resetToScreen('GAME_OVER');
-      if (levelData.config.isBoss && !levelData.config.isDaily) {
-        audioEngine.playBossPenalty();
-      } else {
-        audioEngine.playGameOver();
-      }
-      triggerHaptic('danger');
+      handleStageDefeat('tray');
     }
   }, [
     applyTimeBonusMs,
     boardTiles.length,
     commitProgress,
-    deductHeartOnFail,
     finishEndlessRun,
     flyingIds,
+    handleStageDefeat,
     lang,
+    levelData.config.bossKind,
     levelData.config.dailyDateKey,
     levelData.config.endlessWave,
     levelData.config.isBoss,
     levelData.config.isDaily,
     levelData.config.isEndless,
+    levelData.config.isPractice,
     levelData.config.level,
     levelData.config.matchTimeBonusSec,
     levelData.config.timeLimitSec,
     matchingIds.size,
+    pendingBlessingChoices,
     pocketTile,
     screen,
     showEventToast,
+    showStatusToast,
     spawnMatchBurst,
+    spawnNextEndlessWave,
     tray,
     triggerVictory,
   ]);
@@ -2146,22 +2611,30 @@ export default function App() {
     tray,
   ]);
 
-  // === Power-Up 4: 8th Spirit Pocket (Stow / Recall) ===
+  // === Power-Up 4: 8th Spirit Pocket (Stow / Recall + Spirit Pouch Amulet Free Charge) ===
   const handlePocketToggle = useCallback(() => {
     if (screen !== 'PLAYING' || matchingIds.size > 0 || flyingIds.length > 0) return;
     audioEngine.unlock();
 
     if (pocketTile === null) {
-      if (progress.pocketCount <= 0 || tray.length === 0) return;
+      const hasFreeCharge = freePocketChargesRef.current > 0;
+      if ((!hasFreeCharge && progress.pocketCount <= 0) || tray.length === 0) return;
       const targetTile = tray[tray.length - 1];
-      powerUpsUsedRef.current += 1;
+      if (!hasFreeCharge) {
+        powerUpsUsedRef.current += 1;
+      }
       audioEngine.playPocketStore();
       triggerHaptic('tap');
 
       setPocketTile(targetTile);
       setTray((prev) => prev.filter((item) => item.id !== targetTile.id));
       setMoveHistory((prev) => prev.filter((id) => id !== targetTile.id));
-      commitProgress((p) => ({ ...p, pocketCount: Math.max(0, p.pocketCount - 1) }));
+      if (hasFreeCharge) {
+        freePocketChargesRef.current = Math.max(0, freePocketChargesRef.current - 1);
+        setFreePocketAvailable(freePocketChargesRef.current > 0);
+      } else {
+        commitProgress((p) => ({ ...p, pocketCount: Math.max(0, p.pocketCount - 1) }));
+      }
     } else {
       if (tray.length >= MAX_TRAY_SLOTS) {
         audioEngine.playBlockedTap();
@@ -2554,7 +3027,9 @@ export default function App() {
     : 0;
 
   // Timer formatting & urgency thresholds
-  const totalTimeMs = levelData.config.timeLimitSec * 1000;
+  const totalTimeMs = levelData.config.isEndless
+    ? endlessMaxTimeMsRef.current
+    : stageMaxTimeMsRef.current;
   const timerRatio = totalTimeMs > 0 ? Math.max(0, Math.min(1, timeRemainingMs / totalTimeMs)) : 0;
   const secondsLeftCeil = Math.ceil(timeRemainingMs / 1000);
   const isTimerWarn = screen === 'PLAYING' && secondsLeftCeil <= 20 && secondsLeftCeil > 10;
@@ -2784,7 +3259,44 @@ export default function App() {
               </div>
 
               {/* Clean Game Modes & Icon-Only Utility Dock */}
-              <div className="space-y-3 shrink-0">
+              <div className="space-y-2.5 shrink-0">
+                {/* Compact Equipped Thai Amulets Loadout Strip (Tap to open Amulets tab) */}
+                <button
+                  type="button"
+                  onClick={() => openCompendiumTab('amulets')}
+                  className="w-full px-3 py-2 rounded-2xl bg-[#1a102b]/88 hover:bg-[#24163c] border border-amber-300/25 hover:border-amber-300/50 flex items-center justify-between gap-2 transition active:scale-[0.99] cursor-pointer"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="text-[11px] font-bold text-amber-200 whitespace-nowrap">
+                      {t.tabAmulets}
+                    </span>
+                    <span className="text-[10px] font-mono text-purple-200/70 tabular-nums">
+                      ({(progress.equippedAmulets || []).length}/{MAX_EQUIPPED_AMULETS})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 min-w-0 overflow-hidden">
+                    {(progress.equippedAmulets || []).length > 0 ? (
+                      (progress.equippedAmulets || []).map((aid) => (
+                        <span
+                          key={aid}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-300/35 text-[10px] font-semibold text-amber-100 truncate max-w-[116px]"
+                        >
+                          <TileIcon
+                            type={AMULET_SPECS[aid].iconTile}
+                            className="w-3.5 h-3.5 rounded shrink-0"
+                          />
+                          <span className="truncate">{t.amulets[aid].name}</span>
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[10px] text-purple-200/70 truncate">
+                        {t.amuletMenuEmpty}
+                      </span>
+                    )}
+                  </div>
+                </button>
+
                 {/* Dominant Primary Play CTA */}
                 <button
                   type="button"
@@ -2893,7 +3405,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => pushScreen('COMPENDIUM')}
+                    onClick={() => openCompendiumTab('bestiary')}
                     title={t.compendium}
                     aria-label={t.compendium}
                     className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-rose-300 transition cursor-pointer"
@@ -3034,9 +3546,14 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Hearts (or Live Farmed Gold in Endless) & Settings */}
+              {/* Hearts (or Live Farmed Gold in Endless, or Practice Tag) & Settings */}
               <div className="flex items-center gap-1.5 shrink-0">
-                {levelData.config.isEndless ? (
+                {levelData.config.isPractice ? (
+                  <div className="min-h-[38px] px-2.5 rounded-2xl bg-sky-950/85 border border-sky-300/50 flex items-center gap-1 text-[10px] font-bold text-sky-200 whitespace-nowrap">
+                    <Shield className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    <span>{t.bossPracticeBanner}</span>
+                  </div>
+                ) : levelData.config.isEndless ? (
                   <div
                     className="min-h-[38px] px-2.5 rounded-2xl bg-[#261731]/88 border border-amber-300/45 flex items-center gap-1 text-xs font-mono font-bold text-amber-300 tabular-nums"
                     aria-label={t.endlessGoldLabel}
@@ -3251,22 +3768,32 @@ export default function App() {
               </div>
             </div>
 
-            {/* Boss Portrait & Phase Strip (on Boss stages - Fixed Height) */}
+            {/* Boss Portrait, HP & Visible Curse Telegraph Strip (Fixed Height) */}
             {levelData.config.isBoss && (
-              <div className="mx-3 mb-1 px-2.5 h-[56px] rounded-2xl bg-[#271026]/92 border border-rose-400/45 flex items-center gap-2.5 shrink-0 shadow-[0_8px_20px_rgba(0,0,0,0.45)]">
-                <div className="w-10 h-10 rounded-xl bg-[#12081e] border-2 border-rose-300/65 p-[1.5px] overflow-hidden shrink-0">
+              <div
+                className={`mx-3 mb-1 px-2.5 h-[68px] rounded-2xl border flex items-center gap-2.5 shrink-0 shadow-[0_8px_20px_rgba(0,0,0,0.45)] transition-colors ${
+                  bossCurseWarning
+                    ? 'bg-[#3b1024]/95 border-amber-300/85 shadow-[0_0_20px_rgba(251,191,36,0.35)]'
+                    : 'bg-[#271026]/92 border-rose-400/45'
+                }`}
+              >
+                <div className="w-11 h-11 rounded-xl bg-[#12081e] border-2 border-rose-300/65 p-[1.5px] overflow-hidden shrink-0">
                   <TileIcon type={bossPortraitType} className="w-full h-full rounded-[8px]" />
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
                     <span className="font-bold text-rose-200 truncate">{levelName}</span>
-                    {bossEnragedPhase >= 1 && (
+                    {bossEnragedPhase >= 1 ? (
                       <span className="font-bold text-amber-300 whitespace-nowrap">
                         {bossEnragedPhase >= 2 ? t.bossPhaseEnraged : t.bossPhaseWeakening}
                       </span>
+                    ) : (
+                      <span className="text-[10px] font-mono text-purple-200/80 tabular-nums whitespace-nowrap">
+                        {boardTiles.length} {t.tilesLeft}
+                      </span>
                     )}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <div className="flex-1 h-2 rounded-full bg-[#12081e] overflow-hidden border border-rose-300/15">
                       <div
                         className="h-full w-full rounded-full bg-gradient-to-r from-rose-500 via-pink-400 to-amber-300 transition-transform duration-200"
@@ -3276,14 +3803,59 @@ export default function App() {
                         }}
                       />
                     </div>
-                    <span className="text-[10px] font-mono text-purple-200/80 tabular-nums whitespace-nowrap">
-                      {boardTiles.length}
+                    {bossEnragedPhase >= 1 && (
+                      <span className="text-[10px] font-mono text-purple-200/80 tabular-nums whitespace-nowrap">
+                        {boardTiles.length}
+                      </span>
+                    )}
+                  </div>
+                  {/* Visible Boss Curse Telegraph Gauge */}
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`text-[9px] font-bold uppercase tracking-wider whitespace-nowrap ${
+                        bossCurseWarning ? 'text-amber-300 animate-pulse' : 'text-rose-300/80'
+                      }`}
+                    >
+                      {bossCurseWarning ? t.bossCurseImminent : t.bossCurseGaugeLabel}
+                    </span>
+                    <div className="flex-1 h-1.5 rounded-full bg-[#12081e] overflow-hidden border border-amber-300/20">
+                      <div
+                        ref={bossCurseBarRef}
+                        className={`h-full w-full rounded-full ${
+                          bossCurseWarning
+                            ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500'
+                            : 'bg-gradient-to-r from-fuchsia-500 via-rose-400 to-amber-300'
+                        }`}
+                        style={{
+                          transformOrigin: 'left center',
+                          transform: 'scaleX(0)',
+                        }}
+                      />
+                    </div>
+                    <span className="text-[9px] text-purple-200/65 truncate max-w-[110px]">
+                      {bossSkillText}
                     </span>
                   </div>
-                  <div className="text-[10px] text-purple-200/75 truncate mt-0.5 leading-tight">
-                    {bossSkillText}
-                  </div>
                 </div>
+              </div>
+            )}
+
+            {/* Compact Endless Active Shrine Blessings Bar */}
+            {levelData.config.isEndless && endlessBlessings.length > 0 && (
+              <div className="mx-3 mb-0.5 px-2 h-[26px] rounded-xl bg-[#1d1130]/90 border border-amber-300/30 flex items-center gap-1.5 overflow-x-auto shrink-0">
+                <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
+                {Array.from(new Set(endlessBlessings)).map((bid) => {
+                  const count = endlessBlessings.filter((b) => b === bid).length;
+                  return (
+                    <span
+                      key={bid}
+                      className="px-1.5 py-0.5 rounded-md bg-amber-400/15 border border-amber-300/35 text-[9px] font-bold text-amber-200 whitespace-nowrap shrink-0"
+                    >
+                      {t.blessings[bid].shortTag}
+                      {count > 1 ? ` x${count}` : ''}
+                    </span>
+                  );
+                })}
               </div>
             )}
 
@@ -3346,6 +3918,9 @@ export default function App() {
                 isSwirling={isSwirling}
                 isShaking={isShaking}
                 isEnteringBoard={isEnteringBoard}
+                lanternPeekActive={lanternPeekActive}
+                cursedPaused={cursedPaused}
+                mirrorWardActive={equippedAmuletSet.has('mirrorWard')}
                 unboundFlashIds={unboundFlashIds}
                 revealedFlashIds={revealedFlashIds}
                 shroudedFlashIds={shroudedFlashIds}
@@ -3490,15 +4065,23 @@ export default function App() {
                   onClick={handlePocketToggle}
                   disabled={
                     screen !== 'PLAYING' ||
-                    (pocketTile === null && (progress.pocketCount <= 0 || tray.length === 0)) ||
+                    (pocketTile === null &&
+                      ((progress.pocketCount <= 0 && !freePocketAvailable) || tray.length === 0)) ||
                     (pocketTile !== null && tray.length >= MAX_TRAY_SLOTS)
                   }
-                  className={`min-h-[58px] rounded-2xl px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 transition cursor-pointer border border-b-[4px] border-b-[#0b0516] disabled:opacity-40 disabled:cursor-not-allowed ${
+                  className={`relative min-h-[58px] rounded-2xl px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 transition cursor-pointer border border-b-[4px] border-b-[#0b0516] disabled:opacity-40 disabled:cursor-not-allowed ${
                     pocketTile !== null
                       ? 'bg-[#10322b] hover:bg-[#154239] border-emerald-300/75 shadow-[0_0_16px_rgba(110,231,183,0.34)]'
-                      : 'bg-[#1d1230] hover:bg-[#281942] border-emerald-300/35'
+                      : freePocketAvailable
+                        ? 'bg-[#162730] hover:bg-[#1e3540] border-emerald-300/65'
+                        : 'bg-[#1d1230] hover:bg-[#281942] border-emerald-300/35'
                   }`}
                 >
+                  {pocketTile === null && freePocketAvailable && (
+                    <span className="absolute -top-1.5 right-1 px-1.5 py-0.5 rounded-md bg-emerald-400 text-[#05231b] text-[8px] font-extrabold uppercase tracking-wider leading-none shadow">
+                      {t.amuletFreePocketTag}
+                    </span>
+                  )}
                   {pocketTile !== null ? (
                     <>
                       <div
@@ -3583,13 +4166,15 @@ export default function App() {
           </div>
         )}
 
-        {/* === FULL-SCREEN PORTRAIT SCREENS (ZERO MODALS) === */}
+        {/* === FULL-SCREEN PORTRAIT SCREENS === */}
         {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'VICTORY' && (
           <VictoryView
             lang={lang}
             level={levelData.config.level}
             isBoss={levelData.config.isBoss}
             isDaily={levelData.config.isDaily}
+            isPractice={Boolean(levelData.config.isPractice)}
+            dailyHeartRestored={lastDailyHeartRestored}
             stars={earnedStars}
             coinsEarned={coinsEarned}
             droppedItems={droppedLoot}
@@ -3597,6 +4182,7 @@ export default function App() {
             clearTimeMs={clearTimeMs}
             maxCombo={maxCombo}
             onNextLevel={() => void attemptStartLevel(levelData.config.level + 1)}
+            onChallengeRealBoss={() => void attemptStartLevel(levelData.config.level)}
             onOpenDailyRankings={() => {
               resetToScreen('MENU');
               handleOpenLeaderboard('daily');
@@ -3612,11 +4198,13 @@ export default function App() {
             level={levelData.config.level}
             isBoss={levelData.config.isBoss}
             isDaily={levelData.config.isDaily}
+            isPractice={Boolean(levelData.config.isPractice)}
             bossCost={
-              levelData.config.isBoss && !levelData.config.isDaily
+              levelData.config.isBoss && !levelData.config.isDaily && !levelData.config.isPractice
                 ? getBossEntryCost(levelData.config.level)
                 : 0
             }
+            bossRefundCoins={lastBossRefundCoins}
             spiritCoins={progress.spiritCoins}
             hearts={heartStatus.hearts}
             nextHeartInMs={heartStatus.nextHeartInMs}
@@ -3626,10 +4214,17 @@ export default function App() {
             onOpenInventory={() => pushScreen('INVENTORY')}
             onOpenMarket={handleOpenMarket}
             onStartEndless={() => void attemptStartEndlessMode()}
+            onPracticeBoss={
+              levelData.config.isBoss && !levelData.config.isDaily && !levelData.config.isPractice
+                ? () => startPracticeBoss(levelData.config.level)
+                : undefined
+            }
             onRetry={() =>
-              levelData.config.isDaily
-                ? void attemptStartDailyShrine()
-                : void attemptStartLevel(levelData.config.level)
+              levelData.config.isPractice
+                ? startPracticeBoss(levelData.config.level)
+                : levelData.config.isDaily
+                  ? void attemptStartDailyShrine()
+                  : void attemptStartLevel(levelData.config.level)
             }
             onOpenChapters={() => {
               resetToScreen('MENU');
@@ -3676,6 +4271,14 @@ export default function App() {
             nextHeartInMs={heartStatus.nextHeartInMs}
             potionCount={progress.potionCount}
             highPotionCount={progress.highPotionCount}
+            practiceBossLevel={
+              shortageBossLevel > 0
+                ? shortageBossLevel
+                : getBossEntryCost(progress.currentLevel) > 0
+                  ? progress.currentLevel
+                  : 5
+            }
+            onPracticeBoss={startPracticeBoss}
             onUsePotion={handleUsePotion}
             onStartEndless={() => void attemptStartEndlessMode()}
             onOpenInventory={() => pushScreen('INVENTORY')}
@@ -3702,7 +4305,14 @@ export default function App() {
         )}
 
         {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'COMPENDIUM' && (
-          <CompendiumView lang={lang} progress={progress} onBack={popScreen} />
+          <CompendiumView
+            lang={lang}
+            progress={progress}
+            initialTab={compendiumInitialTab}
+            onToggleEquipAmulet={handleToggleEquipAmulet}
+            onUnlockAmuletWithCoins={handleUnlockAmuletWithCoins}
+            onBack={popScreen}
+          />
         )}
 
         {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'CHAPTER_MAP' && (
@@ -3720,6 +4330,8 @@ export default function App() {
             lang={lang}
             neededCost={insufficientCoinsCost}
             currentCoins={progress.spiritCoins}
+            bossLevel={shortageBossLevel > 0 ? shortageBossLevel : progress.currentLevel}
+            onPracticeBoss={startPracticeBoss}
             onOpenChapters={() => {
               resetToScreen('MENU');
               pushScreen('CHAPTER_MAP');
@@ -3747,12 +4359,23 @@ export default function App() {
             onSignOut={() => void handleSignOut()}
             onInstallApp={() => void install()}
             onOpenIOSGuide={() => pushScreen('IOS_INSTALL')}
+            onStartTutorial={() => {
+              resetToScreen('MENU');
+              setShowTutorial(true);
+            }}
             onBack={popScreen}
           />
         )}
 
         {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'HOW_TO_PLAY' && (
-          <HowToPlayView lang={lang} onBack={popScreen} />
+          <HowToPlayView
+            lang={lang}
+            onStartTutorial={() => {
+              resetToScreen('MENU');
+              setShowTutorial(true);
+            }}
+            onBack={popScreen}
+          />
         )}
 
         {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'IOS_INSTALL' && (
@@ -3783,6 +4406,26 @@ export default function App() {
             />
           </Suspense>
         )}
+
+        {/* === ROGUELIKE ENDLESS SHRINE BLESSING DRAFT MODAL === */}
+        {isAuthenticatedAndSynced &&
+          screen === 'PLAYING' &&
+          pendingBlessingChoices !== null && (
+            <EndlessBlessingModal
+              lang={lang}
+              clearedWave={pendingBlessingWave}
+              choices={pendingBlessingChoices}
+              activeBlessings={endlessBlessings}
+              onSelect={handleSelectEndlessBlessing}
+            />
+          )}
+
+        {/* === FIRST-TIME INTERACTIVE TUTORIAL & REPLAYABLE FEATURE EXPLANATIONS === */}
+        {isAuthenticatedAndSynced &&
+          !updateAvailable &&
+          (showTutorial || (screen === 'MENU' && !progress.tutorialCompleted)) && (
+            <TutorialOverlay lang={lang} onComplete={handleCompleteTutorial} />
+          )}
       </div>
     </div>
   );

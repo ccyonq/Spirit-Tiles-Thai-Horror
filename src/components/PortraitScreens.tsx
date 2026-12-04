@@ -22,19 +22,28 @@ import {
   Package,
   RefreshCw,
   Settings as SettingsIcon,
+  Shield,
   Sparkles,
   Star,
   Store,
   Trophy,
   Volume2,
   VolumeX,
+  Wand2,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
+  ALL_AMULET_IDS,
   ALL_INVENTORY_ITEMS,
+  AMULET_SPECS,
+  MAX_EQUIPPED_AMULETS,
   MAX_HEARTS,
+  getAmuletMilestoneProgress,
   getBossEntryCost,
+  getSpiritMasteryTier,
+  isAmuletMilestoneMet,
   isUsablePotionItem,
+  type AmuletId,
   type InventoryItemId,
 } from '../game';
 import { getChapterTitle, i18n, type Lang } from '../i18n';
@@ -132,6 +141,8 @@ interface VictoryScreenProps {
   level: number;
   isBoss: boolean;
   isDaily: boolean;
+  isPractice?: boolean;
+  dailyHeartRestored?: boolean;
   stars: number;
   coinsEarned: number;
   droppedItems: InventoryItemId[];
@@ -139,6 +150,7 @@ interface VictoryScreenProps {
   clearTimeMs: number;
   maxCombo: number;
   onNextLevel: () => void;
+  onChallengeRealBoss?: () => void;
   onOpenDailyRankings: () => void;
   onMenu: () => void;
 }
@@ -148,6 +160,8 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
   level,
   isBoss,
   isDaily,
+  isPractice = false,
+  dailyHeartRestored = false,
   stars,
   coinsEarned,
   droppedItems,
@@ -155,11 +169,13 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
   clearTimeMs,
   maxCombo,
   onNextLevel,
+  onChallengeRealBoss,
   onOpenDailyRankings,
   onMenu,
 }) => {
   const t = i18n[lang];
-  const nextBossCost = !isDaily ? getBossEntryCost(level + 1) : 0;
+  const nextBossCost = !isDaily && !isPractice ? getBossEntryCost(level + 1) : 0;
+  const realBossCost = isPractice ? getBossEntryCost(level) : 0;
 
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
@@ -200,31 +216,48 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
 
         {/* 3-Star Spirit Mastery Row */}
-        <div
-          className="flex items-center justify-center gap-3 mb-3.5 shrink-0"
-          aria-label={`${stars}/3 ${t.starsLabel}`}
-        >
-          {[1, 2, 3].map((idx) => {
-            const lit = idx <= stars;
-            return (
-              <div
-                key={idx}
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center border-2 border-b-[4px] transition-transform ${
-                  lit
-                    ? 'bg-gradient-to-b from-amber-300/30 to-amber-600/25 border-amber-300/80 border-b-amber-800/80 text-amber-200 shadow-[0_0_22px_rgba(251,191,36,0.42)] scale-105'
-                    : 'bg-[#1a102b]/85 border-purple-300/15 border-b-[#0a0514] text-purple-300/25'
-                }`}
-              >
-                <Star className={`w-5 h-5 ${lit ? 'fill-amber-300 text-amber-200' : ''}`} />
-              </div>
-            );
-          })}
-        </div>
+        {!isPractice && (
+          <div
+            className="flex items-center justify-center gap-3 mb-3.5 shrink-0"
+            aria-label={`${stars}/3 ${t.starsLabel}`}
+          >
+            {[1, 2, 3].map((idx) => {
+              const lit = idx <= stars;
+              return (
+                <div
+                  key={idx}
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center border-2 border-b-[4px] transition-transform ${
+                    lit
+                      ? 'bg-gradient-to-b from-amber-300/30 to-amber-600/25 border-amber-300/80 border-b-amber-800/80 text-amber-200 shadow-[0_0_22px_rgba(251,191,36,0.42)] scale-105'
+                      : 'bg-[#1a102b]/85 border-purple-300/15 border-b-[#0a0514] text-purple-300/25'
+                  }`}
+                >
+                  <Star className={`w-5 h-5 ${lit ? 'fill-amber-300 text-amber-200' : ''}`} />
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <h2 className="font-display text-2xl font-bold text-amber-50 mb-1.5 text-balance">
-          {isDaily ? t.dailyVictoryTitle : isBoss ? t.victoryBossTitle : t.victoryTitle}
+          {isPractice
+            ? t.bossPracticeCompleteTitle
+            : isDaily
+              ? t.dailyVictoryTitle
+              : isBoss
+                ? t.victoryBossTitle
+                : t.victoryTitle}
         </h2>
-        <p className="text-sm text-purple-200/75 mb-5">{t.victorySub}</p>
+        <p className="text-sm text-purple-200/75 mb-4">
+          {isPractice ? t.bossPracticeCompleteSub : t.victorySub}
+        </p>
+
+        {dailyHeartRestored && (
+          <div className="w-full mb-3 py-2.5 px-3.5 rounded-2xl bg-emerald-950/65 border border-emerald-400/50 text-emerald-200 text-xs font-bold flex items-center justify-center gap-2">
+            <Heart className="w-4 h-4 text-rose-400 fill-rose-500 shrink-0" />
+            <span>{t.dailyHeartRestoredNotice}</span>
+          </div>
+        )}
 
         <div className="w-full mb-3 grid grid-cols-2 gap-2.5 text-left">
           <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
@@ -248,67 +281,84 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
 
         {/* Spirit Coins + Stage-End Dropped Loot */}
-        <div className="w-full py-3.5 px-4 rounded-2xl bg-[#1c122e]/92 border border-amber-300/30 border-b-[4px] border-b-[#0a0514] space-y-3 text-sm text-left">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-purple-200/75 shrink-0">{t.spiritCoinsLabel}</span>
-            <span className="font-mono font-bold text-amber-300 flex items-center gap-1 tabular-nums">
-              <Coins className="w-4 h-4 text-amber-300" />+{coinsEarned}
-            </span>
-          </div>
-
-          <div className="pt-3 border-t border-purple-300/15">
-            <div className="flex items-center justify-between gap-2 mb-2.5">
-              <span className="text-xs font-semibold text-purple-100 flex items-center gap-1.5">
-                <Package className="w-4 h-4 text-emerald-300" />
-                <span>{t.droppedLoot}</span>
+        {!isPractice && (
+          <div className="w-full py-3.5 px-4 rounded-2xl bg-[#1c122e]/92 border border-amber-300/30 border-b-[4px] border-b-[#0a0514] space-y-3 text-sm text-left">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-purple-200/75 shrink-0">{t.spiritCoinsLabel}</span>
+              <span className="font-mono font-bold text-amber-300 flex items-center gap-1 tabular-nums">
+                <Coins className="w-4 h-4 text-amber-300" />+{coinsEarned}
               </span>
-              {droppedItems.length > 0 && (
-                <span className="text-xs font-mono font-bold text-emerald-300 tabular-nums">
-                  +{droppedItems.length}
-                </span>
-              )}
             </div>
 
-            {droppedItems.length === 0 ? (
-              <p className="text-xs text-purple-200/55 py-1">{t.noLootDropped}</p>
-            ) : (
-              <div className="space-y-2">
-                {droppedItems.map((itemId, idx) => {
-                  const meta = t.items[itemId];
-                  return (
-                    <div
-                      key={`${itemId}_${idx}`}
-                      className={`p-3 rounded-2xl flex items-center gap-3 ${getItemCardBorderClass(
-                        itemId
-                      )}`}
-                    >
-                      <div className="w-12 h-12 rounded-xl bg-[#160a24] border border-purple-300/30 overflow-hidden shrink-0 flex items-center justify-center">
-                        <ItemIcon itemId={itemId} className="w-full h-full" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-amber-50 truncate">
-                            {meta.name}
-                          </span>
-                          <span className="text-xs font-mono font-bold text-amber-300 shrink-0">
-                            +1
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-purple-200/70 leading-snug line-clamp-2 mt-0.5">
-                          {meta.desc}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
+            <div className="pt-3 border-t border-purple-300/15">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <span className="text-xs font-semibold text-purple-100 flex items-center gap-1.5">
+                  <Package className="w-4 h-4 text-emerald-300" />
+                  <span>{t.droppedLoot}</span>
+                </span>
+                {droppedItems.length > 0 && (
+                  <span className="text-xs font-mono font-bold text-emerald-300 tabular-nums">
+                    +{droppedItems.length}
+                  </span>
+                )}
               </div>
-            )}
+
+              {droppedItems.length === 0 ? (
+                <p className="text-xs text-purple-200/55 py-1">{t.noLootDropped}</p>
+              ) : (
+                <div className="space-y-2">
+                  {droppedItems.map((itemId, idx) => {
+                    const meta = t.items[itemId];
+                    return (
+                      <div
+                        key={`${itemId}_${idx}`}
+                        className={`p-3 rounded-2xl flex items-center gap-3 ${getItemCardBorderClass(
+                          itemId
+                        )}`}
+                      >
+                        <div className="w-12 h-12 rounded-xl bg-[#160a24] border border-purple-300/30 overflow-hidden shrink-0 flex items-center justify-center">
+                          <ItemIcon itemId={itemId} className="w-full h-full" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-amber-50 truncate">
+                              {meta.name}
+                            </span>
+                            <span className="text-xs font-mono font-bold text-amber-300 shrink-0">
+                              +1
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-purple-200/70 leading-snug line-clamp-2 mt-0.5">
+                            {meta.desc}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </main>
 
       <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
-        {isDaily ? (
+        {isPractice && onChallengeRealBoss ? (
+          <button
+            type="button"
+            onClick={onChallengeRealBoss}
+            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-base shadow-[0_8px_24px_rgba(251,191,36,0.35)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+          >
+            <Crown className="w-4 h-4" />
+            <span>{t.bossChallengeRealBtn}</span>
+            {realBossCost > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1d0f05]/15 text-xs font-mono font-extrabold tabular-nums">
+                <Coins className="w-3.5 h-3.5" />
+                {realBossCost}
+              </span>
+            )}
+          </button>
+        ) : isDaily ? (
           <button
             type="button"
             onClick={onOpenDailyRankings}
@@ -353,7 +403,9 @@ interface GameOverScreenProps {
   level: number;
   isBoss: boolean;
   isDaily: boolean;
+  isPractice?: boolean;
   bossCost: number;
+  bossRefundCoins?: number;
   spiritCoins: number;
   hearts: number;
   nextHeartInMs: number;
@@ -363,6 +415,7 @@ interface GameOverScreenProps {
   onOpenInventory: () => void;
   onOpenMarket: () => void;
   onStartEndless: () => void;
+  onPracticeBoss?: () => void;
   onRetry: () => void;
   onOpenChapters: () => void;
   onMenu: () => void;
@@ -384,7 +437,9 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
   level,
   isBoss,
   isDaily,
+  isPractice = false,
   bossCost,
+  bossRefundCoins = 0,
   spiritCoins,
   hearts,
   nextHeartInMs,
@@ -394,15 +449,16 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
   onOpenInventory,
   onOpenMarket,
   onStartEndless,
+  onPracticeBoss,
   onRetry,
   onOpenChapters,
   onMenu,
 }) => {
   const t = i18n[lang];
   const isTimeout = reason === 'timeout';
-  const needsCoinsForRetry = isBoss && !isDaily && bossCost > 0;
+  const needsCoinsForRetry = isBoss && !isDaily && !isPractice && bossCost > 0;
   const canAffordRetry = !needsCoinsForRetry || spiritCoins >= bossCost;
-  const hasHeartsForRetry = hearts > 0;
+  const hasHeartsForRetry = isPractice || hearts > 0;
   const shortageCopy = t.notEnoughCoinsDesc
     .replace('{cost}', String(bossCost))
     .replace('{have}', String(spiritCoins));
@@ -523,30 +579,40 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
             {isTimeout ? t.timeoutSub : t.gameOverSub}
           </p>
 
-          {/* Hearts Status Row */}
-          <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#1c122e]/92 border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
-                const filled = idx < hearts;
-                return (
-                  <Heart
-                    key={idx}
-                    className={`w-4 h-4 ${
-                      filled ? 'text-rose-400 fill-rose-500' : 'text-purple-300/20'
-                    }`}
-                  />
-                );
-              })}
-              <span className="font-semibold text-rose-200 ml-1 tabular-nums">
-                {heartLossCopy}
-              </span>
+          {/* 50% Boss Tribute Refund Notice */}
+          {bossRefundCoins > 0 && !isPractice && (
+            <div className="w-full mb-3 py-2.5 px-3.5 rounded-2xl bg-amber-950/60 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center justify-center gap-2">
+              <Coins className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>{t.bossRefundNotice.replace('{coins}', String(bossRefundCoins))}</span>
             </div>
-            {hearts < MAX_HEARTS && nextHeartInMs > 0 && (
-              <span className="font-mono text-[11px] text-purple-200/75 tabular-nums whitespace-nowrap">
-                {formatRecoveryCountdown(nextHeartInMs)}
-              </span>
-            )}
-          </div>
+          )}
+
+          {/* Hearts Status Row */}
+          {!isPractice && (
+            <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#1c122e]/92 border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5">
+                {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
+                  const filled = idx < hearts;
+                  return (
+                    <Heart
+                      key={idx}
+                      className={`w-4 h-4 ${
+                        filled ? 'text-rose-400 fill-rose-500' : 'text-purple-300/20'
+                      }`}
+                    />
+                  );
+                })}
+                <span className="font-semibold text-rose-200 ml-1 tabular-nums">
+                  {heartLossCopy}
+                </span>
+              </div>
+              {hearts < MAX_HEARTS && nextHeartInMs > 0 && (
+                <span className="font-mono text-[11px] text-purple-200/75 tabular-nums whitespace-nowrap">
+                  {formatRecoveryCountdown(nextHeartInMs)}
+                </span>
+              )}
+            </div>
+          )}
 
           {needsCoinsForRetry && !canAffordRetry && (
             <div className="w-full mb-3 p-4 rounded-2xl bg-[#2a192e]/92 border border-amber-300/45 border-b-[4px] border-b-[#0a0514] text-left">
@@ -669,6 +735,17 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
           >
             <MapIcon className="w-4 h-4" />
             <span>{t.openChapters}</span>
+          </button>
+        )}
+
+        {isBoss && !isDaily && !isPractice && onPracticeBoss && (
+          <button
+            type="button"
+            onClick={onPracticeBoss}
+            className="w-full min-h-[44px] rounded-2xl bg-[#13292a]/92 hover:bg-[#1a393b] border border-cyan-300/45 border-b-[3px] border-b-[#071618] text-cyan-100 font-bold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+          >
+            <Shield className="w-4 h-4 text-cyan-300" />
+            <span>{t.bossPracticeBtn}</span>
           </button>
         )}
 
@@ -910,18 +987,27 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
 interface CompendiumScreenProps {
   lang: Lang;
   progress: PlayerProgress;
+  initialTab?: 'bestiary' | 'amulets';
+  onToggleEquipAmulet?: (id: AmuletId) => void;
+  onUnlockAmuletWithCoins?: (id: AmuletId) => void;
   onBack: () => void;
 }
 
 export const CompendiumView: React.FC<CompendiumScreenProps> = ({
   lang,
   progress,
+  initialTab = 'bestiary',
+  onToggleEquipAmulet,
+  onUnlockAmuletWithCoins,
   onBack,
 }) => {
   const t = i18n[lang];
+  const [activeTab, setActiveTab] = useState<'bestiary' | 'amulets'>(initialTab);
   const unlockedCount = ALL_TILE_TYPES.filter(
     (type) => (progress.banishedCounts[type] ?? 0) > 0
   ).length;
+  const equippedSet = new Set(progress.equippedAmulets || []);
+  const unlockedAmuletSet = new Set(progress.unlockedAmulets || []);
 
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
@@ -931,57 +1017,223 @@ export const CompendiumView: React.FC<CompendiumScreenProps> = ({
         onBack={onBack}
         icon={<Ghost className="w-4 h-4 text-rose-300 shrink-0" />}
         rightSlot={
-          <span className="font-mono text-xs font-bold text-amber-200 tabular-nums">
-            {unlockedCount}/{ALL_TILE_TYPES.length}
-          </span>
+          activeTab === 'amulets' ? (
+            <span className="font-mono text-xs font-bold text-amber-200 flex items-center gap-1 tabular-nums">
+              <Coins className="w-3.5 h-3.5 text-amber-300" />
+              {progress.spiritCoins}
+            </span>
+          ) : (
+            <span className="font-mono text-xs font-bold text-amber-200 tabular-nums">
+              {unlockedCount}/{ALL_TILE_TYPES.length}
+            </span>
+          )
         }
       />
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
-        <p className="text-xs text-purple-200/75 leading-relaxed px-0.5">{t.compendiumSub}</p>
-
-        <div className="space-y-2.5">
-          {ALL_TILE_TYPES.map((type) => {
-            const count = progress.banishedCounts[type] ?? 0;
-            const unlocked = count > 0;
-            const entry = t.spiritLore[type];
-            return (
-              <div
-                key={type}
-                style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 104px' }}
-                className={`p-3.5 rounded-2xl border border-b-[4px] border-b-[#0a0514] flex items-start gap-3.5 ${
-                  unlocked
-                    ? 'bg-[#1c122e]/92 border-amber-300/30 shadow-[0_8px_18px_rgba(6,3,15,0.5)]'
-                    : 'bg-[#140c24]/80 border-purple-300/12'
-                }`}
-              >
-                <div
-                  className={`w-14 h-14 rounded-2xl bg-[#110a1f] border border-purple-300/25 p-[2px] overflow-hidden shrink-0 flex items-center justify-center ${
-                    unlocked ? '' : 'brightness-0 opacity-35'
-                  }`}
-                >
-                  <TileIcon type={type} className="w-full h-full rounded-[12px]" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-amber-50 truncate">
-                      {unlocked ? entry.title : '???'}
-                    </span>
-                    <span className="text-[11px] font-mono font-semibold text-amber-300 tabular-nums whitespace-nowrap">
-                      {t.banishedCountLabel}: {count}
-                    </span>
-                  </div>
-                  <div className="text-[11px] font-medium text-emerald-300/90 mt-0.5">
-                    {unlocked ? entry.danger : t.lockedLevel}
-                  </div>
-                  <p className="text-xs text-purple-100/75 mt-1.5 leading-relaxed">
-                    {unlocked ? entry.lore : t.compendiumLocked}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
+      {/* 2-Tab Switcher: Bestiary & Thai Amulets */}
+      <div className="shrink-0 px-4 pt-3 pb-2 bg-[#120a20]/85 border-b border-purple-300/15">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#0c0617] border border-purple-300/20">
+          <button
+            type="button"
+            onClick={() => setActiveTab('bestiary')}
+            className={`min-h-[38px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              activeTab === 'bestiary'
+                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05]'
+                : 'text-purple-200/75 hover:text-amber-100'
+            }`}
+          >
+            <Ghost className="w-3.5 h-3.5" />
+            <span>{t.tabBestiary}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('amulets')}
+            className={`min-h-[38px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              activeTab === 'amulets'
+                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05]'
+                : 'text-purple-200/75 hover:text-amber-100'
+            }`}
+          >
+            <Shield className="w-3.5 h-3.5" />
+            <span>
+              {t.tabAmulets} ({progress.equippedAmulets?.length ?? 0}/{MAX_EQUIPPED_AMULETS})
+            </span>
+          </button>
         </div>
+      </div>
+
+      <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
+        {activeTab === 'bestiary' ? (
+          <>
+            <p className="text-xs text-purple-200/75 leading-relaxed px-0.5">{t.compendiumSub}</p>
+
+            <div className="space-y-2.5">
+              {ALL_TILE_TYPES.map((type) => {
+                const count = progress.banishedCounts[type] ?? 0;
+                const unlocked = count > 0;
+                const entry = t.spiritLore[type];
+                const mastery = getSpiritMasteryTier(count);
+                return (
+                  <div
+                    key={type}
+                    style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 118px' }}
+                    className={`p-3.5 rounded-2xl border border-b-[4px] border-b-[#0a0514] flex items-start gap-3.5 ${
+                      unlocked
+                        ? 'bg-[#1c122e]/92 border-amber-300/30 shadow-[0_8px_18px_rgba(6,3,15,0.5)]'
+                        : 'bg-[#140c24]/80 border-purple-300/12'
+                    }`}
+                  >
+                    <div
+                      className={`w-14 h-14 rounded-2xl bg-[#110a1f] border border-purple-300/25 p-[2px] overflow-hidden shrink-0 flex items-center justify-center ${
+                        unlocked ? '' : 'brightness-0 opacity-35'
+                      }`}
+                    >
+                      <TileIcon type={type} className="w-full h-full rounded-[12px]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-amber-50 truncate">
+                          {unlocked ? entry.title : '???'}
+                        </span>
+                        <span className="text-[11px] font-mono font-semibold text-amber-300 tabular-nums whitespace-nowrap">
+                          {t.banishedCountLabel}: {count}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <span className="text-[11px] font-medium text-emerald-300/90 truncate">
+                          {unlocked ? entry.danger : t.lockedLevel}
+                        </span>
+                        {mastery.tier > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-200 whitespace-nowrap">
+                            {mastery.tier === 3
+                              ? t.masteryMaxTag
+                              : t.masteryTierLabel.replace('{tier}', String(mastery.tier))}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-purple-100/75 mt-1.5 leading-relaxed">
+                        {unlocked ? entry.lore : t.compendiumLocked}
+                      </p>
+                      {unlocked && (
+                        <div className="mt-2 h-1.5 rounded-full bg-stone-900/90 overflow-hidden border border-purple-300/15">
+                          <div
+                            className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all"
+                            style={{ width: `${Math.round(mastery.progressRatio * 100)}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-bold text-amber-200">
+                {t.amuletEquippedSlots.replace(
+                  '{count}',
+                  String(progress.equippedAmulets?.length ?? 0)
+                )}
+              </span>
+              <span className="text-[11px] text-purple-200/70">{t.amuletMenuEmpty}</span>
+            </div>
+
+            <div className="space-y-2.5">
+              {ALL_AMULET_IDS.map((id) => {
+                const spec = AMULET_SPECS[id];
+                const meta = t.amulets[id];
+                const milestone = getAmuletMilestoneProgress(id, progress.banishedCounts);
+                const milestoneMet = isAmuletMilestoneMet(id, progress.banishedCounts);
+                const isUnlocked = unlockedAmuletSet.has(id) || milestoneMet;
+                const isEquipped = equippedSet.has(id);
+                const canBuy = !isUnlocked && progress.spiritCoins >= spec.coinCost;
+                const pct = Math.min(100, Math.round((milestone.current / milestone.target) * 100));
+
+                return (
+                  <div
+                    key={id}
+                    className={`p-3.5 rounded-2xl border border-b-[4px] border-b-[#0a0514] space-y-2.5 ${
+                      isEquipped
+                        ? 'bg-[#251833]/95 border-amber-300/70 shadow-[0_0_20px_rgba(251,191,36,0.18)]'
+                        : isUnlocked
+                          ? 'bg-[#1c122e]/92 border-emerald-400/35'
+                          : 'bg-[#150d25]/88 border-purple-300/20'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-12 h-12 rounded-2xl bg-[#110a1f] border border-amber-300/35 p-1 shrink-0 flex items-center justify-center">
+                        <TileIcon type={spec.iconTile} className="w-full h-full rounded-[10px]" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-amber-50 truncate">
+                            {meta.name}
+                          </span>
+                          {isEquipped && (
+                            <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/50 text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
+                              {t.amuletEquippedTag}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-purple-100/80 mt-0.5 leading-snug">{meta.desc}</p>
+                      </div>
+                    </div>
+
+                    {!isUnlocked ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-[11px] text-purple-200/75">
+                          <span>{meta.milestoneHint}</span>
+                          <span className="font-mono font-bold text-amber-300 tabular-nums">
+                            {t.amuletMilestoneLabel
+                              .replace('{cur}', String(Math.min(milestone.current, milestone.target)))
+                              .replace('{target}', String(milestone.target))}
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-stone-900 overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-amber-500 to-amber-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        {onUnlockAmuletWithCoins && (
+                          <button
+                            type="button"
+                            disabled={!canBuy}
+                            onClick={() => onUnlockAmuletWithCoins(id)}
+                            className={`w-full min-h-[38px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                              canBuy
+                                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05] cursor-pointer active:translate-y-[1px]'
+                                : 'bg-[#120a20] text-purple-300/40 border border-purple-300/15 cursor-not-allowed'
+                            }`}
+                          >
+                            <Coins className="w-3.5 h-3.5" />
+                            <span>{t.amuletBuyBtn.replace('{cost}', String(spec.coinCost))}</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      onToggleEquipAmulet && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleEquipAmulet(id)}
+                          className={`w-full min-h-[38px] rounded-xl text-xs font-bold transition cursor-pointer active:translate-y-[1px] ${
+                            isEquipped
+                              ? 'bg-[#2a173d] hover:bg-[#381f52] border border-amber-300/45 text-amber-200'
+                              : 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#05241b] shadow-sm hover:brightness-105'
+                          }`}
+                        >
+                          {isEquipped ? t.amuletUnequipBtn : t.amuletEquipBtn}
+                        </button>
+                      )
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </main>
     </div>
   );
@@ -1175,6 +1427,8 @@ interface InsufficientCoinsScreenProps {
   lang: Lang;
   neededCost: number;
   currentCoins: number;
+  bossLevel?: number;
+  onPracticeBoss?: (level: number) => void;
   onOpenChapters: () => void;
   onStartDaily: () => void;
   onBack: () => void;
@@ -1184,6 +1438,8 @@ export const InsufficientCoinsView: React.FC<InsufficientCoinsScreenProps> = ({
   lang,
   neededCost,
   currentCoins,
+  bossLevel,
+  onPracticeBoss,
   onOpenChapters,
   onStartDaily,
   onBack,
@@ -1215,6 +1471,16 @@ export const InsufficientCoinsView: React.FC<InsufficientCoinsScreenProps> = ({
       </main>
 
       <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
+        {bossLevel && bossLevel % 10 === 0 && onPracticeBoss && (
+          <button
+            type="button"
+            onClick={() => onPracticeBoss(bossLevel)}
+            className="w-full min-h-[48px] rounded-2xl bg-[#13292a]/92 hover:bg-[#1a393b] border border-cyan-300/50 border-b-[4px] border-b-[#071618] text-cyan-100 font-bold text-sm flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+          >
+            <Shield className="w-4 h-4 text-cyan-300" />
+            <span>{t.bossPracticeBtn}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenChapters}
@@ -1252,6 +1518,7 @@ interface SettingsScreenProps {
   onSignOut: () => void;
   onInstallApp: () => void;
   onOpenIOSGuide: () => void;
+  onStartTutorial?: () => void;
   onBack: () => void;
 }
 
@@ -1270,6 +1537,7 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
   onSignOut,
   onInstallApp,
   onOpenIOSGuide,
+  onStartTutorial,
   onBack,
 }) => {
   const t = i18n[lang];
@@ -1389,6 +1657,16 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
               </button>
             </div>
           </div>
+          {onStartTutorial && (
+            <button
+              type="button"
+              onClick={onStartTutorial}
+              className="w-full min-h-[42px] rounded-xl bg-[#27173d] hover:bg-[#341f52] border border-amber-300/40 text-amber-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-amber-300" />
+              <span>{t.tutorialReplayBtn}</span>
+            </button>
+          )}
         </section>
 
         {/* Profile & Spirit Badge (Syncs to Leaderboard) */}
@@ -1495,10 +1773,15 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
 /* === HOW TO PLAY PORTRAIT SCREEN === */
 interface HowToPlayScreenProps {
   lang: Lang;
+  onStartTutorial?: () => void;
   onBack: () => void;
 }
 
-export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({ lang, onBack }) => {
+export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({
+  lang,
+  onStartTutorial,
+  onBack,
+}) => {
   const t = i18n[lang];
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
@@ -1510,6 +1793,47 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({ lang, onBack }) 
       />
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+        {onStartTutorial && (
+          <button
+            type="button"
+            onClick={onStartTutorial}
+            className="w-full min-h-[48px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(251,191,36,0.3)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{t.tutorialStartBtn}</span>
+          </button>
+        )}
+
+        {/* Signature Spirit Tile Powers Guide */}
+        <div className="p-4 rounded-2xl bg-[#1c122e]/92 border border-amber-300/30 border-b-[4px] border-b-[#0a0514] space-y-2.5">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-amber-200">
+            <Wand2 className="w-4 h-4 text-amber-300 shrink-0" />
+            <span>{t.tilePowersTitle}</span>
+          </div>
+          <p className="text-[11px] text-purple-200/75">{t.tilePowersSub}</p>
+          <div className="space-y-2 text-xs">
+            {(
+              [
+                { type: 'lotus', label: `${t.tiles.lotus} / ${t.tiles.yant}`, desc: t.tilePowerLotusDesc, color: 'text-emerald-300' },
+                { type: 'incense', label: t.tiles.incense, desc: t.tilePowerIncenseDesc, color: 'text-cyan-300' },
+                { type: 'lantern', label: t.tiles.lantern, desc: t.tilePowerLanternDesc, color: 'text-sky-300' },
+                { type: 'kris', label: t.tiles.kris, desc: t.tilePowerKrisDesc, color: 'text-fuchsia-300' },
+                { type: 'kuman', label: t.tiles.kuman, desc: t.tilePowerKumanDesc, color: 'text-amber-300' },
+              ] as const
+            ).map((row) => (
+              <div key={row.type} className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#110a1f] border border-purple-300/25 p-0.5 shrink-0 flex items-center justify-center">
+                  <TileIcon type={row.type} className="w-full h-full rounded-[6px]" />
+                </div>
+                <div className="min-w-0 leading-snug">
+                  <span className={`font-bold ${row.color}`}>{row.label}: </span>
+                  <span className="text-purple-100/80">{row.desc}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
           <ol className="space-y-3 text-xs sm:text-sm text-purple-100/85 leading-relaxed list-decimal list-inside">
             <li>{t.rule1}</li>
@@ -1802,6 +2126,8 @@ interface OutOfHeartsScreenProps {
   nextHeartInMs: number;
   potionCount: number;
   highPotionCount: number;
+  practiceBossLevel?: number;
+  onPracticeBoss?: (level: number) => void;
   onUsePotion: (itemId: 'potion' | 'highPotion') => void;
   onStartEndless: () => void;
   onOpenInventory: () => void;
@@ -1814,6 +2140,8 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
   nextHeartInMs,
   potionCount,
   highPotionCount,
+  practiceBossLevel,
+  onPracticeBoss,
   onUsePotion,
   onStartEndless,
   onOpenInventory,
@@ -1863,6 +2191,16 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
       </main>
 
       <footer className="shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
+        {practiceBossLevel && practiceBossLevel % 10 === 0 && onPracticeBoss && (
+          <button
+            type="button"
+            onClick={() => onPracticeBoss(practiceBossLevel)}
+            className="w-full min-h-[44px] rounded-2xl bg-[#13292a]/92 hover:bg-[#1a393b] border border-cyan-300/45 border-b-[3px] border-b-[#071618] text-cyan-100 font-bold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+          >
+            <Shield className="w-4 h-4 text-cyan-300" />
+            <span>{t.bossPracticeBtn}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onStartEndless}

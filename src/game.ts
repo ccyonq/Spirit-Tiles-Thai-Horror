@@ -32,6 +32,7 @@ export interface LevelConfig {
   isEndless: boolean;
   endlessWave?: number;
   isBoss: boolean;
+  isPractice?: boolean;
   bossKind?: BossKind;
   isBreather: boolean;
   bossTier: number;
@@ -566,6 +567,20 @@ export function generateSolvableLevel(level: number): GeneratedLevel {
   return buildSolvableBoardFromConfig(config, Math.random);
 }
 
+/** Generate free Practice Boss level (0 hearts, 0 coins, no rewards) */
+export function generatePracticeBossLevel(level: number): GeneratedLevel {
+  const safeBossLevel = Math.max(10, Math.round(level / 10) * 10);
+  const baseConfig = getLevelConfig(safeBossLevel);
+  const config: LevelConfig = {
+    ...baseConfig,
+    isBoss: true,
+    isPractice: true,
+    isDaily: false,
+    isEndless: false,
+  };
+  return buildSolvableBoardFromConfig(config, Math.random);
+}
+
 /** Generate global deterministic Daily Cursed Shrine level seeded by YYYY-MM-DD */
 export function generateDailyShrineLevel(dateKey: string = getTodayDateKey()): GeneratedLevel {
   const rand = createRng(`spirit-tiles-daily-${dateKey}`);
@@ -661,6 +676,9 @@ export const PVP_COMBO3_TIME_BONUS_MS = 2000;
 export const PVP_TILES_PER_ATTACK = 6; // Send 3 tiles to rival after every 6 tiles matched (2 triplets)
 export const PVP_WIN_COINS = 25;
 export const PVP_LOSE_COINS = 8;
+export const PVP_BOT_WIN_COINS = 15;
+export const PVP_BOT_LOSE_COINS = 5;
+export const PVP_DEFLECT_WINDOW_MS = 1800;
 
 /** Generate deterministic fair PvP board shared identically by both players from the match seed */
 export function generatePvpBoard(seed: string): GeneratedLevel {
@@ -694,17 +712,24 @@ export function generatePvpBoard(seed: string): GeneratedLevel {
 /**
  * Drop 3 identical incoming attack tiles onto a player's PvP board.
  * Preserves 3-of-a-kind solvability and ensures incoming tiles land on uncovered, non-overlapping slots.
+ * Combo Curses:
+ * - combo >= 3: 1 tile arrives disguised as a Mirage decoy (shatters on 1st tap)
+ * - combo >= 5: 1 tile arrives with a 13s Cursed countdown
  */
 export function spawnIncomingPvpTiles(
   boardTiles: BoardTile[],
   tileType: TileType,
   attackId: string,
   gridCols = 12,
-  gridRows = 14
-): { tiles: BoardTile[]; spawnedIds: string[] } {
+  gridRows = 14,
+  curseCombo = 1
+): { tiles: BoardTile[]; spawnedIds: string[]; appliedMirage: boolean; appliedCursed: boolean } {
   const nextTiles = [...boardTiles];
   const spawnedIds: string[] = [];
   const placedCoords: Array<{ col: number; row: number; layer: number }> = [];
+  const otherTypes = ALL_TILE_TYPES.filter((t) => t !== tileType);
+  const shouldMirage = curseCombo >= 3 && otherTypes.length > 0;
+  const shouldCurse = curseCombo >= 5;
 
   for (let i = 0; i < 3; i++) {
     let chosen: { col: number; row: number; layer: number } | null = null;
@@ -766,6 +791,12 @@ export function spawnIncomingPvpTiles(
     }
 
     const tileId = `pvp_atk_${attackId}_${i}`;
+    const mirageType =
+      shouldMirage && i === 0
+        ? otherTypes[Math.floor(Math.random() * otherTypes.length)]
+        : undefined;
+    const isCursed = shouldCurse && i === 1;
+
     nextTiles.push({
       id: tileId,
       type: tileType,
@@ -776,14 +807,20 @@ export function spawnIncomingPvpTiles(
       boundNeighborIds: [],
       shadow: false,
       revealed: true,
-      cursed: false,
+      cursed: isCursed,
       cursedMs: 13000,
+      mirageType,
     });
     placedCoords.push(chosen);
     spawnedIds.push(tileId);
   }
 
-  return { tiles: nextTiles, spawnedIds };
+  return {
+    tiles: nextTiles,
+    spawnedIds,
+    appliedMirage: shouldMirage,
+    appliedCursed: shouldCurse,
+  };
 }
 
 export function getSortedTrayInsertIndex(tray: TrayTile[], type: TileType): number {
@@ -1181,5 +1218,205 @@ export function rollEndlessLoot(): InventoryItemId[] {
 
   return dropped;
 }
+
+/** Shatter 1 Mirage decoy tile on the board (Kris Dagger power or Mirror Ward amulet) */
+export function shatterOneMirageTile(
+  boardTiles: BoardTile[]
+): { tiles: BoardTile[]; shatteredId: string | null } {
+  const candidates = boardTiles
+    .filter((t) => Boolean(t.mirageType))
+    .sort((a, b) => b.layer - a.layer);
+  if (candidates.length === 0) {
+    return { tiles: boardTiles, shatteredId: null };
+  }
+  const targetId = candidates[0].id;
+  return {
+    tiles: boardTiles.map((t) => (t.id === targetId ? { ...t, mirageType: undefined } : t)),
+    shatteredId: targetId,
+  };
+}
+
+/** Shatter all Mirage decoy tiles on the board (Endless Mirror Sight blessing) */
+export function shatterAllMirageTiles(
+  boardTiles: BoardTile[]
+): { tiles: BoardTile[]; shatteredCount: number } {
+  let shatteredCount = 0;
+  const tiles = boardTiles.map((t) => {
+    if (t.mirageType) {
+      shatteredCount++;
+      return { ...t, mirageType: undefined };
+    }
+    return t;
+  });
+  return { tiles, shatteredCount };
+}
+
+// === Equippable Thai Amulets & Compendium Mastery ===
+export type AmuletId =
+  | 'takrutSpeed'
+  | 'monkRosary'
+  | 'goldenKuman'
+  | 'mirrorWard'
+  | 'candleRelic'
+  | 'spiritPouch';
+
+export const ALL_AMULET_IDS: AmuletId[] = [
+  'takrutSpeed',
+  'monkRosary',
+  'goldenKuman',
+  'mirrorWard',
+  'candleRelic',
+  'spiritPouch',
+];
+
+export const MAX_EQUIPPED_AMULETS = 2;
+
+export interface AmuletSpec {
+  id: AmuletId;
+  iconTile: TileType;
+  coinCost: number;
+  milestoneType: 'total' | 'holy' | 'kuman' | 'mirrorKrasue';
+  milestoneTarget: number;
+  accentClass: string;
+}
+
+export const AMULET_SPECS: Record<AmuletId, AmuletSpec> = {
+  takrutSpeed: {
+    id: 'takrutSpeed',
+    iconTile: 'lantern',
+    coinCost: 60,
+    milestoneType: 'total',
+    milestoneTarget: 15,
+    accentClass: 'border-amber-400/60 bg-amber-950/35 text-amber-200',
+  },
+  monkRosary: {
+    id: 'monkRosary',
+    iconTile: 'lotus',
+    coinCost: 80,
+    milestoneType: 'holy',
+    milestoneTarget: 10,
+    accentClass: 'border-emerald-400/60 bg-emerald-950/35 text-emerald-200',
+  },
+  goldenKuman: {
+    id: 'goldenKuman',
+    iconTile: 'kuman',
+    coinCost: 100,
+    milestoneType: 'kuman',
+    milestoneTarget: 8,
+    accentClass: 'border-yellow-400/60 bg-yellow-950/35 text-yellow-200',
+  },
+  mirrorWard: {
+    id: 'mirrorWard',
+    iconTile: 'mirror',
+    coinCost: 90,
+    milestoneType: 'mirrorKrasue',
+    milestoneTarget: 8,
+    accentClass: 'border-purple-400/60 bg-purple-950/35 text-purple-200',
+  },
+  candleRelic: {
+    id: 'candleRelic',
+    iconTile: 'incense',
+    coinCost: 110,
+    milestoneType: 'total',
+    milestoneTarget: 25,
+    accentClass: 'border-orange-400/60 bg-orange-950/35 text-orange-200',
+  },
+  spiritPouch: {
+    id: 'spiritPouch',
+    iconTile: 'sanphraphum',
+    coinCost: 120,
+    milestoneType: 'total',
+    milestoneTarget: 20,
+    accentClass: 'border-cyan-400/60 bg-cyan-950/35 text-cyan-200',
+  },
+};
+
+export function getTotalBanishedCount(counts: Record<TileType, number>): number {
+  let total = 0;
+  for (const t of ALL_TILE_TYPES) {
+    total += Math.max(0, Math.floor(counts[t] || 0));
+  }
+  return total;
+}
+
+export function getAmuletMilestoneProgress(
+  id: AmuletId,
+  counts: Record<TileType, number>
+): { current: number; target: number } {
+  const spec = AMULET_SPECS[id];
+  let current = 0;
+  switch (spec.milestoneType) {
+    case 'total':
+      current = getTotalBanishedCount(counts);
+      break;
+    case 'holy':
+      current = (counts.lotus || 0) + (counts.yant || 0);
+      break;
+    case 'kuman':
+      current = counts.kuman || 0;
+      break;
+    case 'mirrorKrasue':
+      current = (counts.mirror || 0) + (counts.krasue || 0);
+      break;
+  }
+  return { current, target: spec.milestoneTarget };
+}
+
+export function isAmuletMilestoneMet(id: AmuletId, counts: Record<TileType, number>): boolean {
+  const { current, target } = getAmuletMilestoneProgress(id, counts);
+  return current >= target;
+}
+
+/** 3-Tier Spirit Compendium Mastery (Tier 0 = locked, 1 = 1+, 2 = 10+, 3 = 25+) */
+export function getSpiritMasteryTier(count: number): {
+  tier: 0 | 1 | 2 | 3;
+  nextTarget: number | null;
+  progressRatio: number;
+} {
+  const c = Math.max(0, Math.floor(count));
+  if (c >= 25) return { tier: 3, nextTarget: null, progressRatio: 1 };
+  if (c >= 10) return { tier: 2, nextTarget: 25, progressRatio: (c - 10) / 15 };
+  if (c >= 1) return { tier: 1, nextTarget: 10, progressRatio: c / 10 };
+  return { tier: 0, nextTarget: 1, progressRatio: 0 };
+}
+
+// === Roguelike Endless Shrine Blessings ===
+export type EndlessBlessingId =
+  | 'matchTime'
+  | 'comboExtend'
+  | 'autoSnap'
+  | 'doubleGold'
+  | 'mirrorSight'
+  | 'candleHeal';
+
+export const ALL_ENDLESS_BLESSINGS: EndlessBlessingId[] = [
+  'matchTime',
+  'comboExtend',
+  'autoSnap',
+  'doubleGold',
+  'mirrorSight',
+  'candleHeal',
+];
+
+/** Pick 3 distinct Endless Shrine Blessings, preferring non-owned perks while keeping repeatable candleHeal/matchTime available */
+export function rollEndlessBlessingChoices(
+  activeIds: EndlessBlessingId[],
+  count = 3
+): EndlessBlessingId[] {
+  const activeSet = new Set(activeIds);
+  const unowned = ALL_ENDLESS_BLESSINGS.filter((b) => !activeSet.has(b));
+  const repeatable: EndlessBlessingId[] = ['candleHeal', 'matchTime', 'comboExtend'];
+
+  const pool = shuffleArray(unowned);
+  if (pool.length < count) {
+    const extras = shuffleArray(repeatable.filter((b) => !pool.includes(b)));
+    for (const ex of extras) {
+      if (pool.length >= count) break;
+      pool.push(ex);
+    }
+  }
+  return pool.slice(0, count);
+}
+
 
 

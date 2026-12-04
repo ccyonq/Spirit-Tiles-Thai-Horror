@@ -32,9 +32,12 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import {
+  ALL_AMULET_IDS,
   ALL_INVENTORY_ITEMS,
+  MAX_EQUIPPED_AMULETS,
   MAX_HEARTS,
   computeHeartState,
+  type AmuletId,
   type InventoryItemId,
 } from './game';
 import { ALL_TILE_TYPES, GHOST_BADGES, type GhostBadge, type TileType } from './tileArt';
@@ -189,6 +192,9 @@ export interface PlayerProgress {
   claimedChapters: number[];
   dailyBestDate: string;
   dailyBestTimeMs: number;
+  equippedAmulets: AmuletId[];
+  unlockedAmulets: AmuletId[];
+  tutorialCompleted: boolean;
   musicEnabled: boolean;
   sfxEnabled: boolean;
   lang: Lang;
@@ -291,6 +297,9 @@ export function getDefaultProgress(lang: Lang, displayName?: string): PlayerProg
     claimedChapters: [],
     dailyBestDate: '',
     dailyBestTimeMs: 0,
+    equippedAmulets: [],
+    unlockedAmulets: [],
+    tutorialCompleted: false,
     musicEnabled: true,
     sfxEnabled: true,
     lang,
@@ -359,6 +368,18 @@ function sanitizeClaimedChapters(raw: unknown): number[] {
     if (seen.size >= 50) break;
   }
   return Array.from(seen).sort((a, b) => a - b);
+}
+
+function sanitizeAmuletList(raw: unknown, maxLen: number): AmuletId[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<AmuletId>();
+  for (const item of raw) {
+    if (typeof item === 'string' && (ALL_AMULET_IDS as string[]).includes(item)) {
+      seen.add(item as AmuletId);
+      if (seen.size >= maxLen) break;
+    }
+  }
+  return Array.from(seen);
 }
 
 export function computeTotalStars(levelStars: Record<string, number>): number {
@@ -575,6 +596,9 @@ function buildUserPayload(
     claimedChapters: sanitizeClaimedChapters(progress.claimedChapters),
     dailyBestDate: sanitizeDateKey(progress.dailyBestDate),
     dailyBestTimeMs: clampInt(progress.dailyBestTimeMs, 0, 3600000, 0),
+    equippedAmulets: sanitizeAmuletList(progress.equippedAmulets, MAX_EQUIPPED_AMULETS),
+    unlockedAmulets: sanitizeAmuletList(progress.unlockedAmulets, ALL_AMULET_IDS.length),
+    tutorialCompleted: Boolean(progress.tutorialCompleted),
     musicEnabled: Boolean(progress.musicEnabled),
     sfxEnabled: Boolean(progress.sfxEnabled),
     lang: progress.lang === 'th' ? 'th' : 'en',
@@ -966,6 +990,18 @@ function hydrateProgressFromRemoteDoc(
     claimedChapters: sanitizeClaimedChapters(remote.claimedChapters ?? fallback.claimedChapters),
     dailyBestDate: sanitizeDateKey(remote.dailyBestDate ?? fallback.dailyBestDate),
     dailyBestTimeMs: clampInt(remote.dailyBestTimeMs, 0, 3600000, fallback.dailyBestTimeMs),
+    equippedAmulets: sanitizeAmuletList(
+      remote.equippedAmulets ?? fallback.equippedAmulets,
+      MAX_EQUIPPED_AMULETS
+    ),
+    unlockedAmulets: sanitizeAmuletList(
+      remote.unlockedAmulets ?? fallback.unlockedAmulets,
+      ALL_AMULET_IDS.length
+    ),
+    tutorialCompleted:
+      typeof remote.tutorialCompleted === 'boolean'
+        ? remote.tutorialCompleted
+        : fallback.tutorialCompleted,
     musicEnabled:
       typeof remote.musicEnabled === 'boolean' ? remote.musicEnabled : fallback.musicEnabled,
     sfxEnabled: typeof remote.sfxEnabled === 'boolean' ? remote.sfxEnabled : fallback.sfxEnabled,

@@ -81,6 +81,30 @@ service cloud.firestore {
         && (chapters.size() == 0 || chapters[0] is int);
     }
 
+    function isValidAmuletId(id) {
+      return id is string && id in [
+        'takrutSpeed', 'monkRosary', 'goldenKuman', 'mirrorWard', 'candleRelic', 'spiritPouch'
+      ];
+    }
+
+    function isValidEquippedAmulets(list) {
+      return list is list
+        && list.size() <= 2
+        && (list.size() < 1 || isValidAmuletId(list[0]))
+        && (list.size() < 2 || (isValidAmuletId(list[1]) && list[1] != list[0]));
+    }
+
+    function isValidUnlockedAmulets(list) {
+      return list is list
+        && list.size() <= 6
+        && (list.size() < 1 || isValidAmuletId(list[0]))
+        && (list.size() < 2 || isValidAmuletId(list[1]))
+        && (list.size() < 3 || isValidAmuletId(list[2]))
+        && (list.size() < 4 || isValidAmuletId(list[3]))
+        && (list.size() < 5 || isValidAmuletId(list[4]))
+        && (list.size() < 6 || isValidAmuletId(list[5]));
+    }
+
     function isValidItemId(itemId) {
       return itemId is string && itemId in ['rewind', 'shuffle', 'thirdEye', 'pocket', 'potion', 'highPotion'];
     }
@@ -130,6 +154,7 @@ service cloud.firestore {
           'pocketCount', 'potionCount', 'highPotionCount', 'hearts', 'heartsUpdatedAtMs',
           'banishedCounts', 'levelStars', 'claimedChapters',
           'dailyBestDate', 'dailyBestTimeMs',
+          'equippedAmulets', 'unlockedAmulets', 'tutorialCompleted',
           'musicEnabled', 'sfxEnabled', 'lang', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
@@ -154,6 +179,9 @@ service cloud.firestore {
         && isValidClaimedChapters(data.claimedChapters)
         && isValidOptionalDateKey(data.dailyBestDate)
         && data.dailyBestTimeMs is int && data.dailyBestTimeMs >= 0 && data.dailyBestTimeMs <= 3600000
+        && (!('equippedAmulets' in data) || isValidEquippedAmulets(data.equippedAmulets))
+        && (!('unlockedAmulets' in data) || isValidUnlockedAmulets(data.unlockedAmulets))
+        && (!('tutorialCompleted' in data) || data.tutorialCompleted is bool)
         && data.musicEnabled is bool
         && data.sfxEnabled is bool
         && isValidLang(data.lang)
@@ -304,13 +332,14 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().highestLevel >= existing().highestLevel
         && (
-          // Action: Sync game progress, hearts, inventory, compendium, stars, daily best & market trades
+          // Action: Sync game progress, hearts, inventory, compendium, amulets, tutorial, stars, daily best & market trades
           incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName', 'avatarBadge', 'highestLevel', 'currentLevel',
             'totalClears', 'totalStars', 'spiritCoins', 'rewindCount', 'shuffleCount', 'thirdEyeCount',
             'pocketCount', 'potionCount', 'highPotionCount', 'hearts', 'heartsUpdatedAtMs',
             'banishedCounts', 'levelStars', 'claimedChapters',
             'dailyBestDate', 'dailyBestTimeMs',
+            'equippedAmulets', 'unlockedAmulets', 'tutorialCompleted',
             'musicEnabled', 'sfxEnabled', 'lang', 'updatedAt'
           ])
         );

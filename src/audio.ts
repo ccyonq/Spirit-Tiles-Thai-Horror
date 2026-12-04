@@ -1,11 +1,10 @@
-// Procedural Web Audio API Synthesizer Engine for Spirit Tiles: Thai Horror
-// Zero external audio files — 100% synthesized dark Thai horror ambience, jumpscares & tactile SFX
+// Audio Engine for Spirit Tiles: Thai Horror
+// Real composed Thai horror soundtrack (Saw Duang, Ranat Ek, Ching, Khlui, Temple Gong) + tactile horror SFX
+import thaiHorrorBgmUrl from './assets/audio/thai-horror-bgm.mp3';
 
 const MUSIC_KEY = 'spirit_tiles_music';
 const SFX_KEY = 'spirit_tiles_sfx';
 
-// D minor Thai-inspired eerie pentatonic frequencies (D4, F4, G4, A4, C5, D5, F5, G5, A5)
-const EERIE_SCALE = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99, 880.0];
 const COMBO_SCALE = [440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5];
 
 export function triggerHaptic(type: 'tap' | 'match' | 'danger' | 'unlock' | 'jumpscare'): void {
@@ -29,10 +28,12 @@ class SpiritAudioEngine {
 
   private musicEnabled: boolean = true;
   private sfxEnabled: boolean = true;
-  private ambientRunning: boolean = false;
-  private ambientNodes: AudioNode[] = [];
-  private chimeTimer: number | null = null;
-  private windTimer: number | null = null;
+  private bgmRunning: boolean = false;
+  private bgmBuffer: AudioBuffer | null = null;
+  private bgmLoadPromise: Promise<AudioBuffer | null> | null = null;
+  private bgmSource: AudioBufferSourceNode | null = null;
+  private bgmFadeGain: GainNode | null = null;
+  private fallbackAudioEl: HTMLAudioElement | null = null;
 
   constructor() {
     try {
@@ -55,11 +56,14 @@ class SpiritAudioEngine {
     if (this.musicGain && this.ctx) {
       const now = this.ctx.currentTime;
       this.musicGain.gain.cancelScheduledValues(now);
-      this.musicGain.gain.setTargetAtTime(enabled ? 0.34 : 0.0001, now, 0.25);
+      this.musicGain.gain.setTargetAtTime(enabled ? 0.52 : 0.0001, now, 0.22);
     }
-    if (enabled && this.ctx && this.ctx.state === 'running' && !this.ambientRunning) {
+    if (enabled && this.ctx && !this.bgmRunning) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
       this.startAmbientLoop();
-    } else if (!enabled && this.ambientRunning) {
+    } else if (!enabled && this.bgmRunning) {
       this.stopAmbientLoop();
     }
   }
@@ -85,11 +89,11 @@ class SpiritAudioEngine {
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.85;
+      this.masterGain.gain.value = 0.88;
       this.masterGain.connect(this.ctx.destination);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = this.musicEnabled ? 0.34 : 0.0001;
+      this.musicGain.gain.value = this.musicEnabled ? 0.52 : 0.0001;
       this.musicGain.connect(this.masterGain);
 
       this.sfxGain = this.ctx.createGain();
@@ -101,7 +105,7 @@ class SpiritAudioEngine {
       this.ctx.resume().catch(() => {});
     }
 
-    if (this.musicEnabled && !this.ambientRunning) {
+    if (this.musicEnabled && !this.bgmRunning) {
       this.startAmbientLoop();
     }
   }
@@ -126,175 +130,136 @@ class SpiritAudioEngine {
     return buffer;
   }
 
+  private async loadBgmBuffer(): Promise<AudioBuffer | null> {
+    if (this.bgmBuffer) return this.bgmBuffer;
+    if (!this.ctx) return null;
+    if (this.bgmLoadPromise) return this.bgmLoadPromise;
+
+    const ctx = this.ctx;
+    this.bgmLoadPromise = fetch(thaiHorrorBgmUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error(`BGM fetch failed: ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((arrayBuf) => ctx.decodeAudioData(arrayBuf))
+      .then((decoded) => {
+        this.bgmBuffer = decoded;
+        return decoded;
+      })
+      .catch(() => {
+        this.bgmLoadPromise = null;
+        return null;
+      });
+
+    return this.bgmLoadPromise;
+  }
+
+  private startFallbackAudioElement(): void {
+    if (typeof window === 'undefined' || !this.musicEnabled || !this.bgmRunning) return;
+    try {
+      if (!this.fallbackAudioEl) {
+        const el = new Audio(thaiHorrorBgmUrl);
+        el.loop = true;
+        el.volume = 0.44;
+        el.preload = 'auto';
+        this.fallbackAudioEl = el;
+      }
+      this.fallbackAudioEl.volume = 0.44;
+      this.fallbackAudioEl.play().catch(() => {});
+    } catch {
+      // Ignore autoplay restrictions until next user gesture
+    }
+  }
+
   private startAmbientLoop(): void {
-    if (!this.ctx || !this.musicGain || this.ambientRunning) return;
-    this.ambientRunning = true;
+    if (!this.ctx || !this.musicGain || this.bgmRunning) return;
+    this.bgmRunning = true;
 
-    const now = this.ctx.currentTime;
+    this.loadBgmBuffer().then((buffer) => {
+      // Re-check state in case user muted while track was decoding
+      if (!this.bgmRunning || !this.musicEnabled || !this.ctx || !this.musicGain) return;
 
-    // 1. Deep Obsidian Drone (detuned low oscillators through slow breathing lowpass)
-    const droneFilter = this.ctx.createBiquadFilter();
-    droneFilter.type = 'lowpass';
-    droneFilter.frequency.value = 140;
-    droneFilter.Q.value = 2.4;
+      if (!buffer) {
+        this.startFallbackAudioElement();
+        return;
+      }
 
-    const droneGain = this.ctx.createGain();
-    droneGain.gain.setValueAtTime(0.001, now);
-    droneGain.gain.linearRampToValueAtTime(0.24, now + 2.5);
-
-    const osc1 = this.ctx.createOscillator();
-    osc1.type = 'sawtooth';
-    osc1.frequency.value = 55.0;
-
-    const osc2 = this.ctx.createOscillator();
-    osc2.type = 'triangle';
-    osc2.frequency.value = 55.45;
-
-    const osc3 = this.ctx.createOscillator();
-    osc3.type = 'sine';
-    osc3.frequency.value = 82.41;
-
-    const lfo = this.ctx.createOscillator();
-    const lfoGain = this.ctx.createGain();
-    lfo.type = 'sine';
-    lfo.frequency.value = 0.09;
-    lfoGain.gain.value = 55;
-    lfo.connect(lfoGain);
-    lfoGain.connect(droneFilter.frequency);
-
-    osc1.connect(droneFilter);
-    osc2.connect(droneFilter);
-    osc3.connect(droneFilter);
-    droneFilter.connect(droneGain);
-    droneGain.connect(this.musicGain);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc3.start(now);
-    lfo.start(now);
-
-    this.ambientNodes.push(osc1, osc2, osc3, lfo, lfoGain, droneFilter, droneGain);
-
-    // 2. Haunting Ranat / Saw-inspired minor pentatonic chimes loop
-    const scheduleNextChime = () => {
-      if (!this.ambientRunning || !this.musicEnabled) return;
-      const delay = 2200 + Math.random() * 3400;
-      this.chimeTimer = window.setTimeout(() => {
-        if (this.ambientRunning && this.musicEnabled && this.ctx && this.ctx.state === 'running') {
-          this.playAmbientChime();
+      if (this.bgmSource) {
+        try {
+          this.bgmSource.stop();
+          this.bgmSource.disconnect();
+        } catch {
+          // ignore
         }
-        scheduleNextChime();
-      }, delay);
-    };
-    scheduleNextChime();
-
-    // 3. Occasional distant temple wind gust
-    const scheduleNextWind = () => {
-      if (!this.ambientRunning || !this.musicEnabled) return;
-      const delay = 5500 + Math.random() * 6500;
-      this.windTimer = window.setTimeout(() => {
-        if (this.ambientRunning && this.musicEnabled && this.ctx && this.ctx.state === 'running') {
-          this.playWindGust();
+      }
+      if (this.bgmFadeGain) {
+        try {
+          this.bgmFadeGain.disconnect();
+        } catch {
+          // ignore
         }
-        scheduleNextWind();
-      }, delay);
-    };
-    scheduleNextWind();
+      }
+
+      const now = this.ctx.currentTime;
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      // Trim tiny MP3 codec padding (~26ms) so the 64s circular score loops seamlessly with zero gap
+      if (buffer.duration > 2) {
+        source.loopStart = 0.03;
+        source.loopEnd = Math.max(1.5, buffer.duration - 0.035);
+      }
+
+      const fadeGain = this.ctx.createGain();
+      fadeGain.gain.setValueAtTime(0.001, now);
+      fadeGain.gain.linearRampToValueAtTime(1.0, now + 1.4);
+
+      source.connect(fadeGain);
+      fadeGain.connect(this.musicGain);
+      source.start(now, source.loopStart);
+
+      this.bgmSource = source;
+      this.bgmFadeGain = fadeGain;
+    });
   }
 
   private stopAmbientLoop(): void {
-    this.ambientRunning = false;
-    if (this.chimeTimer !== null) {
-      clearTimeout(this.chimeTimer);
-      this.chimeTimer = null;
-    }
-    if (this.windTimer !== null) {
-      clearTimeout(this.windTimer);
-      this.windTimer = null;
-    }
-    for (const node of this.ambientNodes) {
+    this.bgmRunning = false;
+    if (this.bgmSource) {
+      const src = this.bgmSource;
+      const fade = this.bgmFadeGain;
+      this.bgmSource = null;
+      this.bgmFadeGain = null;
       try {
-        if ('stop' in node && typeof (node as OscillatorNode).stop === 'function') {
-          (node as OscillatorNode).stop();
+        if (this.ctx && fade) {
+          const now = this.ctx.currentTime;
+          fade.gain.cancelScheduledValues(now);
+          fade.gain.setTargetAtTime(0.0001, now, 0.14);
+          window.setTimeout(() => {
+            try {
+              src.stop();
+              src.disconnect();
+              fade.disconnect();
+            } catch {
+              // ignore already stopped
+            }
+          }, 350);
+        } else {
+          src.stop();
+          src.disconnect();
+          fade?.disconnect();
         }
-        node.disconnect();
       } catch {
         // ignore already stopped
       }
     }
-    this.ambientNodes = [];
-  }
-
-  private playAmbientChime(): void {
-    if (!this.ctx || !this.musicGain) return;
-    const now = this.ctx.currentTime;
-    const freq = EERIE_SCALE[Math.floor(Math.random() * EERIE_SCALE.length)];
-
-    const carrier = this.ctx.createOscillator();
-    const overtone = this.ctx.createOscillator();
-    const env = this.ctx.createGain();
-    const filter = this.ctx.createBiquadFilter();
-
-    carrier.type = 'triangle';
-    carrier.frequency.setValueAtTime(freq, now);
-    carrier.frequency.exponentialRampToValueAtTime(
-      freq * (Math.random() > 0.5 ? 1.006 : 0.994),
-      now + 1.4
-    );
-
-    overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(freq * 2.756, now);
-
-    filter.type = 'bandpass';
-    filter.frequency.value = freq * 1.6;
-    filter.Q.value = 1.8;
-
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(0.11, now + 0.04);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
-
-    const overtoneGain = this.ctx.createGain();
-    overtoneGain.gain.value = 0.22;
-
-    carrier.connect(filter);
-    overtone.connect(overtoneGain);
-    overtoneGain.connect(filter);
-    filter.connect(env);
-    env.connect(this.musicGain);
-
-    carrier.start(now);
-    overtone.start(now);
-    carrier.stop(now + 2.9);
-    overtone.stop(now + 2.9);
-  }
-
-  private playWindGust(): void {
-    if (!this.ctx || !this.musicGain) return;
-    const buf = this.createNoiseBuffer(3.8);
-    if (!buf) return;
-    const now = this.ctx.currentTime;
-
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(220, now);
-    filter.frequency.exponentialRampToValueAtTime(520, now + 1.6);
-    filter.frequency.exponentialRampToValueAtTime(190, now + 3.6);
-    filter.Q.value = 3.2;
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.16, now + 1.4);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.7);
-
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.musicGain);
-
-    src.start(now);
-    src.stop(now + 3.8);
+    if (this.fallbackAudioEl) {
+      try {
+        this.fallbackAudioEl.pause();
+      } catch {
+        // ignore
+      }
+    }
   }
 
   // === TACTILE & HORROR SFX ===

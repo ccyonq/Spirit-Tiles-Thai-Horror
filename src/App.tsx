@@ -3223,28 +3223,28 @@ export default function App() {
                             ? 'linear-gradient(180deg, #320c14 0%, #16050a 60%, #090205 100%)'
                             : 'linear-gradient(180deg, #17131c 0%, #0b090f 62%, #050408 100%)',
                         borderTop: isCursedActive
-                          ? '1.5px solid rgba(248,113,113,0.95)'
+                          ? '2px solid rgba(248,113,113,0.95)'
                           : isMirageActive && playable
-                            ? '1.5px solid rgba(192,132,252,0.9)'
+                            ? '2px solid rgba(192,132,252,0.92)'
                             : playable
-                              ? `1.5px solid ${accent.rim}cc`
+                              ? `2px solid ${accent.rim}dd`
                               : '1px solid rgba(120,113,108,0.22)',
                         borderLeft: playable
-                          ? '1px solid rgba(255,255,255,0.14)'
+                          ? `1.25px solid ${accent.rim}88`
                           : '1px solid rgba(87,83,78,0.16)',
                         borderRight: playable
-                          ? '1px solid rgba(255,255,255,0.12)'
+                          ? `1.25px solid ${accent.rim}88`
                           : '1px solid rgba(87,83,78,0.16)',
                         borderBottom: playable
                           ? '4px solid #020104'
                           : '4px solid #010103',
                         boxShadow: playable
-                          ? `0 8px 16px rgba(0,0,0,0.92), 0 0 11px ${accent.glow}`
+                          ? `0 8px 16px rgba(0,0,0,0.92), 0 0 12px ${accent.glow}`
                           : '0 4px 10px rgba(0,0,0,0.85)',
                         filter: covered
-                          ? 'brightness(0.36) saturate(0.45)'
+                          ? 'brightness(0.4) saturate(0.48)'
                           : tile.bound
-                            ? 'brightness(0.72)'
+                            ? 'brightness(0.75)'
                             : 'none',
                       }}
                     >

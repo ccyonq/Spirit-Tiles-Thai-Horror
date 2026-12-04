@@ -85,33 +85,33 @@ export const TILE_IMAGE_MAP: Record<TileType, string> = {
 };
 
 const TILE_ALT_LABELS: Record<TileType, string> = {
-  krasue: 'Krasue floating ghost',
-  phitakhon: 'Cursed Phi Ta Khon demon mask',
-  kuman: 'Haunted Kuman Thong spirit statue',
-  sanphraphum: 'Abandoned candlelit spirit house',
-  yant: 'Blood-stained sacred Yant talisman',
-  lotus: 'Ghostly moonlight white lotus',
-  incense: 'Melting funeral candles and incense urn',
-  lantern: 'Haunted cyan corpse-flame spirit lantern',
-  mirror: 'Shattered mirror with ghostly reflection',
-  kris: 'Rusted exorcism ritual Kris dagger',
-  betel: 'Blood-red betel nut shrine offering',
-  crow: 'Red-eyed graveyard crow under blood moon',
+  krasue: 'Krasue floating ghost with toxic green wisps',
+  phitakhon: 'Horned chalk-white and purple Phi Ta Khon mask',
+  kuman: 'Golden Kuman Thong spirit statue',
+  sanphraphum: 'Burning orange haunted spirit house',
+  yant: 'Blood-splattered ivory Yant talisman scroll',
+  lotus: 'Luminous rose-pink haunted lotus',
+  incense: 'Blazing scarlet funeral candles with smoke',
+  lantern: 'Electric cyan corpse-flame spirit lantern',
+  mirror: 'Shattered silver mirror with icy-blue ghostly handprint',
+  kris: 'Gleaming silver wavy ritual Kris dagger',
+  betel: 'Vibrant emerald betel leaves and crimson betel nuts',
+  crow: 'Black graveyard crow silhouetted against blood-red full moon',
 };
 
 export const TILE_ACCENT_COLORS: Record<TileType, { rim: string; glow: string; particle: string }> = {
-  krasue: { rim: '#dc2626', glow: 'rgba(220,38,38,0.48)', particle: '#f87171' },
-  phitakhon: { rim: '#e11d48', glow: 'rgba(225,29,72,0.44)', particle: '#fda4af' },
-  kuman: { rim: '#d97706', glow: 'rgba(217,119,6,0.45)', particle: '#fbbf24' },
-  sanphraphum: { rim: '#f59e0b', glow: 'rgba(245,158,11,0.44)', particle: '#fde047' },
-  yant: { rim: '#eab308', glow: 'rgba(234,179,8,0.46)', particle: '#fcd34d' },
-  lotus: { rim: '#cbd5e1', glow: 'rgba(203,213,225,0.42)', particle: '#f8fafc' },
-  incense: { rim: '#ea580c', glow: 'rgba(234,88,12,0.52)', particle: '#fb923c' },
-  lantern: { rim: '#06b6d4', glow: 'rgba(6,182,212,0.52)', particle: '#67e8f9' },
-  mirror: { rim: '#64748b', glow: 'rgba(148,163,184,0.46)', particle: '#cbd5e1' },
-  kris: { rim: '#94a3b8', glow: 'rgba(148,163,184,0.44)', particle: '#e2e8f0' },
-  betel: { rim: '#10b981', glow: 'rgba(16,185,129,0.44)', particle: '#34d399' },
-  crow: { rim: '#b91c1c', glow: 'rgba(185,28,28,0.52)', particle: '#ef4444' },
+  krasue: { rim: '#4ade80', glow: 'rgba(74,222,128,0.52)', particle: '#86efac' },
+  phitakhon: { rim: '#a855f7', glow: 'rgba(168,85,247,0.52)', particle: '#d8b4fe' },
+  kuman: { rim: '#facc15', glow: 'rgba(250,204,21,0.52)', particle: '#fef08a' },
+  sanphraphum: { rim: '#f97316', glow: 'rgba(249,115,22,0.52)', particle: '#fdba74' },
+  yant: { rim: '#f5e6c8', glow: 'rgba(245,230,200,0.48)', particle: '#fef3c7' },
+  lotus: { rim: '#f472b6', glow: 'rgba(244,114,182,0.52)', particle: '#fbcfe8' },
+  incense: { rim: '#ef4444', glow: 'rgba(239,68,68,0.52)', particle: '#fca5a5' },
+  lantern: { rim: '#22d3ee', glow: 'rgba(34,211,238,0.55)', particle: '#67e8f9' },
+  mirror: { rim: '#38bdf8', glow: 'rgba(56,189,248,0.5)', particle: '#bae6fd' },
+  kris: { rim: '#e2e8f0', glow: 'rgba(226,232,240,0.48)', particle: '#f8fafc' },
+  betel: { rim: '#10b981', glow: 'rgba(16,185,129,0.52)', particle: '#34d399' },
+  crow: { rim: '#dc2626', glow: 'rgba(220,38,38,0.55)', particle: '#f87171' },
 };
 
 interface TileIconProps {
@@ -162,13 +162,13 @@ export const TileIcon: React.FC<TileIconProps> = React.memo(
           draggable={false}
           decoding="async"
           onError={() => setFailed(true)}
-          className="w-full h-full object-cover scale-[1.03] contrast-[1.06] pointer-events-none select-none"
+          className="w-full h-full object-cover scale-[1.02] contrast-[1.05] saturate-[1.05] pointer-events-none select-none"
         />
-        {/* Subtle inner dark horror vignette so image melts seamlessly into the tile frame */}
+        {/* Light inner vignette preserves dark horror framing without dimming vivid tile silhouettes */}
         <div
           className="pointer-events-none absolute inset-0"
           style={{
-            boxShadow: 'inset 0 0 10px 2px rgba(3, 2, 6, 0.72)',
+            boxShadow: 'inset 0 0 7px 1px rgba(3, 2, 6, 0.42)',
           }}
         />
       </div>

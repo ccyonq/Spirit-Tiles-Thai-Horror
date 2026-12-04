@@ -229,7 +229,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                       listing.itemId
                     )}`}
                   >
-                    <div className="w-12 h-12 rounded-2xl bg-[#10081d] border border-purple-300/20 p-1.5 shrink-0 flex items-center justify-center">
+                    <div className="w-14 h-14 rounded-2xl bg-[#160a24] border border-purple-300/30 overflow-hidden shrink-0 flex items-center justify-center shadow-[0_4px_12px_rgba(6,3,15,0.5)]">
                       <ItemIcon itemId={listing.itemId} className="w-full h-full" />
                     </div>
 
@@ -309,7 +309,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                             itemId
                           )} ${selected ? 'ring-2 ring-amber-300' : 'opacity-80 hover:opacity-100'}`}
                         >
-                          <div className="w-10 h-10 rounded-xl bg-[#10081d] border border-purple-300/15 p-1 shrink-0">
+                          <div className="w-11 h-11 rounded-xl bg-[#160a24] border border-purple-300/25 overflow-hidden shrink-0">
                             <ItemIcon itemId={itemId} className="w-full h-full" />
                           </div>
                           <div className="min-w-0 flex-1">
@@ -370,7 +370,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                     )}`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[#10081d] p-1 shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#160a24] border border-purple-300/25 overflow-hidden shrink-0">
                         <ItemIcon itemId={listing.itemId} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">

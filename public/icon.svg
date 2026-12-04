@@ -1,80 +1,131 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <radialGradient id="voidBg" cx="50%" cy="46%" r="68%">
-      <stop offset="0%" stop-color="#2a080d" />
-      <stop offset="55%" stop-color="#0b0509" />
-      <stop offset="100%" stop-color="#030206" />
+    <radialGradient id="twilightBg" cx="50%" cy="42%" r="68%">
+      <stop offset="0%" stop-color="#351954" />
+      <stop offset="58%" stop-color="#1a0c2c" />
+      <stop offset="100%" stop-color="#0f061b" />
     </radialGradient>
-    <radialGradient id="crimsonMist" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#dc2626" stop-opacity="0.55" />
-      <stop offset="65%" stop-color="#7f1d1d" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#030206" stop-opacity="0" />
+    <radialGradient id="mintAura" cx="50%" cy="54%" r="48%">
+      <stop offset="0%" stop-color="#6ee7b7" stop-opacity="0.45" />
+      <stop offset="55%" stop-color="#34d399" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#10091c" stop-opacity="0" />
     </radialGradient>
-    <radialGradient id="ghostGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ecfdf5" />
-      <stop offset="45%" stop-color="#4ade80" stop-opacity="0.85" />
-      <stop offset="100%" stop-color="#065f46" stop-opacity="0" />
-    </radialGradient>
+    <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="hairGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#2c3e5e" />
+      <stop offset="55%" stop-color="#162138" />
+      <stop offset="100%" stop-color="#0c1020" />
+    </linearGradient>
+    <linearGradient id="wispGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d1fae5" />
+      <stop offset="60%" stop-color="#6ee7b7" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
   </defs>
 
-  <!-- Obsidian dark void -->
-  <rect width="512" height="512" rx="96" fill="url(#voidBg)" />
-  <rect x="20" y="20" width="472" height="472" rx="82" fill="none" stroke="#991b1b" stroke-opacity="0.45" stroke-width="6" />
-  <circle cx="256" cy="248" r="196" fill="url(#crimsonMist)" />
+  <!-- Twilight-Plum Storybook Icon Base -->
+  <rect width="512" height="512" rx="108" fill="url(#twilightBg)" />
+  <rect x="18" y="18" width="476" height="476" rx="92" stroke="url(#goldRim)" stroke-opacity="0.72" stroke-width="8" />
+  <circle cx="256" cy="268" r="204" fill="url(#mintAura)" />
 
-  <!-- Wild spectral hair silhouette -->
+  <!-- Twinkling Starry Crown Halo -->
+  <path d="M256 44 L263 60 L280 62 L267 73 L271 90 L256 81 L241 90 L245 73 L232 62 L249 60 Z" fill="#a7f3d0" />
+  <circle cx="192" cy="76" r="8" fill="#fde047" />
+  <circle cx="320" cy="76" r="8" fill="#fde047" />
+  <circle cx="144" cy="112" r="6" fill="#f9a8d4" />
+  <circle cx="368" cy="112" r="6" fill="#f9a8d4" />
+  <circle cx="90" cy="168" r="5" fill="#fef08a" opacity="0.8" />
+  <circle cx="424" cy="164" r="5" fill="#a7f3d0" opacity="0.8" />
+  <circle cx="102" cy="398" r="6" fill="#fbcfe8" opacity="0.75" />
+  <circle cx="410" cy="396" r="6" fill="#fde047" opacity="0.75" />
+
+  <!-- Swirling Cute Mint Spectral Flame Wisps -->
   <path
-    d="M256 62 C192 62, 134 102, 114 166 C94 218, 80 248, 98 290 C114 252, 132 246, 146 276 C140 230, 152 178, 174 150 C180 120, 214 96, 256 96 C298 96, 332 120, 338 150 C360 178, 372 230, 366 276 C380 246, 398 252, 414 290 C432 248, 418 218, 398 166 C378 102, 320 62, 256 62 Z"
-    fill="#09080c"
-    stroke="#27272a"
-    stroke-width="4"
+    d="M126 244 C78 274, 86 340, 152 362 C202 378, 208 424, 256 448 C304 424, 310 378, 360 362 C426 340, 434 274, 386 244"
+    stroke="url(#wispGrad)"
+    stroke-width="22"
+    stroke-linecap="round"
+    opacity="0.9"
+  />
+  <path
+    d="M138 268 C108 292, 114 334, 166 348 C210 360, 218 400, 256 420 C294 400, 302 360, 346 348 C398 334, 404 292, 374 268"
+    stroke="#ecfdf5"
+    stroke-width="8"
+    stroke-linecap="round"
+    opacity="0.75"
   />
 
-  <!-- Pale haunted face -->
+  <!-- Cute Floating Pastel Berry-Rose Heart Charm Trail Underneath (Dark-Fantasy Krasue Nod) -->
   <path
-    d="M178 174 C178 122, 212 96, 256 96 C300 96, 334 122, 334 174 C334 226, 300 282, 256 292 C212 282, 178 226, 178 174 Z"
-    fill="#9ca3af"
-    fill-opacity="0.22"
-    stroke="#52525b"
-    stroke-width="4"
+    d="M256 364 C244 348, 218 352, 218 372 C218 394, 256 416, 256 416 C256 416, 294 394, 294 372 C294 352, 268 348, 256 364 Z"
+    fill="#fb7185"
+    stroke="#170a24"
+    stroke-width="8"
+    stroke-linejoin="round"
   />
+  <path d="M235 370 C235 364, 241 362, 246 365" stroke="#ffe4e6" stroke-width="5" stroke-linecap="round" />
+
+  <!-- Back Flowing Midnight-Blue Hair -->
   <path
-    d="M188 178 C188 134, 216 108, 256 108 C296 108, 324 134, 324 178 C324 222, 294 270, 256 278 C218 270, 188 222, 188 178 Z"
-    fill="#18181b"
-  />
-
-  <!-- Glowing spectral Krasue eyes -->
-  <ellipse cx="222" cy="184" rx="26" ry="18" fill="url(#ghostGlow)" />
-  <ellipse cx="290" cy="184" rx="26" ry="18" fill="url(#ghostGlow)" />
-  <ellipse cx="222" cy="184" rx="13" ry="9" fill="#d1fae5" />
-  <ellipse cx="290" cy="184" rx="13" ry="9" fill="#d1fae5" />
-
-  <!-- Dark blood-stained mouth -->
-  <path d="M234 238 Q256 226 278 238 Q272 260 256 262 Q240 260 234 238 Z" fill="#050307" stroke="#991b1b" stroke-width="3" />
-  <path d="M242 258 L240 278 M256 262 L256 286 M270 258 L272 276" stroke="#b91c1c" stroke-width="4" stroke-linecap="round" />
-
-  <!-- Cursed tendrils & aura -->
-  <path
-    d="M206 284 C194 318, 216 346, 206 376 M244 294 C236 332, 260 356, 252 396 M272 292 C284 328, 268 358, 282 384 M308 282 C318 318, 296 342, 308 370"
-    fill="none"
-    stroke="#dc2626"
+    d="M118 258 C108 164, 164 102, 256 102 C348 102, 404 164, 394 258 C388 318, 362 356, 336 370 C328 334, 326 312, 316 300 H196 C186 312, 184 334, 176 370 C150 356, 124 318, 118 258 Z"
+    fill="url(#hairGrad)"
+    stroke="#0d0718"
     stroke-width="11"
-    stroke-linecap="round"
-    stroke-opacity="0.82"
-  />
-  <path
-    d="M222 292 C214 322, 232 344, 224 368 M290 292 C298 320, 282 342, 292 366"
-    fill="none"
-    stroke="#22c55e"
-    stroke-width="6"
-    stroke-linecap="round"
-    stroke-opacity="0.65"
+    stroke-linejoin="round"
   />
 
-  <!-- Cracked obsidian cursed tile -->
-  <g transform="translate(256 416) rotate(-14)">
-    <rect x="-78" y="-44" width="156" height="88" rx="14" fill="#0c0a12" stroke="#52525b" stroke-width="6" />
-    <path d="M-24 -44 L-6 -4 L22 10 L10 44 M-6 -4 L-38 18" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round" stroke-opacity="0.75" />
-    <circle cx="0" cy="0" r="14" fill="none" stroke="#4ade80" stroke-width="3.5" stroke-opacity="0.7" />
+  <!-- Cute Elf-Like Ghost Ears -->
+  <path d="M148 242 C128 232, 124 264, 148 274 Z" fill="#dcfce7" stroke="#0d0718" stroke-width="8" stroke-linejoin="round" />
+  <path d="M364 242 C384 232, 388 264, 364 274 Z" fill="#dcfce7" stroke="#0d0718" stroke-width="8" stroke-linejoin="round" />
+
+  <!-- Plump Pale-Mint Chibi Face -->
+  <ellipse cx="256" cy="252" rx="108" ry="96" fill="#e6fffa" stroke="#0d0718" stroke-width="10" />
+
+  <!-- Soft Curtain Bangs -->
+  <path
+    d="M144 234 C150 144, 198 112, 256 112 C314 112, 362 144, 368 234 C344 218, 320 202, 304 180 C294 202, 272 216, 246 218 C236 202, 224 192, 214 180 C196 204, 172 222, 144 234 Z"
+    fill="url(#hairGrad)"
+    stroke="#0d0718"
+    stroke-width="9"
+    stroke-linejoin="round"
+  />
+  <!-- Glossy hair highlights -->
+  <path d="M196 148 C218 134, 244 132, 266 138" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="7" stroke-linecap="round" />
+
+  <!-- Adorable Pink Thai Lotus Hair Clip -->
+  <g transform="translate(332 162) rotate(14)">
+    <path d="M0 -42 C18 -26, 22 0, 0 18 C-22 0, -18 -26, 0 -42 Z" fill="#f472b6" stroke="#180a26" stroke-width="6" />
+    <path d="M-36 -18 C-16 -20, 0 -4, -4 18 C-26 14, -40 -2, -36 -18 Z" fill="#f9a8d4" stroke="#180a26" stroke-width="6" />
+    <path d="M36 -18 C16 -20, 0 -4, 4 18 C26 14, 40 -2, 36 -18 Z" fill="#f9a8d4" stroke="#180a26" stroke-width="6" />
+    <circle cx="0" cy="-2" r="12" fill="#fde047" stroke="#180a26" stroke-width="5" />
   </g>
+
+  <!-- Big Sparkly Emerald Chibi Eyes -->
+  <g>
+    <!-- Left eye -->
+    <circle cx="206" cy="256" r="30" fill="#064e3b" stroke="#0d0718" stroke-width="6" />
+    <circle cx="206" cy="260" r="20" fill="#10b981" />
+    <circle cx="206" cy="256" r="11" fill="#052e16" />
+    <circle cx="195" cy="244" r="9" fill="#ffffff" />
+    <circle cx="216" cy="268" r="4.5" fill="#fef08a" />
+    <!-- Right eye -->
+    <circle cx="306" cy="256" r="30" fill="#064e3b" stroke="#0d0718" stroke-width="6" />
+    <circle cx="306" cy="260" r="20" fill="#10b981" />
+    <circle cx="306" cy="256" r="11" fill="#052e16" />
+    <circle cx="295" cy="244" r="9" fill="#ffffff" />
+    <circle cx="316" cy="268" r="4.5" fill="#fef08a" />
+  </g>
+
+  <!-- Rosy Blush Cheeks -->
+  <ellipse cx="168" cy="288" rx="18" ry="10" fill="#fb7185" opacity="0.58" />
+  <ellipse cx="344" cy="288" rx="18" ry="10" fill="#fb7185" opacity="0.58" />
+
+  <!-- Happy Little Smiling Mouth with Tiny Cute Vampire Fangs -->
+  <path d="M232 296 Q256 322 280 296 Z" fill="#9f1239" stroke="#0d0718" stroke-width="6" stroke-linejoin="round" />
+  <path d="M240 299 L244 309 L249 299 Z" fill="#ffffff" />
+  <path d="M263 299 L268 309 L272 299 Z" fill="#ffffff" />
 </svg>

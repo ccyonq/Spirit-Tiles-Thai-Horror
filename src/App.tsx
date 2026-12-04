@@ -3330,29 +3330,43 @@ export default function App() {
                           : isCursedActive
                             ? 'linear-gradient(180deg, #4c1129 0%, #240818 65%, #14050f 100%)'
                             : `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
-                        borderTop: isCursedActive
-                          ? '2px solid rgba(251,113,133,0.96)'
-                          : isMirageActive && playable
-                            ? '2px solid rgba(216,180,254,0.95)'
+                        borderTop: isHiddenShadow
+                          ? '2px solid rgba(192,132,252,0.55)'
+                          : isCursedActive
+                            ? '2px solid rgba(251,113,133,0.98)'
+                            : isMirageActive && playable
+                              ? '2px solid rgba(192,132,252,0.98)'
+                              : playable
+                                ? `2px solid ${accent.rim}`
+                                : '1.5px solid rgba(192,132,252,0.22)',
+                        borderLeft: isHiddenShadow
+                          ? '2px solid rgba(168,85,247,0.4)'
+                          : isCursedActive
+                            ? '2px solid rgba(244,63,94,0.88)'
                             : playable
                               ? `2px solid ${accent.rim}`
-                              : '1.5px solid rgba(192,132,252,0.22)',
-                        borderLeft: playable
-                          ? `1.5px solid ${accent.rim}aa`
-                          : '1px solid rgba(168,85,247,0.16)',
-                        borderRight: playable
-                          ? `1.5px solid ${accent.rim}aa`
-                          : '1px solid rgba(168,85,247,0.16)',
-                        borderBottom: playable
-                          ? '5px solid #0b0514'
-                          : '4px solid #090412',
+                              : '1px solid rgba(168,85,247,0.16)',
+                        borderRight: isHiddenShadow
+                          ? '2px solid rgba(168,85,247,0.4)'
+                          : isCursedActive
+                            ? '2px solid rgba(244,63,94,0.88)'
+                            : playable
+                              ? `2px solid ${accent.rim}`
+                              : '1px solid rgba(168,85,247,0.16)',
+                        borderBottom: isHiddenShadow
+                          ? '5px solid #090412'
+                          : isCursedActive
+                            ? '5px solid #881337'
+                            : playable
+                              ? `5px solid ${accent.edgeBottom}`
+                              : '4px solid #090412',
                         boxShadow: playable
-                          ? `0 8px 16px rgba(8,4,16,0.82), 0 0 14px ${accent.glow}`
-                          : '0 4px 10px rgba(8,4,16,0.72)',
+                          ? `0 7px 14px rgba(8,4,16,0.84), 0 0 10px ${accent.glow}`
+                          : '0 4px 10px rgba(8,4,16,0.75)',
                         filter: covered
-                          ? 'brightness(0.46) saturate(0.58)'
+                          ? 'brightness(0.42) saturate(0.5)'
                           : tile.bound
-                            ? 'brightness(0.8)'
+                            ? 'brightness(0.76)'
                             : 'none',
                       }}
                     >
@@ -3383,12 +3397,19 @@ export default function App() {
                           >
                             <path
                               d="M10 4 L28 24 L18 42 L34 60 M48 8 L30 28 L44 48"
-                              stroke="#f5d0fe"
-                              strokeWidth="1.8"
+                              stroke="#3b0764"
+                              strokeWidth="3.2"
                               strokeLinecap="round"
-                              opacity="0.88"
+                              opacity="0.78"
                             />
-                            <circle cx="14" cy="14" r="2.6" fill="#d8b4fe" opacity="0.9" />
+                            <path
+                              d="M10 4 L28 24 L18 42 L34 60 M48 8 L30 28 L44 48"
+                              stroke="#f5d0fe"
+                              strokeWidth="1.7"
+                              strokeLinecap="round"
+                              opacity="0.95"
+                            />
+                            <circle cx="14" cy="14" r="3" fill="#a855f7" stroke="#f5d0fe" strokeWidth="1" />
                           </svg>
                         )}
 
@@ -3402,20 +3423,27 @@ export default function App() {
                           >
                             <path
                               d="M3 10 L57 54 M57 10 L3 54"
-                              stroke="#fffbeb"
-                              strokeWidth="3.6"
+                              stroke="#2e1065"
+                              strokeWidth="6.2"
                               strokeLinecap="round"
-                              opacity="0.95"
+                              opacity="0.72"
                             />
                             <path
                               d="M3 10 L57 54 M57 10 L3 54"
-                              stroke="#fbbf24"
-                              strokeWidth="1.2"
-                              strokeDasharray="4 4"
-                              opacity="0.88"
+                              stroke="#fffbeb"
+                              strokeWidth="3.6"
+                              strokeLinecap="round"
+                              opacity="0.98"
                             />
-                            <circle cx="30" cy="32" r="5.5" fill="#fef3c7" stroke="#f59e0b" strokeWidth="1.5" />
-                            <circle cx="30" cy="32" r="2" fill="#f43f5e" />
+                            <path
+                              d="M3 10 L57 54 M57 10 L3 54"
+                              stroke="#dc2626"
+                              strokeWidth="1.4"
+                              strokeDasharray="4 4"
+                              opacity="0.92"
+                            />
+                            <circle cx="30" cy="32" r="6.2" fill="#fef3c7" stroke="#b91c1c" strokeWidth="2" />
+                            <circle cx="30" cy="32" r="2.2" fill="#dc2626" />
                           </svg>
                         )}
 
@@ -3489,13 +3517,13 @@ export default function App() {
                             }`}
                             style={{
                               background: `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
-                              borderTop: `1.5px solid ${accent.rim}`,
-                              borderLeft: `1px solid ${accent.rim}88`,
-                              borderRight: `1px solid ${accent.rim}88`,
-                              borderBottom: '3px solid #0b0514',
+                              borderTop: `2px solid ${accent.rim}`,
+                              borderLeft: `1.5px solid ${accent.rim}`,
+                              borderRight: `1.5px solid ${accent.rim}`,
+                              borderBottom: `3.5px solid ${accent.edgeBottom}`,
                               boxShadow: isMatching
                                 ? `0 0 22px ${accent.rim}, 0 0 14px #f9a8d4`
-                                : `0 4px 10px rgba(8,4,16,0.8), 0 0 8px ${accent.glow}`,
+                                : `0 4px 10px rgba(8,4,16,0.82), 0 0 6px ${accent.glow}`,
                             }}
                           >
                             <TileIcon type={item.type} className="w-full h-full rounded-[8px]" />
@@ -3515,8 +3543,8 @@ export default function App() {
                   disabled={progress.rewindCount <= 0 || tray.length === 0 || screen !== 'PLAYING'}
                   className="min-h-[58px] rounded-2xl bg-[#1d1230] hover:bg-[#281942] disabled:opacity-40 disabled:cursor-not-allowed border border-amber-300/35 border-b-[4px] border-b-[#0b0516] px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-1 text-amber-300">
-                    <ItemIcon itemId="rewind" className="w-5 h-5 shrink-0" />
+                  <div className="flex items-center gap-1.5 text-amber-300">
+                    <ItemIcon itemId="rewind" className="w-7 h-7 rounded-xl border border-amber-300/45 shrink-0" />
                     <span className="font-mono text-xs font-extrabold tabular-nums">
                       {progress.rewindCount}
                     </span>
@@ -3534,8 +3562,8 @@ export default function App() {
                   }
                   className="min-h-[58px] rounded-2xl bg-[#1d1230] hover:bg-[#281942] disabled:opacity-40 disabled:cursor-not-allowed border border-cyan-300/35 border-b-[4px] border-b-[#0b0516] px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-1 text-cyan-200">
-                    <ItemIcon itemId="shuffle" className="w-5 h-5 shrink-0" />
+                  <div className="flex items-center gap-1.5 text-cyan-200">
+                    <ItemIcon itemId="shuffle" className="w-7 h-7 rounded-xl border border-cyan-300/45 shrink-0" />
                     <span className="font-mono text-xs font-extrabold tabular-nums">
                       {progress.shuffleCount}
                     </span>
@@ -3551,8 +3579,8 @@ export default function App() {
                   disabled={progress.thirdEyeCount <= 0 || !canUseThirdEye || screen !== 'PLAYING'}
                   className="min-h-[58px] rounded-2xl bg-[#1d1230] hover:bg-[#281942] disabled:opacity-40 disabled:cursor-not-allowed border border-purple-300/40 border-b-[4px] border-b-[#0b0516] px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-1 text-purple-200">
-                    <ItemIcon itemId="thirdEye" className="w-5 h-5 shrink-0" />
+                  <div className="flex items-center gap-1.5 text-purple-200">
+                    <ItemIcon itemId="thirdEye" className="w-7 h-7 rounded-xl border border-purple-300/50 shrink-0" />
                     <span className="font-mono text-xs font-extrabold tabular-nums">
                       {progress.thirdEyeCount}
                     </span>
@@ -3579,8 +3607,17 @@ export default function App() {
                 >
                   {pocketTile !== null ? (
                     <>
-                      <div className="w-6 h-6 rounded-lg overflow-hidden border border-emerald-300/65 flex items-center justify-center">
-                        <TileIcon type={pocketTile.type} className="w-full h-full" />
+                      <div
+                        className="w-8 h-8 rounded-xl overflow-hidden flex items-center justify-center p-[1px]"
+                        style={{
+                          background: `linear-gradient(180deg, ${TILE_ACCENT_COLORS[pocketTile.type].bgTop} 0%, ${TILE_ACCENT_COLORS[pocketTile.type].bgBottom} 100%)`,
+                          borderTop: `1.5px solid ${TILE_ACCENT_COLORS[pocketTile.type].rim}`,
+                          borderLeft: `1.5px solid ${TILE_ACCENT_COLORS[pocketTile.type].rim}`,
+                          borderRight: `1.5px solid ${TILE_ACCENT_COLORS[pocketTile.type].rim}`,
+                          borderBottom: `2.5px solid ${TILE_ACCENT_COLORS[pocketTile.type].edgeBottom}`,
+                        }}
+                      >
+                        <TileIcon type={pocketTile.type} className="w-full h-full rounded-[7px]" />
                       </div>
                       <span className="text-[10px] font-bold text-emerald-200 whitespace-nowrap truncate max-w-full">
                         {t.pocketReleaseHint}
@@ -3588,8 +3625,8 @@ export default function App() {
                     </>
                   ) : (
                     <>
-                      <div className="flex items-center gap-1 text-emerald-300">
-                        <ItemIcon itemId="pocket" className="w-5 h-5 shrink-0" />
+                      <div className="flex items-center gap-1.5 text-emerald-300">
+                        <ItemIcon itemId="pocket" className="w-7 h-7 rounded-xl border border-emerald-300/45 shrink-0" />
                         <span className="font-mono text-xs font-extrabold tabular-nums">
                           {progress.pocketCount}
                         </span>
@@ -3656,8 +3693,10 @@ export default function App() {
                     height: `${f.height}px`,
                     background: `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
                     borderTop: `2px solid ${accent.rim}`,
-                    borderBottom: '4px solid #0b0514',
-                    boxShadow: `0 12px 24px rgba(8,4,16,0.88), 0 0 18px ${accent.glow}`,
+                    borderLeft: `2px solid ${accent.rim}`,
+                    borderRight: `2px solid ${accent.rim}`,
+                    borderBottom: `4px solid ${accent.edgeBottom}`,
+                    boxShadow: `0 12px 24px rgba(8,4,16,0.88), 0 0 14px ${accent.glow}`,
                     '--dx': `${f.dx}px`,
                     '--dy': `${f.dy}px`,
                     '--scale-end': f.scaleEnd,

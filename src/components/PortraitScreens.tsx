@@ -286,7 +286,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
                         itemId
                       )}`}
                     >
-                      <div className="w-11 h-11 rounded-xl bg-[#110a1f] border border-purple-300/20 p-1 shrink-0 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-xl bg-[#160a24] border border-purple-300/30 overflow-hidden shrink-0 flex items-center justify-center">
                         <ItemIcon itemId={itemId} className="w-full h-full" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -623,7 +623,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                     onClick={() => onUsePotion('potion')}
                     className="w-full min-h-[44px] px-2 rounded-2xl bg-[#112c26]/90 hover:bg-[#163a32] border-2 border-emerald-300/80 border-b-[4px] border-b-[#06221b] text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
                   >
-                    <ItemIcon itemId="potion" className="w-4 h-4 shrink-0" />
+                    <ItemIcon itemId="potion" className="w-5 h-5 rounded-md shrink-0" />
                     <span className="truncate">
                       {t.usePotionBtn} ({potionCount})
                     </span>
@@ -635,7 +635,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                     onClick={() => onUsePotion('highPotion')}
                     className="w-full min-h-[44px] px-2 rounded-2xl bg-[#2a1440]/90 hover:bg-[#381b54] border-2 border-fuchsia-300/85 border-b-[4px] border-b-[#19082b] text-fuchsia-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
                   >
-                    <ItemIcon itemId="highPotion" className="w-4 h-4 shrink-0" />
+                    <ItemIcon itemId="highPotion" className="w-5 h-5 rounded-md shrink-0" />
                     <span className="truncate">
                       {t.useHighPotionBtn} ({highPotionCount})
                     </span>
@@ -1736,7 +1736,7 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
                     itemId
                   )}`}
                 >
-                  <div className="w-12 h-12 rounded-2xl bg-[#110a1f] border border-purple-300/20 p-1.5 shrink-0 flex items-center justify-center">
+                  <div className="w-14 h-14 rounded-2xl bg-[#160a24] border border-purple-300/30 overflow-hidden shrink-0 flex items-center justify-center shadow-[0_4px_12px_rgba(6,3,15,0.5)]">
                     <ItemIcon itemId={itemId} className="w-full h-full" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -1889,7 +1889,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
                 onClick={() => onUsePotion('potion')}
                 className="w-full min-h-[44px] px-2 rounded-2xl bg-[#112c26]/90 hover:bg-[#163a32] border-2 border-emerald-300/80 border-b-[4px] border-b-[#06221b] text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
               >
-                <ItemIcon itemId="potion" className="w-4 h-4 shrink-0" />
+                <ItemIcon itemId="potion" className="w-5 h-5 rounded-md shrink-0" />
                 <span className="truncate">
                   {t.usePotionBtn} ({potionCount})
                 </span>
@@ -1901,7 +1901,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
                 onClick={() => onUsePotion('highPotion')}
                 className="w-full min-h-[44px] px-2 rounded-2xl bg-[#2a1440]/90 hover:bg-[#381b54] border-2 border-fuchsia-300/85 border-b-[4px] border-b-[#19082b] text-fuchsia-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
               >
-                <ItemIcon itemId="highPotion" className="w-4 h-4 shrink-0" />
+                <ItemIcon itemId="highPotion" className="w-5 h-5 rounded-md shrink-0" />
                 <span className="truncate">
                   {t.useHighPotionBtn} ({highPotionCount})
                 </span>

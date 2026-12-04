@@ -5,6 +5,12 @@ import cuteKrasueHeroImg from './assets/images/cute_krasue_hero_1796364566792.jp
 import cutePhitakhonHeroImg from './assets/images/cute_phitakhon_hero_1796364567183.jpg';
 import cuteSkullCandleImg from './assets/images/cute_skull_candle_1796364568193.jpg';
 import tileShadowHandImg from './assets/images/tile_shadow_hand.jpg';
+import cuteItemRewindImg from './assets/images/cute_item_rewind_1796366418335.jpg';
+import cuteItemShuffleImg from './assets/images/cute_item_shuffle_1796366420527.jpg';
+import cuteItemThirdEyeImg from './assets/images/cute_item_thirdeye_1796366420705.jpg';
+import cuteItemPocketImg from './assets/images/cute_item_pocket_1796366422883.jpg';
+import cuteItemPotionImg from './assets/images/cute_item_potion_1796366422389.jpg';
+import cuteItemHighPotionImg from './assets/images/cute_item_high_potion_1796366425042.jpg';
 
 export const HORROR_MENU_BACKDROP_IMG = cuteShrineMenuImg;
 export const HORROR_BOARD_BACKDROP_IMG = cuteBoardBgImg;
@@ -65,91 +71,103 @@ export const GHOST_BADGES: GhostBadge[] = [
 
 export const TILE_ACCENT_COLORS: Record<
   TileType,
-  { rim: string; glow: string; particle: string; bgTop: string; bgBottom: string }
+  { rim: string; glow: string; particle: string; bgTop: string; bgBottom: string; edgeBottom: string }
 > = {
   krasue: {
-    rim: '#6ee7b7',
-    glow: 'rgba(110, 231, 183, 0.48)',
-    particle: '#a7f3d0',
-    bgTop: '#16292a',
-    bgBottom: '#0d151d',
+    rim: '#10b981',
+    glow: 'rgba(16, 185, 129, 0.45)',
+    particle: '#6ee7b7',
+    bgTop: '#ecfdf5',
+    bgBottom: '#a7f3d0',
+    edgeBottom: '#065f46',
   },
   phitakhon: {
-    rim: '#d8b4fe',
-    glow: 'rgba(192, 132, 252, 0.48)',
-    particle: '#e9d5ff',
-    bgTop: '#2a1842',
-    bgBottom: '#150d26',
+    rim: '#9333ea',
+    glow: 'rgba(168, 85, 247, 0.46)',
+    particle: '#d8b4fe',
+    bgTop: '#f5f3ff',
+    bgBottom: '#d8b4fe',
+    edgeBottom: '#581c87',
   },
   kuman: {
-    rim: '#fde047',
+    rim: '#d97706',
     glow: 'rgba(250, 204, 21, 0.48)',
-    particle: '#fef08a',
-    bgTop: '#332215',
-    bgBottom: '#1a110d',
+    particle: '#fde047',
+    bgTop: '#fefce8',
+    bgBottom: '#fde047',
+    edgeBottom: '#92400e',
   },
   sanphraphum: {
-    rim: '#fdba74',
-    glow: 'rgba(251, 146, 60, 0.48)',
-    particle: '#fed7aa',
-    bgTop: '#341c1d',
-    bgBottom: '#1b0f17',
+    rim: '#ea580c',
+    glow: 'rgba(249, 115, 22, 0.46)',
+    particle: '#fdba74',
+    bgTop: '#fff7ed',
+    bgBottom: '#fdba74',
+    edgeBottom: '#9a3412',
   },
   yant: {
-    rim: '#fde68a',
-    glow: 'rgba(253, 230, 138, 0.45)',
-    particle: '#fef3c7',
-    bgTop: '#2c2020',
-    bgBottom: '#171016',
+    rim: '#a16207',
+    glow: 'rgba(217, 119, 6, 0.42)',
+    particle: '#fde68a',
+    bgTop: '#fef9e7',
+    bgBottom: '#e7cfa5',
+    edgeBottom: '#6b4214',
   },
   lotus: {
-    rim: '#f9a8d4',
-    glow: 'rgba(244, 114, 182, 0.5)',
-    particle: '#fbcfe8',
-    bgTop: '#361630',
-    bgBottom: '#1c0c1f',
+    rim: '#db2777',
+    glow: 'rgba(236, 72, 153, 0.48)',
+    particle: '#f9a8d4',
+    bgTop: '#fdf2f8',
+    bgBottom: '#f9a8d4',
+    edgeBottom: '#831843',
   },
   incense: {
-    rim: '#fda4af',
+    rim: '#e11d48',
     glow: 'rgba(244, 63, 94, 0.48)',
-    particle: '#fecdd3',
-    bgTop: '#381524',
-    bgBottom: '#1b0a16',
+    particle: '#fda4af',
+    bgTop: '#fff1f2',
+    bgBottom: '#fda4af',
+    edgeBottom: '#881337',
   },
   lantern: {
-    rim: '#67e8f9',
-    glow: 'rgba(34, 211, 238, 0.5)',
-    particle: '#a5f3fc',
-    bgTop: '#122a38',
-    bgBottom: '#0b1624',
+    rim: '#0891b2',
+    glow: 'rgba(6, 182, 212, 0.48)',
+    particle: '#67e8f9',
+    bgTop: '#ecfeff',
+    bgBottom: '#67e8f9',
+    edgeBottom: '#155e75',
   },
   mirror: {
-    rim: '#93c5fd',
-    glow: 'rgba(96, 165, 250, 0.48)',
-    particle: '#bfdbfe',
-    bgTop: '#192344',
-    bgBottom: '#0f1329',
+    rim: '#2563eb',
+    glow: 'rgba(59, 130, 246, 0.48)',
+    particle: '#93c5fd',
+    bgTop: '#eff6ff',
+    bgBottom: '#93c5fd',
+    edgeBottom: '#1e3a8a',
   },
   kris: {
-    rim: '#e2e8f0',
-    glow: 'rgba(203, 213, 225, 0.44)',
-    particle: '#f1f5f9',
-    bgTop: '#262139',
-    bgBottom: '#131022',
+    rim: '#64748b',
+    glow: 'rgba(148, 163, 184, 0.44)',
+    particle: '#e2e8f0',
+    bgTop: '#f8fafc',
+    bgBottom: '#cbd5e1',
+    edgeBottom: '#334155',
   },
   betel: {
-    rim: '#5eead4',
-    glow: 'rgba(45, 212, 191, 0.48)',
-    particle: '#99f6e4',
-    bgTop: '#122c28',
-    bgBottom: '#0a181a',
+    rim: '#15803d',
+    glow: 'rgba(34, 197, 94, 0.46)',
+    particle: '#86efac',
+    bgTop: '#f0fdf4',
+    bgBottom: '#86efac',
+    edgeBottom: '#14532d',
   },
   crow: {
-    rim: '#fb7185',
-    glow: 'rgba(251, 113, 133, 0.5)',
-    particle: '#fda4af',
-    bgTop: '#321325',
-    bgBottom: '#160916',
+    rim: '#f43f5e',
+    glow: 'rgba(244, 63, 94, 0.52)',
+    particle: '#fb7185',
+    bgTop: '#2b133d',
+    bgBottom: '#140821',
+    edgeBottom: '#4c0519',
   },
 };
 
@@ -158,786 +176,495 @@ const TILE_ALT_LABELS: Record<TileType, string> = {
   phitakhon: 'Cute chibi Phi Ta Khon festival mask with curled gold horns',
   kuman: 'Cute chibi golden Kuman Thong spirit child with jasmine topknot',
   sanphraphum: 'Cute miniature haunted Thai spirit house with peeking ghost',
-  yant: 'Cute sacred Thai Yant parchment scroll tied with crimson ribbon',
-  lotus: 'Cute luminous pink moonlit lotus with sleepy spirit dewdrop',
-  incense: 'Cute smiling crimson ritual candles with heart incense smoke',
+  yant: 'Cute sacred Thai Yant parchment scroll with bold crimson seal',
+  lotus: 'Cute luminous magenta blooming Thai lotus flower',
+  incense: 'Cute trio of red Thai ritual candles with golden flames',
   lantern: 'Cute glowing cyan Thai spirit paper lantern with gold tassels',
-  mirror: 'Cute ornate haunted moon mirror with tiny ghostly paw print',
-  kris: 'Cute starlight Thai Kris ritual dagger with little Naga eyes',
-  betel: 'Cute heart-shaped emerald betel leaves and smiling crimson betel nuts',
-  crow: 'Cute fluffy midnight graveyard crow in front of a rosy full moon',
+  mirror: 'Cute tilted cobalt handheld haunted moon mirror',
+  kris: 'Cute diagonal silver Thai Kris ritual dagger with golden guard',
+  betel: 'Cute glossy green heart-shaped betel leaf with crimson betel nuts',
+  crow: 'Cute black midnight graveyard crow silhouetted against a giant red moon',
 };
 
-/** Cute dark-fantasy kawaii vector artwork for each of the 12 Thai horror spirits */
+/** High-contrast cute dark-fantasy chibi Thai horror vector art engineered for instant silhouette & color recognition */
 const ChibiSpiritSvg: React.FC<{ type: TileType }> = ({ type }) => {
   switch (type) {
+    /* 1. KRASUE — Mint card · Dark midnight bob hair + ghostly mint head + floating heart below */
     case 'krasue':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Glowing pastel-mint spectral flame aura */}
+          {/* Vibrant swirling emerald flame aura */}
           <path
-            d="M11 42 C6 33, 12 22, 16 17 C14 26, 15 33, 20 38 C16 44, 20 53, 32 58 C44 53, 48 44, 44 38 C49 33, 50 26, 48 17 C52 22, 58 33, 53 42 C50 49, 43 58, 32 60 C21 58, 14 49, 11 42 Z"
-            fill="#6ee7b7"
-            opacity="0.34"
+            d="M11 40 C6 30, 12 20, 17 14 C14 25, 16 32, 21 38 C17 45, 21 54, 32 59 C43 54, 47 45, 43 38 C48 32, 50 25, 47 14 C52 20, 58 30, 53 40 C50 48, 43 58, 32 61 C21 58, 14 48, 11 40 Z"
+            fill="#10b981"
+            opacity="0.4"
           />
-          {/* Cute pastel floating spectral heart & wisps below neck */}
+          {/* Floating pastel heart & spectral wisps underneath */}
           <path
-            d="M27 44 C25 49, 24 54, 28 57 M32 45 C32 51, 30 55, 33 59 M37 44 C39 49, 40 53, 36 57"
-            stroke="#a7f3d0"
-            strokeWidth="2.4"
+            d="M26 44 C24 50, 24 55, 28 58 M32 45 V59 M38 44 C40 50, 40 55, 36 58"
+            stroke="#059669"
+            strokeWidth="2.8"
             strokeLinecap="round"
           />
           <path
-            d="M32 49 C32 46.5, 28 45.5, 28 48.2 C28 50.6, 32 53, 32 53 C32 53, 36 50.6, 36 48.2 C36 45.5, 32 46.5, 32 49 Z"
-            fill="#fda4af"
-            stroke="#1b0e26"
-            strokeWidth="1.6"
+            d="M32 49 C32 46, 27 45, 27 48.2 C27 51, 32 54, 32 54 C32 54, 37 51, 37 48.2 C37 45, 32 46, 32 49 Z"
+            fill="#f43f5e"
+            stroke="#160a24"
+            strokeWidth="2"
           />
-          {/* Midnight bob hair back */}
+          {/* Bold midnight-navy bob hair */}
           <path
-            d="M13 33 C11 19, 20 10, 32 10 C44 10, 53 19, 51 33 C51 40, 47 44, 43 43 L21 43 C17 44, 13 40, 13 33 Z"
-            fill="#1e2942"
-            stroke="#12091d"
-            strokeWidth="2.4"
+            d="M11 33 C9 17, 19 8, 32 8 C45 8, 55 17, 53 33 C52 41, 47 45, 43 44 L21 44 C17 45, 12 41, 11 33 Z"
+            fill="#172554"
+            stroke="#0f071c"
+            strokeWidth="2.8"
             strokeLinejoin="round"
           />
-          {/* Pale ghostly mint-ivory face */}
+          {/* Pale glowing mint face */}
           <ellipse
             cx="32"
             cy="31"
-            rx="14.5"
-            ry="13"
-            fill="#e6fff5"
-            stroke="#12091d"
-            strokeWidth="2.2"
+            rx="15"
+            ry="13.5"
+            fill="#f0fdf4"
+            stroke="#0f071c"
+            strokeWidth="2.4"
           />
-          {/* Hair bangs */}
+          {/* Bangs */}
           <path
-            d="M17.5 27 C19 16, 26 13, 32 13 C38 13, 45 16, 46.5 27 C42 25, 39 22, 36 25 C34 21, 30 21, 28 25 C25 22, 22 25, 17.5 27 Z"
-            fill="#273654"
-            stroke="#12091d"
-            strokeWidth="2"
+            d="M17 27 C18.5 15, 25 12, 32 12 C39 12, 45.5 15, 47 27 C42 24.5, 39 21, 36 25 C34 20.5, 30 20.5, 28 25 C25 21, 22 24.5, 17 27 Z"
+            fill="#1e3a8a"
+            stroke="#0f071c"
+            strokeWidth="2.2"
             strokeLinejoin="round"
           />
-          {/* Cute pink lotus hairclip */}
+          {/* Bright hot-pink lotus hairclip */}
           <path
-            d="M42 18 C43 13, 47 13, 47 17 C51 15, 52 19, 48 21 C49 24, 45 24, 43 21 Z"
-            fill="#f9a8d4"
-            stroke="#12091d"
-            strokeWidth="1.5"
+            d="M42 17 C43 11, 48 11, 48 16 C53 14, 54 19, 49 21 C50 25, 45 25, 43 21 Z"
+            fill="#ec4899"
+            stroke="#0f071c"
+            strokeWidth="1.8"
           />
-          <circle cx="45.5" cy="18.5" r="1.6" fill="#fde047" />
-          {/* Big glossy starry emerald eyes */}
-          <circle cx="25.5" cy="31.5" r="4.1" fill="#064e3b" />
-          <circle cx="38.5" cy="31.5" r="4.1" fill="#064e3b" />
-          <circle cx="25.5" cy="32.2" r="2.6" fill="#34d399" />
-          <circle cx="38.5" cy="32.2" r="2.6" fill="#34d399" />
-          <circle cx="24.2" cy="30" r="1.5" fill="#ffffff" />
-          <circle cx="37.2" cy="30" r="1.5" fill="#ffffff" />
-          <circle cx="26.8" cy="33.2" r="0.8" fill="#ecfdf5" />
-          <circle cx="39.8" cy="33.2" r="0.8" fill="#ecfdf5" />
-          {/* Rosy cheeks */}
-          <ellipse cx="20.5" cy="35" rx="2.6" ry="1.5" fill="#fb7185" opacity="0.65" />
-          <ellipse cx="43.5" cy="35" rx="2.6" ry="1.5" fill="#fb7185" opacity="0.65" />
-          {/* Cute tiny vampire fang smile */}
-          <path
-            d="M28.5 36.2 Q32 39.2 35.5 36.2"
-            stroke="#12091d"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-          <polygon points="29.4,36.8 30.8,36.9 30,38.8" fill="#ffffff" />
-          <polygon points="34.6,36.8 33.2,36.9 34,38.8" fill="#ffffff" />
-          {/* Tiny floating stars */}
-          <circle cx="11" cy="14" r="1.6" fill="#a7f3d0" />
-          <circle cx="53" cy="13" r="1.3" fill="#fde047" />
-          <circle cx="14" cy="52" r="1.4" fill="#6ee7b7" />
+          <circle cx="46" cy="18" r="1.8" fill="#fde047" />
+          {/* Big sparkling emerald eyes */}
+          <circle cx="25.5" cy="31.5" r="4.3" fill="#064e3b" />
+          <circle cx="38.5" cy="31.5" r="4.3" fill="#064e3b" />
+          <circle cx="25.5" cy="32.3" r="2.7" fill="#34d399" />
+          <circle cx="38.5" cy="32.3" r="2.7" fill="#34d399" />
+          <circle cx="24" cy="29.8" r="1.6" fill="#ffffff" />
+          <circle cx="37" cy="29.8" r="1.6" fill="#ffffff" />
+          {/* Cute fangs smile */}
+          <path d="M28 36.5 Q32 40 36 36.5" stroke="#0f071c" strokeWidth="2" strokeLinecap="round" />
+          <polygon points="29.2,37.2 31,37.3 30,39.6" fill="#ffffff" />
+          <polygon points="34.8,37.2 33,37.3 34,39.6" fill="#ffffff" />
         </svg>
       );
 
+    /* 2. PHI TA KHON — Vivid Purple card · Tall V-mask + WIDE dramatic curled golden horns */
     case 'phitakhon':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Curled golden festival horns */}
+          {/* HUGE dramatic curved golden horns spanning full width */}
           <path
-            d="M20 20 C11 16, 8 9, 14 7 C19 6, 22 11, 24 16"
-            fill="#fbbf24"
-            stroke="#160a24"
-            strokeWidth="2.2"
+            d="M21 20 C9 19, 3 9, 10 5 C15 3, 21 9, 25 15"
+            fill="#f59e0b"
+            stroke="#1a092e"
+            strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
           <path
-            d="M44 20 C53 16, 56 9, 50 7 C45 6, 42 11, 40 16"
-            fill="#fbbf24"
-            stroke="#160a24"
-            strokeWidth="2.2"
+            d="M43 20 C55 19, 61 9, 54 5 C49 3, 43 9, 39 15"
+            fill="#f59e0b"
+            stroke="#1a092e"
+            strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {/* Cute patchwork tassel collar */}
+          {/* Jagged purple-magenta patchwork collar */}
           <path
-            d="M17 47 L23 57 L32 51 L41 57 L47 47 Z"
-            fill="#be185d"
-            stroke="#160a24"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-          <circle cx="23" cy="57" r="2.2" fill="#fde047" stroke="#160a24" strokeWidth="1.2" />
-          <circle cx="41" cy="57" r="2.2" fill="#fde047" stroke="#160a24" strokeWidth="1.2" />
-          {/* Rounded white-lavender carved Phi Ta Khon mask */}
-          <path
-            d="M17 26 C17 15, 24 11, 32 11 C40 11, 47 15, 47 26 C47 39, 41 49, 32 51 C23 49, 17 39, 17 26 Z"
-            fill="#f5f0ff"
-            stroke="#160a24"
+            d="M15 47 L22 59 L32 52 L42 59 L49 47 Z"
+            fill="#7e22ce"
+            stroke="#1a092e"
             strokeWidth="2.4"
+            strokeLinejoin="round"
           />
-          {/* Ornate Thai forehead diamond & swirls */}
-          <polygon points="32,14 35,19 32,23 29,19" fill="#a855f7" />
-          <circle cx="32" cy="18.5" r="1.2" fill="#fde047" />
+          <circle cx="22" cy="58.5" r="2.6" fill="#fde047" stroke="#1a092e" strokeWidth="1.5" />
+          <circle cx="42" cy="58.5" r="2.6" fill="#fde047" stroke="#1a092e" strokeWidth="1.5" />
+          {/* Tall pointed white Phi Ta Khon mask */}
           <path
-            d="M21 20 Q25 18 27 21 M43 20 Q39 18 37 21"
-            stroke="#c084fc"
-            strokeWidth="1.6"
-            strokeLinecap="round"
+            d="M18 24 C18 13, 25 10, 32 10 C39 10, 46 13, 46 24 C46 39, 40 50, 32 53 C24 50, 18 39, 18 24 Z"
+            fill="#ffffff"
+            stroke="#1a092e"
+            strokeWidth="2.8"
           />
-          {/* Big playful starry eyes */}
-          <circle cx="25" cy="30" r="4.3" fill="#2e1065" />
-          <circle cx="39" cy="30" r="4.3" fill="#2e1065" />
-          <circle cx="25" cy="30.6" r="2.4" fill="#c084fc" />
-          <circle cx="39" cy="30.6" r="2.4" fill="#c084fc" />
-          <circle cx="23.7" cy="28.6" r="1.5" fill="#ffffff" />
-          <circle cx="37.7" cy="28.6" r="1.5" fill="#ffffff" />
-          {/* Cute painted rosy swirls */}
-          <circle cx="20.5" cy="36.5" r="2.6" fill="#fb7185" opacity="0.72" />
-          <circle cx="43.5" cy="36.5" r="2.6" fill="#fb7185" opacity="0.72" />
-          {/* Little button nose + cheeky grin */}
-          <ellipse cx="32" cy="35" rx="2.2" ry="1.6" fill="#d8b4fe" stroke="#160a24" strokeWidth="1.3" />
+          {/* Bold purple painted forehead motif */}
+          <polygon points="32,12 37,19 32,24 27,19" fill="#9333ea" />
+          <circle cx="32" cy="18.5" r="1.6" fill="#fde047" />
+          {/* Big playful purple eyes */}
+          <circle cx="25" cy="30" r="4.4" fill="#3b0764" />
+          <circle cx="39" cy="30" r="4.4" fill="#3b0764" />
+          <circle cx="25" cy="30.6" r="2.3" fill="#c084fc" />
+          <circle cx="39" cy="30.6" r="2.3" fill="#c084fc" />
+          <circle cx="23.6" cy="28.6" r="1.5" fill="#ffffff" />
+          <circle cx="37.6" cy="28.6" r="1.5" fill="#ffffff" />
+          {/* Distinct long painted Thai mask nose */}
           <path
-            d="M26.5 40.5 Q32 45 37.5 40.5"
-            stroke="#160a24"
-            strokeWidth="2"
-            strokeLinecap="round"
+            d="M32 32 L35 39 H29 Z"
+            fill="#a855f7"
+            stroke="#1a092e"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
           />
-          {/* Twinkling spirit motes */}
-          <circle cx="10" cy="30" r="1.5" fill="#fde047" />
-          <circle cx="54" cy="28" r="1.5" fill="#e9d5ff" />
+          {/* Wide cheeky grin */}
+          <path d="M24 43 Q32 49 40 43" stroke="#1a092e" strokeWidth="2.4" strokeLinecap="round" />
         </svg>
       );
 
+    /* 3. KUMAN THONG — Sunny Yellow card · Golden child with tall black topknot bun + bright red sash */
     case 'kuman':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Warm golden spirit halo */}
-          <circle cx="32" cy="33" r="23" fill="#facc15" opacity="0.2" />
-          <circle
-            cx="32"
-            cy="33"
-            r="21"
-            stroke="#fde047"
-            strokeWidth="1.4"
-            strokeDasharray="3 3"
-            opacity="0.7"
-          />
-          {/* Cute Thai topknot hair bun (Juk) */}
-          <circle cx="32" cy="13" r="6.5" fill="#291b2e" stroke="#160a1e" strokeWidth="2.2" />
-          {/* Jasmine garland ring around topknot */}
+          {/* Tall distinct black Thai topknot hair bun (Juk) */}
+          <circle cx="32" cy="12" r="7.5" fill="#1e1b2e" stroke="#160a1e" strokeWidth="2.6" />
+          {/* White jasmine wreath around bun */}
+          <path d="M23 16.5 Q32 21 41 16.5" stroke="#ffffff" strokeWidth="4.2" strokeLinecap="round" />
+          <circle cx="26" cy="17.6" r="1.6" fill="#ef4444" />
+          <circle cx="32" cy="18.6" r="1.7" fill="#f59e0b" />
+          <circle cx="38" cy="17.6" r="1.6" fill="#ef4444" />
+          {/* Plump golden robe body with bold red diagonal sash */}
           <path
-            d="M25 16.5 Q32 20 39 16.5"
-            stroke="#fef9c3"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
-          <circle cx="27" cy="17.5" r="1.3" fill="#fb7185" />
-          <circle cx="32" cy="18.3" r="1.4" fill="#fbbf24" />
-          <circle cx="37" cy="17.5" r="1.3" fill="#fb7185" />
-          {/* Plump golden robe body */}
-          <path
-            d="M21 44 C21 40, 43 40, 43 44 L45 55 C45 57, 19 57, 19 55 Z"
+            d="M19 45 C19 41, 45 41, 45 45 L47 58 C47 60, 17 60, 17 58 Z"
             fill="#f59e0b"
             stroke="#160a1e"
-            strokeWidth="2.2"
+            strokeWidth="2.6"
             strokeLinejoin="round"
           />
-          {/* Crimson Thai sash */}
-          <path d="M23 44 L42 54" stroke="#f43f5e" strokeWidth="4" strokeLinecap="round" />
-          {/* Cute chubby golden face */}
-          <circle cx="32" cy="32" r="13.5" fill="#fde68a" stroke="#160a1e" strokeWidth="2.2" />
-          {/* Cute little ears */}
-          <circle cx="18.2" cy="32" r="3" fill="#fcd34d" stroke="#160a1e" strokeWidth="1.8" />
-          <circle cx="45.8" cy="32" r="3" fill="#fcd34d" stroke="#160a1e" strokeWidth="1.8" />
-          {/* Happy sparkling eyes */}
-          <circle cx="26.5" cy="31" r="3.4" fill="#2e1810" />
-          <circle cx="37.5" cy="31" r="3.4" fill="#2e1810" />
-          <circle cx="25.5" cy="29.8" r="1.3" fill="#ffffff" />
-          <circle cx="36.5" cy="29.8" r="1.3" fill="#ffffff" />
-          {/* Chubby rosy cheeks */}
-          <ellipse cx="22" cy="35" rx="2.6" ry="1.6" fill="#fb7185" opacity="0.65" />
-          <ellipse cx="42" cy="35" rx="2.6" ry="1.6" fill="#fb7185" opacity="0.65" />
-          {/* Sweet happy smile */}
-          <path
-            d="M29 36.2 Q32 39 35 36.2"
-            stroke="#2e1810"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-          {/* Tiny red sweet-drink bottle offering */}
-          <rect
-            x="44"
-            y="43"
-            width="6.5"
-            height="11"
-            rx="2.5"
-            fill="#fb7185"
-            stroke="#160a1e"
-            strokeWidth="1.6"
-          />
-          <path d="M47.2 43 L50 38" stroke="#fef08a" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M21 45 L44 57" stroke="#dc2626" strokeWidth="5.2" strokeLinecap="round" />
+          {/* Chubby warm-gold face */}
+          <circle cx="32" cy="32.5" r="14" fill="#fef08a" stroke="#160a1e" strokeWidth="2.6" />
+          <circle cx="17.5" cy="32.5" r="3.4" fill="#fbbf24" stroke="#160a1e" strokeWidth="2" />
+          <circle cx="46.5" cy="32.5" r="3.4" fill="#fbbf24" stroke="#160a1e" strokeWidth="2" />
+          {/* Happy bright eyes */}
+          <circle cx="26.5" cy="31.5" r="3.6" fill="#2e1810" />
+          <circle cx="37.5" cy="31.5" r="3.6" fill="#2e1810" />
+          <circle cx="25.3" cy="30.2" r="1.4" fill="#ffffff" />
+          <circle cx="36.3" cy="30.2" r="1.4" fill="#ffffff" />
+          <ellipse cx="21.5" cy="35.8" rx="2.8" ry="1.6" fill="#fb7185" opacity="0.75" />
+          <ellipse cx="42.5" cy="35.8" rx="2.8" ry="1.6" fill="#fb7185" opacity="0.75" />
+          <path d="M28.5 36.8 Q32 40 35.5 36.8" stroke="#2e1810" strokeWidth="2.1" strokeLinecap="round" />
+          {/* Iconic bright red soda offering bottle on right */}
+          <rect x="46" y="43" width="8" height="14" rx="3" fill="#ef4444" stroke="#160a1e" strokeWidth="2" />
+          <path d="M50 43 L54 37" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
       );
 
+    /* 4. SAN PHRA PHUM — Bright Orange card · Sharp architectural triangular Thai spirit house */
     case 'sanphraphum':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Pedestal column & base */}
-          <rect
-            x="27"
-            y="45"
-            width="10"
-            height="12"
-            rx="2"
-            fill="#9a3412"
-            stroke="#1a0d16"
-            strokeWidth="2"
-          />
-          <rect
-            x="16"
-            y="43"
-            width="32"
-            height="5"
-            rx="2.2"
-            fill="#f59e0b"
-            stroke="#1a0d16"
-            strokeWidth="2"
-          />
-          {/* Miniature Thai Shrine body */}
-          <rect
-            x="19"
-            y="26"
-            width="26"
-            height="18"
-            rx="2.5"
-            fill="#431407"
-            stroke="#1a0d16"
-            strokeWidth="2.2"
-          />
-          {/* Warm glowing sanctuary doorway */}
+          {/* Pedestal pillar */}
+          <rect x="26" y="46" width="12" height="13" rx="2" fill="#9a3412" stroke="#1a0d16" strokeWidth="2.4" />
+          <rect x="13" y="44" width="38" height="6" rx="2.5" fill="#fbbf24" stroke="#1a0d16" strokeWidth="2.4" />
+          {/* Shrine room */}
+          <rect x="17" y="27" width="30" height="18" rx="2" fill="#7c2d12" stroke="#1a0d16" strokeWidth="2.5" />
+          {/* Bright glowing arched sanctuary doorway */}
+          <path d="M24 45 V33 C24 28.5, 40 28.5, 40 33 V45 Z" fill="#fef08a" stroke="#f59e0b" strokeWidth="2" />
+          {/* Tiny cute white ghost peeking inside doorway */}
+          <path d="M27.5 44 V36.5 C27.5 33.2, 36.5 33.2, 36.5 36.5 V44 Z" fill="#ffffff" stroke="#1a0d16" strokeWidth="1.8" />
+          <circle cx="30.2" cy="37.8" r="1.2" fill="#1a0d16" />
+          <circle cx="33.8" cy="37.8" r="1.2" fill="#1a0d16" />
+          {/* HUGE unmistakable sharp orange Thai gabled triangle roof */}
           <path
-            d="M25 44 V32 C25 28.5, 39 28.5, 39 32 V44 Z"
-            fill="#fef08a"
-            stroke="#fb923c"
-            strokeWidth="1.6"
-          />
-          {/* Tiny cute ghost peeking out of the spirit house! */}
-          <path
-            d="M28 43 V36 C28 33.2, 36 33.2, 36 36 V43 Z"
-            fill="#ffffff"
-            stroke="#1a0d16"
-            strokeWidth="1.4"
-          />
-          <circle cx="30.5" cy="37.2" r="1.1" fill="#1a0d16" />
-          <circle cx="33.5" cy="37.2" r="1.1" fill="#1a0d16" />
-          <circle cx="29" cy="39" r="0.9" fill="#fda4af" />
-          <circle cx="35" cy="39" r="0.9" fill="#fda4af" />
-          {/* Curved Thai gable roof with golden Chofa spire */}
-          <path
-            d="M11 28 L32 10 L53 28 L46 29 L32 17 L18 29 Z"
+            d="M7 29 L32 8 L57 29 L48 30 L32 16 L16 30 Z"
             fill="#ea580c"
             stroke="#1a0d16"
-            strokeWidth="2.2"
+            strokeWidth="2.6"
             strokeLinejoin="round"
           />
-          <path
-            d="M32 6 L34.5 12 L32 15 L29.5 12 Z"
-            fill="#fde047"
-            stroke="#1a0d16"
-            strokeWidth="1.6"
-          />
-          {/* Marigold garlands hanging on sides */}
-          <circle cx="17" cy="32" r="2.2" fill="#fbbf24" stroke="#1a0d16" strokeWidth="1.2" />
-          <circle cx="17" cy="36" r="2" fill="#fb923c" stroke="#1a0d16" strokeWidth="1.2" />
-          <circle cx="47" cy="32" r="2.2" fill="#fbbf24" stroke="#1a0d16" strokeWidth="1.2" />
-          <circle cx="47" cy="36" r="2" fill="#fb923c" stroke="#1a0d16" strokeWidth="1.2" />
-          {/* Floating twinkle */}
-          <circle cx="13" cy="14" r="1.5" fill="#fde047" />
-          <circle cx="52" cy="15" r="1.3" fill="#fdba74" />
+          {/* Tall golden spire */}
+          <path d="M32 3 L36 11 L32 14 L28 11 Z" fill="#facc15" stroke="#1a0d16" strokeWidth="2" />
+          {/* Hanging marigold beads */}
+          <circle cx="15" cy="33" r="2.6" fill="#facc15" stroke="#1a0d16" strokeWidth="1.5" />
+          <circle cx="15" cy="38" r="2.4" fill="#fb923c" stroke="#1a0d16" strokeWidth="1.5" />
+          <circle cx="49" cy="33" r="2.6" fill="#facc15" stroke="#1a0d16" strokeWidth="1.5" />
+          <circle cx="49" cy="38" r="2.4" fill="#fb923c" stroke="#1a0d16" strokeWidth="1.5" />
         </svg>
       );
 
+    /* 5. YANT SCROLL — Warm Parchment card · Bold graphic rectangular scroll with dark wooden rods & red rune (NO face!) */
     case 'yant':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Rolled parchment scroll */}
+          {/* Wide parchment rectangle */}
           <rect
-            x="15"
-            y="11"
-            width="34"
-            height="42"
-            rx="5"
-            fill="#fef3c7"
-            stroke="#1b101d"
-            strokeWidth="2.4"
+            x="14"
+            y="10"
+            width="36"
+            height="44"
+            rx="4"
+            fill="#fffbeb"
+            stroke="#291509"
+            strokeWidth="2.8"
           />
-          {/* Top & bottom wooden scroll rods */}
-          <rect
-            x="11"
-            y="9"
-            width="42"
-            height="6.5"
-            rx="3.2"
-            fill="#b45309"
-            stroke="#1b101d"
-            strokeWidth="2"
-          />
-          <rect
-            x="11"
-            y="48.5"
-            width="42"
-            height="6.5"
-            rx="3.2"
-            fill="#b45309"
-            stroke="#1b101d"
-            strokeWidth="2"
-          />
-          {/* Sacred Thai Unalom spiral & protective diamond */}
-          <path
-            d="M32 19 C32 23, 36 24, 34 27 C32 29, 28 28, 29 25 C30 23, 33 23, 33 25"
-            stroke="#be123c"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
+          {/* Thick dark teak scroll rollers top & bottom */}
+          <rect x="8" y="7" width="48" height="8" rx="4" fill="#78350f" stroke="#291509" strokeWidth="2.4" />
+          <rect x="8" y="49" width="48" height="8" rx="4" fill="#78350f" stroke="#291509" strokeWidth="2.4" />
+          {/* Golden end-caps on rollers */}
+          <circle cx="12" cy="11" r="2.2" fill="#fbbf24" />
+          <circle cx="52" cy="11" r="2.2" fill="#fbbf24" />
+          <circle cx="12" cy="53" r="2.2" fill="#fbbf24" />
+          <circle cx="52" cy="53" r="2.2" fill="#fbbf24" />
+          {/* Bold unmistakable crimson Thai sacred Yant geometric sigil */}
           <polygon
-            points="32,29 41,37 32,45 23,37"
+            points="32,19 45,32 32,45 19,32"
             fill="#ffe4e6"
             stroke="#be123c"
-            strokeWidth="2"
+            strokeWidth="3.2"
             strokeLinejoin="round"
           />
-          {/* Cute tiny guardian face inside the sacred charm */}
-          <circle cx="29.5" cy="36.2" r="1.3" fill="#881337" />
-          <circle cx="34.5" cy="36.2" r="1.3" fill="#881337" />
-          <path
-            d="M30.5 39 Q32 40.5 33.5 39"
-            stroke="#881337"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-          {/* Cute blush & corner sparkles */}
-          <circle cx="21" cy="22" r="1.4" fill="#f59e0b" />
-          <circle cx="43" cy="22" r="1.4" fill="#f59e0b" />
-          <circle cx="21" cy="43" r="1.4" fill="#f43f5e" />
-          <circle cx="43" cy="43" r="1.4" fill="#f43f5e" />
+          <circle cx="32" cy="32" r="6" fill="#be123c" />
+          <circle cx="32" cy="32" r="2.4" fill="#fef3c7" />
+          {/* Four cardinal sacred dots */}
+          <circle cx="20" cy="21" r="2.2" fill="#be123c" />
+          <circle cx="44" cy="21" r="2.2" fill="#be123c" />
+          <circle cx="20" cy="43" r="2.2" fill="#be123c" />
+          <circle cx="44" cy="43" r="2.2" fill="#be123c" />
         </svg>
       );
 
+    /* 6. LOTUS — Hot Pink card · Wide blooming 5-petal magenta flower filling the whole tile */
     case 'lotus':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Soft moonlight halo */}
-          <circle cx="32" cy="35" r="22" fill="#f472b6" opacity="0.22" />
-          {/* Lily pad base */}
-          <ellipse cx="32" cy="50" rx="22" ry="6" fill="#0f766e" stroke="#160a1e" strokeWidth="2" />
-          {/* Outer back petals */}
+          {/* Dark emerald lily pad base */}
+          <ellipse cx="32" cy="52" rx="25" ry="7" fill="#047857" stroke="#160a1e" strokeWidth="2.5" />
+          {/* Wide outer hot-pink petals */}
           <path
-            d="M32 13 C39 20, 42 32, 32 45 C22 32, 25 20, 32 13 Z"
-            fill="#f472b6"
-            stroke="#160a1e"
-            strokeWidth="2"
-          />
-          <path
-            d="M15 24 C23 24, 30 33, 30 46 C19 44, 13 35, 15 24 Z"
+            d="M32 8 C42 18, 45 34, 32 48 C19 34, 22 18, 32 8 Z"
             fill="#ec4899"
             stroke="#160a1e"
-            strokeWidth="2"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
           />
           <path
-            d="M49 24 C41 24, 34 33, 34 46 C45 44, 51 35, 49 24 Z"
-            fill="#ec4899"
+            d="M10 20 C22 19, 31 32, 31 48 C17 46, 8 34, 10 20 Z"
+            fill="#db2777"
             stroke="#160a1e"
-            strokeWidth="2"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
           />
-          {/* Front plump pastel petals */}
           <path
-            d="M10 37 C18 34, 26 40, 29 48 C19 49, 12 45, 10 37 Z"
-            fill="#fbcfe8"
+            d="M54 20 C42 19, 33 32, 33 48 C47 46, 56 34, 54 20 Z"
+            fill="#db2777"
             stroke="#160a1e"
-            strokeWidth="2"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
           />
+          {/* Front bright pastel-pink blooming petals */}
           <path
-            d="M54 37 C46 34, 38 40, 35 48 C45 49, 52 45, 54 37 Z"
-            fill="#fbcfe8"
+            d="M6 38 C16 33, 27 39, 30 50 C18 52, 9 47, 6 38 Z"
+            fill="#f9a8d4"
             stroke="#160a1e"
-            strokeWidth="2"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
           />
-          {/* Cute glowing spirit pearl/dewdrop nestled in the lotus */}
-          <circle cx="32" cy="36" r="9.5" fill="#fff1f2" stroke="#160a1e" strokeWidth="2" />
-          {/* Happy sleepy eyes & blush */}
           <path
-            d="M27.2 35.5 Q29 33.5 30.8 35.5 M33.2 35.5 Q35 33.5 36.8 35.5"
-            stroke="#4c0519"
-            strokeWidth="1.8"
-            strokeLinecap="round"
+            d="M58 38 C48 33, 37 39, 34 50 C46 52, 55 47, 58 38 Z"
+            fill="#f9a8d4"
+            stroke="#160a1e"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
           />
-          <circle cx="26.5" cy="38" r="1.6" fill="#f472b6" opacity="0.7" />
-          <circle cx="37.5" cy="38" r="1.6" fill="#f472b6" opacity="0.7" />
-          <path
-            d="M30.5 39 Q32 40.5 33.5 39"
-            stroke="#4c0519"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-          {/* Shimmering moon spores */}
-          <circle cx="14" cy="16" r="1.8" fill="#fbcfe8" />
-          <circle cx="50" cy="16" r="1.6" fill="#fde047" />
-          <circle cx="32" cy="8" r="1.5" fill="#f9a8d4" />
+          {/* Bright sunny-yellow lotus heart center */}
+          <circle cx="32" cy="38" r="9.5" fill="#fde047" stroke="#160a1e" strokeWidth="2.4" />
+          <path d="M27.5 37.5 Q29.2 35 31 37.5 M33 37.5 Q34.8 35 36.5 37.5" stroke="#831843" strokeWidth="2" strokeLinecap="round" />
+          <path d="M30.2 41 Q32 42.6 33.8 41" stroke="#831843" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       );
 
+    /* 7. INCENSE CANDLES — Crimson-Rose card · Three bold vertical red candles + 3 bright flames (trident silhouette!) */
     case 'incense':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Swirling lavender heart incense smoke */}
+          {/* Left bright red candle */}
+          <rect x="10" y="28" width="13" height="25" rx="3.5" fill="#e11d48" stroke="#1a0710" strokeWidth="2.5" />
+          <path d="M16.5 15 C20.5 20, 20.5 26, 16.5 26 C12.5 26, 12.5 20, 16.5 15 Z" fill="#f97316" stroke="#1a0710" strokeWidth="2" />
+          <path d="M16.5 19 C18 21.5, 18 24.5, 16.5 24.5 C15 24.5, 15 21.5, 16.5 19 Z" fill="#fef08a" />
+
+          {/* Right bright red candle */}
+          <rect x="41" y="28" width="13" height="25" rx="3.5" fill="#e11d48" stroke="#1a0710" strokeWidth="2.5" />
+          <path d="M47.5 15 C51.5 20, 51.5 26, 47.5 26 C43.5 26, 43.5 20, 47.5 15 Z" fill="#f97316" stroke="#1a0710" strokeWidth="2" />
+          <path d="M47.5 19 C49 21.5, 49 24.5, 47.5 24.5 C46 24.5, 46 21.5, 47.5 19 Z" fill="#fef08a" />
+
+          {/* Tall center hero red candle */}
+          <rect x="24" y="21" width="16" height="32" rx="4" fill="#be123c" stroke="#1a0710" strokeWidth="2.6" />
+          {/* Dripping cream wax top */}
           <path
-            d="M32 10 C32 7, 27 6, 27 9 C27 11.5, 32 14, 32 14 C32 14, 37 11.5, 37 9 C37 6, 32 7, 32 10 Z"
-            fill="#d8b4fe"
-            opacity="0.75"
+            d="M24 25 C24 21, 40 21, 40 25 L40 29 C38 29, 37 26, 35 28 C33 29, 33 33, 31 33 C29 33, 29 28, 26 29 C25 29, 24 30, 24 28 Z"
+            fill="#fff1f2"
+            stroke="#1a0710"
+            strokeWidth="1.8"
           />
-          {/* Left chubby candle */}
-          <rect
-            x="13"
-            y="30"
-            width="12"
-            height="22"
-            rx="4"
-            fill="#fb7185"
-            stroke="#1a0915"
-            strokeWidth="2"
-          />
-          <path
-            d="M19 20 C22 24, 22 28, 19 28 C16 28, 16 24, 19 20 Z"
-            fill="#fbbf24"
-            stroke="#1a0915"
-            strokeWidth="1.4"
-          />
-          {/* Right chubby candle */}
-          <rect
-            x="39"
-            y="32"
-            width="12"
-            height="20"
-            rx="4"
-            fill="#f43f5e"
-            stroke="#1a0915"
-            strokeWidth="2"
-          />
-          <path
-            d="M45 22 C48 26, 48 30, 45 30 C42 30, 42 26, 45 22 Z"
-            fill="#fbbf24"
-            stroke="#1a0915"
-            strokeWidth="1.4"
-          />
-          {/* Center hero chubby dripping candle */}
-          <rect
-            x="23"
-            y="24"
-            width="18"
-            height="28"
-            rx="5"
-            fill="#ffe4e6"
-            stroke="#1a0915"
-            strokeWidth="2.2"
-          />
-          {/* Dripping berry wax crown */}
-          <path
-            d="M23 29 C23 24, 41 24, 41 29 L41 33 C39 33, 38 30, 36 31 C34 32, 34 36, 32 36 C30 36, 30 31, 27 32 C25 32, 24 34, 23 32 Z"
-            fill="#e11d48"
-            stroke="#1a0915"
-            strokeWidth="1.6"
-          />
-          {/* Center golden teardrop flame */}
-          <path
-            d="M32 12 C36.5 17, 36.5 23, 32 23 C27.5 23, 27.5 17, 32 12 Z"
-            fill="#f59e0b"
-            stroke="#1a0915"
-            strokeWidth="1.6"
-          />
-          <path d="M32 15.5 C34 18, 34 21.5, 32 21.5 C30 21.5, 30 18, 32 15.5 Z" fill="#fef08a" />
-          {/* Cute little kawaii face on center candle */}
-          <circle cx="28.5" cy="41" r="1.7" fill="#1a0915" />
-          <circle cx="35.5" cy="41" r="1.7" fill="#1a0915" />
-          <circle cx="28" cy="40.4" r="0.6" fill="#ffffff" />
-          <circle cx="35" cy="40.4" r="0.6" fill="#ffffff" />
-          <ellipse cx="26.2" cy="43.2" rx="1.6" ry="1" fill="#fb7185" opacity="0.7" />
-          <ellipse cx="37.8" cy="43.2" rx="1.6" ry="1" fill="#fb7185" opacity="0.7" />
-          <path d="M30.5 43.5 Q32 45 33.5 43.5" stroke="#1a0915" strokeWidth="1.4" strokeLinecap="round" />
-          {/* Golden offering dish */}
-          <path
-            d="M11 51 H53 L48 57 H16 Z"
-            fill="#f59e0b"
-            stroke="#1a0915"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
+          {/* Big bright golden-orange center flame */}
+          <path d="M32 6 C37.5 12, 37.5 19, 32 19 C26.5 19, 26.5 12, 32 6 Z" fill="#f59e0b" stroke="#1a0710" strokeWidth="2.2" />
+          <path d="M32 10.5 C34.5 13.5, 34.5 17.5, 32 17.5 C29.5 17.5, 29.5 13.5, 32 10.5 Z" fill="#fef08a" />
+
+          {/* Golden Thai offering dish */}
+          <path d="M8 52 H56 L50 59 H14 Z" fill="#f59e0b" stroke="#1a0710" strokeWidth="2.5" strokeLinejoin="round" />
         </svg>
       );
 
+    /* 8. SPIRIT LANTERN — Electric Cyan card · Tall glowing hanging Lanna paper lantern with black caps & gold tassels */
     case 'lantern':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Glowing spirit aura */}
-          <circle cx="32" cy="31" r="21" fill="#22d3ee" opacity="0.22" />
-          {/* Hanging cord */}
-          <line x1="32" y1="6" x2="32" y2="12" stroke="#fde047" strokeWidth="2.2" strokeLinecap="round" />
-          {/* Cute swaying golden tassels */}
-          <path
-            d="M27 49 L25 58 M32 50 L32 60 M37 49 L39 58"
-            stroke="#fbbf24"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-          {/* Plump paper Lanna spirit lantern */}
-          <rect
-            x="16"
-            y="14"
-            width="32"
-            height="34"
-            rx="14"
-            fill="#cffafe"
-            stroke="#101828"
-            strokeWidth="2.4"
-          />
-          {/* Soft turquoise inner lantern ribs */}
-          <ellipse cx="32" cy="31" rx="10" ry="16" stroke="#22d3ee" strokeWidth="1.5" opacity="0.65" />
-          {/* Top & bottom golden lantern caps */}
-          <rect
-            x="22"
-            y="11"
-            width="20"
-            height="5.5"
-            rx="2.5"
-            fill="#f59e0b"
-            stroke="#101828"
-            strokeWidth="2"
-          />
-          <rect
-            x="23"
-            y="45.5"
-            width="18"
-            height="5"
-            rx="2.2"
-            fill="#f59e0b"
-            stroke="#101828"
-            strokeWidth="2"
-          />
-          {/* Cute glowing spirit wisp face inside the lantern */}
-          <circle cx="26.5" cy="30" r="3" fill="#0e7490" />
-          <circle cx="37.5" cy="30" r="3" fill="#0e7490" />
-          <circle cx="25.6" cy="29" r="1.2" fill="#ffffff" />
-          <circle cx="36.6" cy="29" r="1.2" fill="#ffffff" />
-          <ellipse cx="22.8" cy="33.5" rx="2.2" ry="1.3" fill="#f472b6" opacity="0.6" />
-          <ellipse cx="41.2" cy="33.5" rx="2.2" ry="1.3" fill="#f472b6" opacity="0.6" />
-          <circle cx="32" cy="34.5" r="1.8" fill="#0e7490" />
-          {/* Tiny floating cyan wisps */}
-          <circle cx="11" cy="22" r="1.6" fill="#67e8f9" />
-          <circle cx="53" cy="36" r="1.5" fill="#a5f3fc" />
+          {/* Top hanging cord */}
+          <line x1="32" y1="3" x2="32" y2="10" stroke="#0e7490" strokeWidth="3" strokeLinecap="round" />
+          {/* Long hanging golden tassels */}
+          <path d="M26 49 L23 60 M32 50 L32 61 M38 49 L41 60" stroke="#d97706" strokeWidth="3" strokeLinecap="round" />
+          {/* Tall plump glowing cyan lantern */}
+          <rect x="14" y="13" width="36" height="34" rx="15" fill="#06b6d4" stroke="#082f49" strokeWidth="2.8" />
+          {/* Bright inner glow */}
+          <ellipse cx="32" cy="30" rx="11" ry="15" fill="#a5f3fc" opacity="0.85" />
+          <ellipse cx="32" cy="30" rx="11" ry="15" stroke="#0891b2" strokeWidth="2" />
+          {/* Bold dark-wood & gold lantern caps */}
+          <rect x="20" y="9" width="24" height="6.5" rx="3" fill="#0f172a" stroke="#facc15" strokeWidth="2" />
+          <rect x="21" y="45" width="22" height="6" rx="2.8" fill="#0f172a" stroke="#facc15" strokeWidth="2" />
+          {/* Cute glowing spirit eyes inside */}
+          <circle cx="26.5" cy="29.5" r="3.2" fill="#082f49" />
+          <circle cx="37.5" cy="29.5" r="3.2" fill="#082f49" />
+          <circle cx="25.5" cy="28.4" r="1.2" fill="#ffffff" />
+          <circle cx="36.5" cy="28.4" r="1.2" fill="#ffffff" />
+          <circle cx="32" cy="34.5" r="2" fill="#082f49" />
         </svg>
       );
 
+    /* 9. HAUNTED MIRROR — Royal Blue card · Tilted diagonal handheld ornate oval mirror with gleaming glass */
     case 'mirror':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Ornate mirror handle */}
-          <rect
-            x="28"
-            y="45"
-            width="8"
-            height="14"
-            rx="4"
-            fill="#f59e0b"
-            stroke="#120c22"
-            strokeWidth="2.2"
-          />
-          <circle cx="32" cy="55" r="2.2" fill="#fde047" />
-          {/* Baroque-Thai golden oval frame */}
-          <ellipse
-            cx="32"
-            cy="28"
-            rx="19"
-            ry="21"
-            fill="#fbbf24"
-            stroke="#120c22"
-            strokeWidth="2.4"
-          />
-          {/* Top lotus gem */}
-          <polygon points="32,4 36,9 32,12 28,9" fill="#c084fc" stroke="#120c22" strokeWidth="1.5" />
-          {/* Icy pastel-sky mirror glass */}
-          <ellipse
-            cx="32"
-            cy="28"
-            rx="14"
-            ry="16"
-            fill="#bae6fd"
-            stroke="#120c22"
-            strokeWidth="1.8"
-          />
-          {/* Diagonal glass sheen */}
-          <path d="M22 18 L30 13 M20 24 L35 15" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
-          {/* Sparkly cute crack line */}
-          <path
-            d="M41 18 L35 25 L39 30 L34 36"
-            stroke="#1e3a8a"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {/* Cute little ghostly spirit winking from inside the glass */}
-          <path
-            d="M23 39 C23 30, 39 30, 39 39"
-            fill="#e0f2fe"
-            stroke="#3b82f6"
-            strokeWidth="1.4"
-            opacity="0.9"
-          />
-          <circle cx="27.5" cy="31" r="2.4" fill="#1e1b4b" />
-          <circle cx="26.8" cy="30.2" r="0.9" fill="#ffffff" />
-          <path d="M33.5 31 Q35.8 29 38 31" stroke="#1e1b4b" strokeWidth="1.9" strokeLinecap="round" />
-          <circle cx="25" cy="34.5" r="1.6" fill="#f472b6" opacity="0.65" />
-          <circle cx="38" cy="34.5" r="1.6" fill="#f472b6" opacity="0.65" />
-          <path d="M29.8 35 Q31.5 36.8 33.2 35" stroke="#1e1b4b" strokeWidth="1.5" strokeLinecap="round" />
+          <g transform="rotate(24 32 32)">
+            {/* Long handheld mirror handle */}
+            <rect x="27.5" y="43" width="9" height="17" rx="4.5" fill="#1e3a8a" stroke="#0f172a" strokeWidth="2.6" />
+            <circle cx="32" cy="56" r="2.6" fill="#fbbf24" />
+            {/* Thick royal-blue & gold oval frame */}
+            <ellipse cx="32" cy="26" rx="18" ry="20" fill="#2563eb" stroke="#0f172a" strokeWidth="2.8" />
+            <ellipse cx="32" cy="26" rx="13.5" ry="15.5" fill="#dbeafe" stroke="#fbbf24" strokeWidth="2.2" />
+            {/* Crisp diagonal white glass reflection bars */}
+            <path d="M22 18 L32 12 M20 26 L38 15" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+            {/* Dramatic mystic lightning crack */}
+            <path
+              d="M42 19 L34 26 L39 31 L31 39"
+              stroke="#1e3a8a"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {/* Top diamond crown gem */}
+            <polygon points="32,2 37,8 32,12 27,8" fill="#fbbf24" stroke="#0f172a" strokeWidth="1.8" />
+          </g>
         </svg>
       );
 
+    /* 10. KRIS DAGGER — Cool Silver-Grey card · Bold diagonal wavy blade corner-to-corner (NO face!) */
     case 'kris':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Soft starlight glow */}
-          <circle cx="32" cy="32" r="21" fill="#e2e8f0" opacity="0.16" />
-          {/* Wavy Thai Kris silver-lavender blade */}
+          {/* Bold dark-outlined diagonal wavy Thai Kris steel blade */}
           <path
-            d="M48 11 C46 18, 41 20, 39 25 C37 30, 31 31, 29 36 C27 40, 23 43, 21 45 L17 41 C19 37, 23 35, 25 30 C27 25, 33 24, 35 19 C37 15, 42 12, 48 11 Z"
-            fill="#e2e8f0"
-            stroke="#160f26"
-            strokeWidth="2.3"
+            d="M55 8 C52 17, 45 19, 42 26 C39 33, 32 34, 29 40 L20 33 C23 27, 30 25, 33 18 C36 12, 45 8, 55 8 Z"
+            fill="#64748b"
+            stroke="#0f172a"
+            strokeWidth="2.8"
             strokeLinejoin="round"
           />
-          {/* Gleaming highlight edge */}
+          {/* Gleaming bright-white blade ridge */}
           <path
-            d="M44 14 C39 18, 36 22, 33 27 C30 32, 26 36, 22 40"
-            stroke="#ffffff"
-            strokeWidth="1.8"
+            d="M50 12 C44 16, 40 21, 36 27 C32 32, 29 35, 25 37"
+            stroke="#f8fafc"
+            strokeWidth="2.8"
             strokeLinecap="round"
           />
-          {/* Ornate golden crossguard */}
+          {/* Wide ornate golden crossguard */}
           <path
-            d="M14 37 L27 50 L23 53 L11 41 Z"
-            fill="#fbbf24"
-            stroke="#160f26"
-            strokeWidth="2"
+            d="M14 31 L33 48 L28 53 L9 36 Z"
+            fill="#f59e0b"
+            stroke="#0f172a"
+            strokeWidth="2.6"
             strokeLinejoin="round"
           />
-          {/* Cute chibi Naga serpent pommel with tiny sparkly eyes */}
-          <circle cx="13" cy="51" r="6.5" fill="#f59e0b" stroke="#160f26" strokeWidth="2.2" />
-          <circle cx="11.5" cy="50" r="1.4" fill="#160f26" />
-          <circle cx="11.1" cy="49.5" r="0.5" fill="#ffffff" />
-          <circle cx="15" cy="52" r="1.3" fill="#fb7185" opacity="0.75" />
-          {/* Twinkling magic stars around blade */}
-          <path d="M18 17 L19.5 13 L21 17 L25 18.5 L21 20 L19.5 24 L18 20 L14 18.5 Z" fill="#fde047" />
-          <path d="M47 38 L48 35 L49 38 L52 39 L49 40 L48 43 L47 40 L44 39 Z" fill="#c084fc" />
+          {/* Curved dark-wood Kris pistol-grip hilt */}
+          <path
+            d="M17 44 C11 49, 7 53, 12 57 C16 60, 21 55, 23 50 Z"
+            fill="#451a03"
+            stroke="#0f172a"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          {/* Crisp metallic sparkles */}
+          <path d="M16 14 L18 9 L20 14 L25 16 L20 18 L18 23 L16 18 L11 16 Z" fill="#334155" />
+          <path d="M48 41 L49.5 37 L51 41 L55 42.5 L51 44 L49.5 48 L48 44 L44 42.5 Z" fill="#f59e0b" />
         </svg>
       );
 
+    /* 11. BETEL LEAF & NUTS — Bright Forest-Green card · Giant lush heart leaf + 2 bright red-orange nuts */
     case 'betel':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Golden offering tray rim */}
-          <ellipse cx="32" cy="49" rx="22" ry="7" fill="#f59e0b" stroke="#0f1b1a" strokeWidth="2.2" />
-          {/* Two lush heart-shaped emerald betel leaves */}
+          {/* Giant unmistakable bright emerald heart-shaped Thai betel leaf */}
           <path
-            d="M32 45 C14 44, 10 26, 20 18 C25 14, 30 18, 32 23 C34 18, 39 14, 44 18 C54 26, 50 44, 32 45 Z"
-            fill="#10b981"
-            stroke="#0f1b1a"
-            strokeWidth="2.3"
+            d="M32 54 C10 48, 6 24, 18 14 C24 9, 30 14, 32 20 C34 14, 40 9, 46 14 C58 24, 54 48, 32 54 Z"
+            fill="#16a34a"
+            stroke="#052e16"
+            strokeWidth="2.8"
             strokeLinejoin="round"
           />
-          <path d="M23 23 L31 38 M41 23 L33 38" stroke="#6ee7b7" strokeWidth="1.6" strokeLinecap="round" opacity="0.75" />
-          {/* Two plump cute rosy-crimson betel nuts with smiling eyes */}
-          <circle cx="25" cy="39" r="8.5" fill="#fb7185" stroke="#0f1b1a" strokeWidth="2.2" />
-          <circle cx="22.5" cy="38" r="1.4" fill="#1b0a14" />
-          <circle cx="27.5" cy="38" r="1.4" fill="#1b0a14" />
-          <path d="M23.8 41 Q25 42.4 26.2 41" stroke="#1b0a14" strokeWidth="1.4" strokeLinecap="round" />
+          {/* Bright leaf veins */}
+          <path
+            d="M32 20 V50 M22 22 L32 34 M42 22 L32 34"
+            stroke="#86efac"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          {/* Two bold bright crimson-red smiling betel nuts popping off the green leaf */}
+          <circle cx="24" cy="44" r="9.5" fill="#dc2626" stroke="#052e16" strokeWidth="2.5" />
+          <circle cx="21.5" cy="43" r="1.6" fill="#ffffff" />
+          <circle cx="26.5" cy="43" r="1.6" fill="#ffffff" />
+          <path d="M22.5 46.5 Q24 48.2 25.5 46.5" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" />
 
-          <circle cx="39" cy="40" r="8" fill="#f43f5e" stroke="#0f1b1a" strokeWidth="2.2" />
-          <circle cx="36.8" cy="39" r="1.3" fill="#1b0a14" />
-          <circle cx="41.2" cy="39" r="1.3" fill="#1b0a14" />
-          <path d="M37.8 42 Q39 43.3 40.2 42" stroke="#1b0a14" strokeWidth="1.4" strokeLinecap="round" />
-
-          {/* Tiny golden sparkles */}
-          <circle cx="15" cy="14" r="1.6" fill="#99f6e4" />
-          <circle cx="50" cy="15" r="1.6" fill="#fde047" />
+          <circle cx="41" cy="45" r="9" fill="#ea580c" stroke="#052e16" strokeWidth="2.5" />
+          <circle cx="38.5" cy="44" r="1.5" fill="#ffffff" />
+          <circle cx="43.5" cy="44" r="1.5" fill="#ffffff" />
+          <path d="M39.5 47.2 Q41 48.8 42.5 47.2" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
       );
 
+    /* 12. GRAVEYARD CROW — ONLY Dark Midnight card · HUGE bright red moon + sharp jet-black crow profile! */
     case 'crow':
       return (
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none" aria-hidden="true">
-          {/* Glowing rosy-crimson full moon behind */}
-          <circle cx="34" cy="26" r="18" fill="#fb7185" opacity="0.88" />
-          <circle cx="34" cy="26" r="15" fill="#fda4af" opacity="0.45" />
-          {/* Little branch */}
-          <path d="M12 52 Q32 49 52 53" stroke="#573242" strokeWidth="3.2" strokeLinecap="round" />
-          {/* Plump round fluffy midnight crow body */}
-          <ellipse
-            cx="31"
-            cy="37"
-            rx="15.5"
-            ry="14.5"
-            fill="#231934"
-            stroke="#0f081a"
-            strokeWidth="2.4"
-          />
-          {/* Cute little head tuft feathers */}
+          {/* HUGE unmistakable crimson-rose full moon filling upper half */}
+          <circle cx="34" cy="27" r="21" fill="#f43f5e" />
+          <circle cx="34" cy="27" r="16.5" fill="#fb7185" opacity="0.55" />
+          {/* Dark branch */}
+          <path d="M8 53 Q32 49 56 54" stroke="#7c2d12" strokeWidth="3.6" strokeLinecap="round" />
+          {/* Distinct side-profile cute plump jet-black crow facing right */}
           <path
-            d="M27 23 L25 17 L30 21 L33 16 L35 22"
-            fill="#231934"
-            stroke="#0f081a"
-            strokeWidth="2"
+            d="M15 49 L9 54 L19 52 C26 53, 39 50, 42 40 C44 33, 40 24, 34 22 C28 20, 22 25, 21 32 C17 36, 15 43, 15 49 Z"
+            fill="#090512"
+            stroke="#e2e8f0"
+            strokeWidth="1.6"
             strokeLinejoin="round"
           />
-          {/* Chubby tucked wings */}
-          <path
-            d="M16 37 C13 43, 18 48, 22 45 M46 37 C49 43, 44 48, 40 45"
-            fill="#31244a"
-            stroke="#0f081a"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          {/* Big glossy golden button eyes */}
-          <circle cx="25.5" cy="34" r="3.9" fill="#fde047" stroke="#0f081a" strokeWidth="1.4" />
-          <circle cx="36.5" cy="34" r="3.9" fill="#fde047" stroke="#0f081a" strokeWidth="1.4" />
-          <circle cx="25.5" cy="34.2" r="2.2" fill="#0f081a" />
-          <circle cx="36.5" cy="34.2" r="2.2" fill="#0f081a" />
-          <circle cx="24.5" cy="33" r="1.1" fill="#ffffff" />
-          <circle cx="35.5" cy="33" r="1.1" fill="#ffffff" />
-          {/* Rosy cheeks */}
-          <ellipse cx="20.5" cy="38" rx="2.2" ry="1.3" fill="#fb7185" opacity="0.65" />
-          <ellipse cx="41.5" cy="38" rx="2.2" ry="1.3" fill="#fb7185" opacity="0.65" />
-          {/* Cute little orange beak */}
-          <polygon points="31,36.5 34.2,39.5 31,42 27.8,39.5" fill="#fbbf24" stroke="#0f081a" strokeWidth="1.4" />
-          {/* Tiny bird feet gripping branch */}
-          <path d="M26 50 V53 M36 50 V53" stroke="#fbbf24" strokeWidth="2.2" strokeLinecap="round" />
-          {/* Star sparkles */}
-          <circle cx="13" cy="16" r="1.5" fill="#fef08a" />
-          <circle cx="52" cy="18" r="1.4" fill="#fecdd3" />
+          {/* Sharp bright-yellow pointed beak facing right */}
+          <polygon points="40,26 54,30 41,34" fill="#facc15" stroke="#090512" strokeWidth="1.8" strokeLinejoin="round" />
+          {/* Big bright glowing golden eye */}
+          <circle cx="35" cy="29" r="4" fill="#fde047" />
+          <circle cx="36" cy="29" r="2" fill="#090512" />
+          <circle cx="34.5" cy="27.8" r="1.1" fill="#ffffff" />
+          {/* Little gold bird feet */}
+          <path d="M28 50 V55 M35 49 V54" stroke="#facc15" strokeWidth="2.4" strokeLinecap="round" />
         </svg>
       );
   }
@@ -957,26 +684,19 @@ export const TileIcon: React.FC<TileIconProps> = React.memo(
         aria-label={TILE_ALT_LABELS[type]}
         className={`relative overflow-hidden rounded-[inherit] select-none flex items-center justify-center ${className}`}
         style={{
-          background: `radial-gradient(circle at 50% 30%, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
+          background: `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
         }}
       >
-        {/* Subtle soft storybook highlight gleam on top */}
+        {/* Crisp glossy enamel top highlight */}
         <div
-          className="pointer-events-none absolute inset-x-1.5 top-1 h-2.5 rounded-full opacity-20"
+          className="pointer-events-none absolute inset-x-1 top-0.5 h-2 rounded-full opacity-45"
           style={{
-            background: 'linear-gradient(180deg, rgba(255,255,255,0.85), transparent)',
+            background: 'linear-gradient(180deg, rgba(255,255,255,0.9), transparent)',
           }}
         />
-        <div className="relative z-10 w-[92%] h-[92%] flex items-center justify-center pointer-events-none select-none">
+        <div className="relative z-10 w-[94%] h-[94%] flex items-center justify-center pointer-events-none select-none">
           <ChibiSpiritSvg type={type} />
         </div>
-        {/* Soft inner velvet vignette */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            boxShadow: 'inset 0 0 8px 1px rgba(10, 5, 18, 0.45)',
-          }}
-        />
       </div>
     );
   }
@@ -1099,166 +819,78 @@ export type VisualItemKind =
   | 'potion'
   | 'highPotion';
 
+const ITEM_ART_MAP: Record<
+  VisualItemKind,
+  { src: string; alt: string; glow: string; fallbackBg: string }
+> = {
+  rewind: {
+    src: cuteItemRewindImg,
+    alt: 'Cute Thai Golden Spirit Pocket Watch (Rewind)',
+    glow: 'rgba(251, 191, 36, 0.25)',
+    fallbackBg: 'radial-gradient(circle at 50% 35%, #472814 0%, #1a0d24 100%)',
+  },
+  shuffle: {
+    src: cuteItemShuffleImg,
+    alt: 'Cute Thai Spirit Wind Lotus Fan (Shuffle)',
+    glow: 'rgba(103, 232, 249, 0.25)',
+    fallbackBg: 'radial-gradient(circle at 50% 35%, #123b45 0%, #160a24 100%)',
+  },
+  thirdEye: {
+    src: cuteItemThirdEyeImg,
+    alt: 'Cute Thai Mystic Third Eye Lotus Amulet',
+    glow: 'rgba(192, 132, 252, 0.28)',
+    fallbackBg: 'radial-gradient(circle at 50% 35%, #371654 0%, #160a24 100%)',
+  },
+  pocket: {
+    src: cuteItemPocketImg,
+    alt: 'Cute Thai Velvet Spirit Amulet Pouch',
+    glow: 'rgba(110, 231, 183, 0.26)',
+    fallbackBg: 'radial-gradient(circle at 50% 35%, #10382c 0%, #160a24 100%)',
+  },
+  potion: {
+    src: cuteItemPotionImg,
+    alt: 'Cute Thai Holy-Water Spirit Healing Potion',
+    glow: 'rgba(52, 211, 153, 0.3)',
+    fallbackBg: 'radial-gradient(circle at 50% 35%, #0f3c2f 0%, #160a24 100%)',
+  },
+  highPotion: {
+    src: cuteItemHighPotionImg,
+    alt: 'Cute Thai Royal Crown Heart Elixir',
+    glow: 'rgba(232, 121, 249, 0.3)',
+    fallbackBg: 'radial-gradient(circle at 50% 35%, #3e1454 0%, #160a24 100%)',
+  },
+};
+
 interface ItemIconProps {
   itemId: VisualItemKind;
   className?: string;
 }
 
-export const ItemIcon: React.FC<ItemIconProps> = ({ itemId, className = 'w-full h-full' }) => {
-  switch (itemId) {
-    case 'rewind':
-      return (
-        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
-          <circle cx="24" cy="25" r="16" fill="#422006" stroke="#fde047" strokeWidth="2.4" />
-          <circle cx="24" cy="25" r="12" fill="#fef3c7" stroke="#b45309" strokeWidth="1.4" />
-          <path
-            d="M24 18 V25 L29 28"
-            stroke="#78350f"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {/* Cute top bell ears */}
-          <circle cx="13" cy="11" r="3.5" fill="#fbbf24" stroke="#1b0e26" strokeWidth="1.6" />
-          <circle cx="35" cy="11" r="3.5" fill="#fbbf24" stroke="#1b0e26" strokeWidth="1.6" />
-          {/* Rewind swirl arrow */}
-          <path
-            d="M11 22 A14 14 0 0 1 20 11"
-            stroke="#fde047"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-          <polygon points="8,18 15,19 11,25" fill="#fde047" />
-        </svg>
-      );
-
-    case 'shuffle':
-      return (
-        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
-          <circle cx="24" cy="24" r="18" fill="#164e63" opacity="0.45" />
-          <path
-            d="M8 19 C15 19, 20 11, 29 13 C34 14, 37 18, 34 22 C32 25, 27 24, 27 21"
-            stroke="#67e8f9"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M9 27 H33 C38 27, 41 31, 38 35 C36 38, 31 37, 31 34"
-            stroke="#a5f3fc"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M13 35 H23 C26 35, 28 38, 26 41"
-            stroke="#5eead4"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-          <circle cx="38" cy="14" r="2.2" fill="#fde047" />
-          <circle cx="12" cy="13" r="1.6" fill="#e9d5ff" />
-        </svg>
-      );
-
-    case 'thirdEye':
-      return (
-        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
-          <path
-            d="M6 24 C13 12, 35 12, 42 24 C35 36, 13 36, 6 24 Z"
-            fill="#2e1065"
-            stroke="#d8b4fe"
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-          />
-          <circle cx="24" cy="24" r="8" fill="#a855f7" stroke="#f5d0fe" strokeWidth="1.8" />
-          <circle cx="24" cy="24" r="4" fill="#1b0933" />
-          <circle cx="21.5" cy="21.5" r="2.1" fill="#ffffff" />
-          <circle cx="26.5" cy="26.2" r="1" fill="#fde047" />
-          <path
-            d="M24 7 V10 M24 38 V41 M13 10 L15 13 M35 10 L33 13"
-            stroke="#fde047"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-
-    case 'pocket':
-      return (
-        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
-          {/* Cute Thai amulet charm pouch */}
-          <path
-            d="M16 12 C16 8, 32 8, 32 12"
-            stroke="#fde047"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <path
-            d="M13 17 H35 L38 35 C38 40, 32 42, 24 42 C16 42, 10 40, 10 35 Z"
-            fill="#065f46"
-            stroke="#6ee7b7"
-            strokeWidth="2.3"
-            strokeLinejoin="round"
-          />
-          {/* Drawstring bow */}
-          <line x1="13" y1="18" x2="35" y2="18" stroke="#fbbf24" strokeWidth="2.6" strokeLinecap="round" />
-          {/* Cute glowing diamond charm on pouch */}
-          <polygon points="24,23 29.5,29.5 24,36 18.5,29.5" fill="#34d399" stroke="#ecfdf5" strokeWidth="1.6" />
-          <circle cx="24" cy="29.5" r="2" fill="#fef08a" />
-        </svg>
-      );
-
-    case 'potion':
-      return (
-        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
-          {/* Cork & ribbon */}
-          <rect x="20" y="6" width="8" height="5.5" rx="2" fill="#d97706" stroke="#1b0e26" strokeWidth="1.5" />
-          <rect x="18" y="11" width="12" height="5" rx="2" fill="#065f46" stroke="#6ee7b7" strokeWidth="1.6" />
-          {/* Chubby round healing flask */}
-          <circle cx="24" cy="29" r="13" fill="#022c22" stroke="#5eead4" strokeWidth="2.4" />
-          <path
-            d="M13 29 C16 27, 20 30, 24 28.5 C28 27, 32 30, 35 29 C35 36, 30 40.5, 24 40.5 C18 40.5, 13 36, 13 29 Z"
-            fill="#10b981"
-          />
-          {/* Cute floating heart bubble inside */}
-          <path
-            d="M24 31.5 C24 30, 21.5 29.5, 21.5 31.2 C21.5 32.8, 24 34.4, 24 34.4 C24 34.4, 26.5 32.8, 26.5 31.2 C26.5 29.5, 24 30, 24 31.5 Z"
-            fill="#a7f3d0"
-          />
-          <path d="M16 23 C17 21, 18.5 20, 20 19.5" stroke="#ecfdf5" strokeWidth="2" strokeLinecap="round" opacity="0.8" />
-        </svg>
-      );
-
-    case 'highPotion':
-      return (
-        <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
-          {/* Royal golden crown stopper */}
-          <path
-            d="M18 6 L21.5 10 L24 5 L26.5 10 L30 6 L29 12 H19 Z"
-            fill="#fde047"
-            stroke="#1b0e26"
-            strokeWidth="1.4"
-            strokeLinejoin="round"
-          />
-          <rect x="18.5" y="11.5" width="11" height="4.5" rx="1.8" fill="#581c87" stroke="#e9d5ff" strokeWidth="1.6" />
-          {/* Cute heart-shaped royal potion bottle */}
-          <path
-            d="M24 19 C20 15, 11 17, 11 26 C11 35, 24 42, 24 42 C24 42, 37 35, 37 26 C37 17, 28 15, 24 19 Z"
-            fill="#2e1065"
-            stroke="#d8b4fe"
-            strokeWidth="2.4"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M13 27 C17 25.5, 21 28, 24 26.5 C27 25.5, 31 28, 35 27 C34 34, 24 40, 24 40 C24 40, 14 34, 13 27 Z"
-            fill="#a855f7"
-          />
-          {/* Little crescent moon charm inside */}
-          <path
-            d="M25.5 28.5 A4.2 4.2 0 1 0 28 35.2 A3.2 3.2 0 1 1 25.5 28.5 Z"
-            fill="#fef08a"
-          />
-          <circle cx="17.5" cy="23.5" r="1.6" fill="#ffffff" opacity="0.85" />
-        </svg>
-      );
+export const ItemIcon: React.FC<ItemIconProps> = React.memo(
+  ({ itemId, className = 'w-full h-full' }) => {
+    const art = ITEM_ART_MAP[itemId];
+    return (
+      <div
+        className={`relative overflow-hidden rounded-[inherit] select-none flex items-center justify-center ${className}`}
+        style={{
+          background: art.fallbackBg,
+          boxShadow: `inset 0 0 10px ${art.glow}`,
+        }}
+      >
+        <img
+          src={art.src}
+          alt={art.alt}
+          referrerPolicy="no-referrer"
+          draggable={false}
+          className="w-full h-full object-cover pointer-events-none select-none"
+        />
+        <div
+          className="pointer-events-none absolute inset-0 rounded-[inherit]"
+          style={{
+            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 6px rgba(10, 5, 20, 0.45)',
+          }}
+        />
+      </div>
+    );
   }
-};
+);

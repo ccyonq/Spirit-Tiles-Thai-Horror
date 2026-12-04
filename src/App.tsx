@@ -5,23 +5,18 @@ import {
   Music,
   Settings,
   Trophy,
-  RotateCcw,
-  Wind,
-  Eye,
   ChevronLeft,
   Download,
   BookOpen,
   RefreshCw,
   Crown,
   WifiOff,
-  Sparkles,
   Flame,
   Snowflake,
   Shield,
   Calendar,
   Map as MapIcon,
   Ghost,
-  Archive,
   Zap,
   Coins,
   Heart,
@@ -31,8 +26,11 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
+  CUTE_KRASUE_HERO_IMG,
+  CUTE_PHITAKHON_HERO_IMG,
+  ItemIcon,
   RitualCandle,
-  SHADOW_HAND_IMG,
+  ShadowSpiritFace,
   TILE_ACCENT_COLORS,
   TileIcon,
   type GhostBadge,
@@ -2521,23 +2519,23 @@ export default function App() {
       : 0;
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-[#020204] flex items-center justify-center">
-      {/* Desktop atmospheric late-night surround */}
+    <div className="fixed inset-0 overflow-hidden bg-[#0a0514] flex items-center justify-center">
+      {/* Desktop moonlit twilight-plum surround */}
       <div
-        className="pointer-events-none fixed inset-0 opacity-45 hidden sm:block"
+        className="pointer-events-none fixed inset-0 opacity-65 hidden sm:block"
         style={{
           background:
-            'radial-gradient(circle at 50% 32%, rgba(127, 29, 29, 0.22), rgba(15, 10, 18, 0.85) 48%, rgba(2, 2, 4, 1) 78%)',
+            'radial-gradient(circle at 50% 28%, rgba(168, 85, 247, 0.22), rgba(225, 29, 72, 0.12) 34%, rgba(16, 9, 28, 0.92) 60%, rgba(10, 5, 20, 1) 85%)',
         }}
       />
 
       {/* Centered Mobile-First Portrait Frame */}
       <div
-        className={`relative w-full max-w-[480px] h-full sm:h-[min(100%,920px)] sm:rounded-[28px] sm:border sm:border-stone-800/75 sm:shadow-[0_0_110px_rgba(0,0,0,0.98)] bg-[#040307] overflow-hidden flex flex-col ${
+        className={`relative w-full max-w-[480px] h-full sm:h-[min(100%,920px)] sm:rounded-[32px] sm:border-2 sm:border-purple-300/20 sm:shadow-[0_0_90px_rgba(109,40,217,0.22),0_24px_80px_rgba(0,0,0,0.9)] bg-[#10091c] overflow-hidden flex flex-col ${
           jumpscareFlash ? 'animate-jumpscare-shake' : ''
         }`}
       >
-        {/* Dark haunted shrine backdrop, creeping volumetric smoke/mist & candlelight */}
+        {/* Enchanted dark-fantasy Thai shrine backdrop, moonlit mist & twinkling fireflies */}
         <HorrorMistAtmosphere
           variant={
             !isAuthenticatedAndSynced || screen === 'MENU'
@@ -2572,7 +2570,7 @@ export default function App() {
           />
         )}
 
-        {/* === MAIN MENU SCREEN (DARK LATE-NIGHT HORROR WITH VOLUMETRIC MIST) === */}
+        {/* === MAIN MENU SCREEN (CUTE DARK-FANTASY THAI HORROR) === */}
         {isAuthenticatedAndSynced && screen === 'MENU' && (
           <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))]">
             <div className="min-h-full flex flex-col justify-between gap-3">
@@ -2581,32 +2579,32 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleSetLang(lang === 'th' ? 'en' : 'th')}
-                  className="min-h-[40px] px-3 rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 text-xs font-bold text-amber-200/90 hover:border-red-800/80 transition cursor-pointer whitespace-nowrap"
+                  className="min-h-[40px] px-3.5 rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-bold text-amber-200 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer whitespace-nowrap"
                 >
                   {lang === 'th' ? 'ไทย · EN' : 'EN · ไทย'}
                 </button>
                 <button
                   type="button"
                   onClick={handleToggleMusic}
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 flex items-center justify-center text-stone-300 hover:border-red-800/75 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-200 hover:border-rose-300/50 active:translate-y-0.5 transition cursor-pointer"
                   aria-label={t.music}
                 >
                   <Music
                     className={`w-4 h-4 ${
-                      progress.musicEnabled ? 'text-red-400' : 'text-stone-600'
+                      progress.musicEnabled ? 'text-rose-300' : 'text-purple-400/40'
                     }`}
                   />
                 </button>
                 <button
                   type="button"
                   onClick={handleToggleSfx}
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 flex items-center justify-center text-stone-300 hover:border-red-800/75 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-200 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer"
                   aria-label={t.sfx}
                 >
                   {progress.sfxEnabled ? (
-                    <Volume2 className="w-4 h-4 text-amber-400/90" />
+                    <Volume2 className="w-4 h-4 text-amber-300" />
                   ) : (
-                    <VolumeX className="w-4 h-4 text-stone-600" />
+                    <VolumeX className="w-4 h-4 text-purple-400/40" />
                   )}
                 </button>
               </div>
@@ -2616,9 +2614,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => void install()}
-                    className="min-h-[40px] px-3 rounded-xl bg-black/75 backdrop-blur-md border border-stone-700/80 text-xs font-semibold text-stone-200 flex items-center gap-1.5 hover:border-amber-500/50 transition cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] px-3 rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-semibold text-purple-100 flex items-center gap-1.5 hover:border-amber-300/50 transition cursor-pointer whitespace-nowrap"
                   >
-                    <Download className="w-3.5 h-3.5 text-amber-400" />
+                    <Download className="w-3.5 h-3.5 text-amber-300" />
                     <span>{t.installApp}</span>
                   </button>
                 )}
@@ -2626,80 +2624,99 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => pushScreen('IOS_INSTALL')}
-                    className="min-h-[40px] px-3 rounded-xl bg-black/75 backdrop-blur-md border border-stone-700/80 text-xs font-semibold text-stone-200 flex items-center gap-1.5 hover:border-amber-500/50 transition cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] px-3 rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-semibold text-purple-100 flex items-center gap-1.5 hover:border-amber-300/50 transition cursor-pointer whitespace-nowrap"
                   >
-                    <Download className="w-3.5 h-3.5 text-amber-400" />
+                    <Download className="w-3.5 h-3.5 text-amber-300" />
                     <span>{t.installIOS}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => pushScreen('HOW_TO_PLAY')}
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 flex items-center justify-center text-stone-300 hover:border-red-800/75 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-100 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer"
                   aria-label={t.howToPlay}
                 >
-                  <BookOpen className="w-4 h-4" />
+                  <BookOpen className="w-4 h-4 text-amber-200" />
                 </button>
               </div>
             </header>
 
-            {/* Hero Cursed Relic Trio & Haunted Title */}
-            <div className="my-auto py-3 flex flex-col items-center text-center">
-              <div className="relative flex items-end justify-center gap-2.5 mb-4">
-                {/* Eerie crimson-ash back-aura behind the hero ghost tiles */}
+            {/* Hero Chibi Spirit Charm Trio & Storybook Title */}
+            <div className="my-auto py-2 flex flex-col items-center text-center">
+              <div className="relative flex items-end justify-center gap-2.5 mb-3.5">
+                {/* Soft moonbeam lavender & rose halo behind chibi mascots */}
                 <div
-                  className="pointer-events-none absolute -inset-x-10 -inset-y-6 rounded-full opacity-80"
+                  className="pointer-events-none absolute -inset-x-12 -inset-y-6 rounded-full opacity-85"
                   style={{
                     background:
-                      'radial-gradient(circle at 50% 55%, rgba(153, 27, 27, 0.34), rgba(12, 8, 14, 0) 68%)',
-                    filter: 'blur(16px)',
+                      'radial-gradient(circle at 50% 55%, rgba(244, 114, 182, 0.32), rgba(168, 85, 247, 0.2) 45%, rgba(16, 9, 28, 0) 72%)',
+                    filter: 'blur(18px)',
                   }}
                 />
-                <div className="relative w-14 h-16 rounded-xl bg-[#070509] border border-stone-700/80 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.95)] -rotate-8">
-                  <TileIcon type="phitakhon" className="w-full h-full rounded-[9px]" />
+                {/* Left Charm: Cute Chibi Phi Ta Khon */}
+                <div className="relative w-[62px] h-[68px] rounded-[20px] bg-[#1e1233] border-2 border-purple-300/65 border-b-[5px] border-b-[#0b0516] p-[2px] overflow-hidden shadow-[0_14px_28px_rgba(0,0,0,0.75)] -rotate-8">
+                  <img
+                    src={CUTE_PHITAKHON_HERO_IMG}
+                    alt="Chibi Phi Ta Khon spirit"
+                    referrerPolicy="no-referrer"
+                    draggable={false}
+                    className="w-full h-full object-cover rounded-[16px]"
+                  />
                 </div>
-                <div className="relative w-[74px] h-[84px] rounded-2xl bg-[#070408] border border-red-600/65 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_0_38px_rgba(185,28,28,0.45),0_18px_36px_rgba(0,0,0,0.98)] animate-ghost-hover">
-                  <TileIcon type="krasue" className="w-full h-full rounded-[13px]" />
+                {/* Center Hero Charm: Cute Chibi Krasue */}
+                <div className="relative w-[86px] h-[94px] rounded-[24px] bg-[#17282b] border-2 border-emerald-300/80 border-b-[6px] border-b-[#081214] p-[2.5px] overflow-hidden shadow-[0_0_38px_rgba(110,231,183,0.42),0_18px_36px_rgba(0,0,0,0.85)] animate-ghost-hover">
+                  <img
+                    src={CUTE_KRASUE_HERO_IMG}
+                    alt="Chibi Krasue ghost girl"
+                    referrerPolicy="no-referrer"
+                    draggable={false}
+                    className="w-full h-full object-cover rounded-[20px]"
+                  />
                 </div>
-                <div className="relative w-14 h-16 rounded-xl bg-[#070509] border border-amber-700/65 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.95)] rotate-8">
-                  <TileIcon type="incense" className="w-full h-full rounded-[9px]" />
+                {/* Right Charm: Cute Chibi Spirit Lantern */}
+                <div className="relative w-[62px] h-[68px] rounded-[20px] bg-[#1e1233] border-2 border-amber-300/65 border-b-[5px] border-b-[#0b0516] p-[2px] overflow-hidden shadow-[0_14px_28px_rgba(0,0,0,0.75)] rotate-8">
+                  <TileIcon type="sanphraphum" className="w-full h-full rounded-[16px]" />
                 </div>
               </div>
 
               <h1
-                className="font-display text-4xl font-bold tracking-wider text-stone-100 text-balance"
+                className="font-display text-[34px] sm:text-4xl font-bold tracking-tight text-amber-50 text-balance leading-tight"
                 style={{
                   textShadow:
-                    '0 4px 24px rgba(0,0,0,0.98), 0 0 28px rgba(153,27,27,0.42)',
+                    '0 4px 18px rgba(10,5,20,0.96), 0 0 26px rgba(244,114,182,0.42)',
                 }}
               >
                 {t.appTitle}
               </h1>
-              <p className="mt-1.5 text-sm font-medium text-red-200/80 tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+              <p className="mt-1 text-sm font-medium text-rose-200/90 tracking-wide drop-shadow-[0_2px_10px_rgba(10,5,20,0.95)]">
                 {t.appSubtitle}
               </p>
 
-              {/* Flickering Candle-Ember Divider */}
-              <div className="mt-3.5 h-px w-32 bg-gradient-to-r from-transparent via-red-700/85 to-transparent" />
+              {/* Marigold & Moonbeam Ornamental Divider */}
+              <div className="mt-3 flex items-center justify-center gap-2">
+                <div className="h-px w-12 bg-gradient-to-r from-transparent to-amber-300/75" />
+                <span aria-hidden="true" className="w-1.5 h-1.5 rotate-45 bg-amber-300 shadow-[0_0_8px_#fde047]" />
+                <div className="h-px w-12 bg-gradient-to-l from-transparent to-amber-300/75" />
+              </div>
 
               {/* Clean unboxed player metadata + 3 Hearts Bar */}
-              <div className="mt-3.5 flex flex-col items-center gap-2">
-                <div className="flex items-center justify-center gap-2 text-xs text-stone-300 tabular-nums flex-wrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+              <div className="mt-3 flex flex-col items-center gap-1.5">
+                <div className="flex items-center justify-center gap-2 text-xs text-purple-100/90 tabular-nums flex-wrap drop-shadow-[0_2px_6px_rgba(10,5,20,0.95)]">
                   <span>
                     {t.bestLevel} {progress.highestLevel}
                   </span>
-                  <span aria-hidden="true" className="text-stone-600">
+                  <span aria-hidden="true" className="text-purple-300/45">
                     ·
                   </span>
                   <span className="text-amber-300 font-semibold">{progress.totalStars} ★</span>
-                  <span aria-hidden="true" className="text-stone-600">
+                  <span aria-hidden="true" className="text-purple-300/45">
                     ·
                   </span>
                   <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
                     <Coins className="w-3.5 h-3.5 text-amber-300" />
                     <span>{progress.spiritCoins}</span>
                   </span>
-                  <span aria-hidden="true" className="text-stone-600">
+                  <span aria-hidden="true" className="text-purple-300/45">
                     ·
                   </span>
                   <span className="truncate max-w-[130px]">
@@ -2707,7 +2724,7 @@ export default function App() {
                   </span>
                 </div>
 
-                {/* 3 Hearts Indicator & Recovery Countdown */}
+                {/* 3 Plump Berry Hearts Indicator & Recovery Countdown */}
                 <div className="flex items-center justify-center gap-1.5 text-xs tabular-nums">
                   <div className="flex items-center gap-1">
                     {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
@@ -2717,18 +2734,18 @@ export default function App() {
                           key={idx}
                           className={`w-4 h-4 transition-transform ${
                             filled
-                              ? 'text-red-600 fill-red-600 drop-shadow-[0_0_8px_rgba(220,38,38,0.65)]'
-                              : 'text-stone-800'
+                              ? 'text-rose-400 fill-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.75)]'
+                              : 'text-purple-900/90 fill-purple-950/60'
                           }`}
                         />
                       );
                     })}
                   </div>
-                  <span className="text-stone-300 font-semibold">
+                  <span className="text-purple-100 font-semibold">
                     {heartStatus.hearts}/{MAX_HEARTS}
                   </span>
                   {heartStatus.hearts < MAX_HEARTS && heartStatus.nextHeartInMs > 0 && (
-                    <span className="font-mono text-[11px] text-red-300/90">
+                    <span className="font-mono text-[11px] text-rose-200/90">
                       · {formatRecoveryCountdown(heartStatus.nextHeartInMs)}
                     </span>
                   )}
@@ -2736,15 +2753,15 @@ export default function App() {
               </div>
             </div>
 
-            {/* Bottom Thumb-Zone Actions (Smoked Obsidian & Dried-Blood Crimson) */}
+            {/* Bottom Thumb-Zone Actions (Plush Storybook Berry-Crimson & Twilight-Plum Charms) */}
             <div className="space-y-2">
               <button
                 type="button"
                 onClick={() => void attemptStartLevel(progress.currentLevel)}
                 disabled={isCheckingUpdate}
-                className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-[#3f070c] via-[#7c0e17] to-[#320509] disabled:opacity-80 border border-red-500/45 text-stone-50 font-display font-bold text-lg tracking-wider shadow-[0_12px_36px_rgba(127,29,29,0.55),inset_0_1px_0_rgba(254,202,202,0.18)] hover:brightness-115 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                className="w-full min-h-[56px] rounded-2xl bg-gradient-to-b from-[#f43f5e] via-[#be123c] to-[#881337] disabled:opacity-80 border border-rose-300/50 border-b-[5px] border-b-[#4c0519] text-amber-50 font-display font-bold text-lg tracking-wide shadow-[0_12px_32px_rgba(190,18,60,0.45),inset_0_1px_0_rgba(255,228,230,0.38)] hover:brightness-110 active:translate-y-0.5 transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
               >
-                <Flame className="w-5 h-5 text-amber-400 shrink-0 drop-shadow-[0_0_8px_rgba(245,158,11,0.75)]" />
+                <Flame className="w-5 h-5 text-amber-200 shrink-0 drop-shadow-[0_0_8px_rgba(253,224,71,0.85)]" />
                 <span>
                   {isCheckingUpdate
                     ? t.checkingUpdateLabel
@@ -2753,7 +2770,7 @@ export default function App() {
                       : t.playStart}
                 </span>
                 {!isCheckingUpdate && getBossEntryCost(progress.currentLevel) > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/45 text-xs font-mono font-extrabold text-amber-300 tabular-nums">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xl bg-black/30 text-xs font-mono font-extrabold text-amber-200 tabular-nums">
                     <Coins className="w-3.5 h-3.5" />
                     {getBossEntryCost(progress.currentLevel)}
                   </span>
@@ -2765,13 +2782,13 @@ export default function App() {
                 type="button"
                 onClick={() => void attemptStartDailyShrine()}
                 disabled={isCheckingUpdate}
-                className="w-full min-h-[46px] rounded-xl bg-[#0a0710]/85 backdrop-blur-md hover:bg-[#130d1d]/90 border border-stone-700/70 hover:border-red-800/70 px-4 text-stone-100 flex items-center justify-between gap-2 transition active:scale-[0.98] cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
+                className="w-full min-h-[48px] rounded-2xl bg-[#1b112e]/88 backdrop-blur-md hover:bg-[#25173d]/92 border border-purple-300/25 border-b-[4px] border-b-[#0b0516] hover:border-purple-300/45 px-4 text-purple-50 flex items-center justify-between gap-2 transition active:translate-y-0.5 cursor-pointer shadow-[0_8px_22px_rgba(10,5,20,0.55)]"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Calendar className="w-4 h-4 text-red-400/90 shrink-0" />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Calendar className="w-4 h-4 text-fuchsia-300 shrink-0" />
                   <span className="font-semibold text-sm truncate">{t.dailyShrine}</span>
                 </div>
-                <span className="text-xs font-mono text-stone-400 tabular-nums whitespace-nowrap">
+                <span className="text-xs font-mono text-purple-200/75 tabular-nums whitespace-nowrap">
                   {progress.dailyBestDate === todayDateKey && progress.dailyBestTimeMs > 0
                     ? `${t.dailyBestLabel}: ${formatDurationMs(progress.dailyBestTimeMs)}`
                     : t.dailyShrineSub}
@@ -2783,17 +2800,17 @@ export default function App() {
                 type="button"
                 onClick={() => void attemptStartEndlessMode()}
                 disabled={isCheckingUpdate}
-                className={`w-full min-h-[46px] rounded-xl bg-[#0b0708]/85 backdrop-blur-md hover:bg-[#170e0d]/90 px-4 text-stone-100 flex items-center justify-between gap-2 transition active:scale-[0.98] cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.65)] ${
+                className={`w-full min-h-[48px] rounded-2xl bg-[#211329]/88 backdrop-blur-md hover:bg-[#2c1936]/92 px-4 text-amber-50 flex items-center justify-between gap-2 transition active:translate-y-0.5 cursor-pointer shadow-[0_8px_22px_rgba(10,5,20,0.55)] border-b-[4px] border-b-[#0b0516] ${
                   heartStatus.hearts <= 0
-                    ? 'border-2 border-amber-500/90 shadow-[0_0_24px_rgba(217,119,6,0.35)]'
-                    : 'border border-amber-900/55 hover:border-amber-600/60'
+                    ? 'border-2 border-amber-300/90 shadow-[0_0_24px_rgba(251,191,36,0.35)]'
+                    : 'border border-amber-300/35 hover:border-amber-300/60'
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <InfinityIcon className="w-4 h-4 text-amber-400/90 shrink-0" />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
                   <span className="font-semibold text-sm truncate">{t.endlessMode}</span>
                 </div>
-                <span className="text-xs font-mono text-amber-200/80 tabular-nums whitespace-nowrap">
+                <span className="text-xs font-mono text-amber-200/85 tabular-nums whitespace-nowrap">
                   {t.endlessModeSub}
                 </span>
               </button>
@@ -2803,49 +2820,49 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => pushScreen('CHAPTER_MAP')}
-                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-stone-600/80 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  <MapIcon className="w-4 h-4 text-stone-400 shrink-0" />
+                  <MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />
                   <span className="truncate">{t.chapterMap}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => pushScreen('COMPENDIUM')}
-                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-red-900/75 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Ghost className="w-4 h-4 text-red-400/90 shrink-0" />
+                  <Ghost className="w-4 h-4 text-rose-300 shrink-0" />
                   <span className="truncate">{t.compendium}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => pushScreen('INVENTORY')}
-                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-stone-600/80 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Package className="w-4 h-4 text-emerald-400/85 shrink-0" />
+                  <Package className="w-4 h-4 text-teal-300 shrink-0" />
                   <span className="truncate">{t.inventory}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleOpenMarket}
-                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-amber-800/75 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Store className="w-4 h-4 text-amber-400/85 shrink-0" />
+                  <Store className="w-4 h-4 text-amber-300 shrink-0" />
                   <span className="truncate">{t.market}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleOpenLeaderboard('allTime')}
-                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-amber-800/75 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Trophy className="w-4 h-4 text-amber-400/85 shrink-0" />
+                  <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
                   <span className="truncate">{t.leaderboard}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => pushScreen('SETTINGS')}
-                  className="min-h-[42px] rounded-xl bg-[#07060a]/82 backdrop-blur-md hover:bg-[#120b0e]/90 border border-stone-800/80 hover:border-stone-600/80 text-stone-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Settings className="w-4 h-4 text-stone-400 shrink-0" />
+                  <Settings className="w-4 h-4 text-purple-300 shrink-0" />
                   <span className="truncate">{t.settings}</span>
                 </button>
               </div>
@@ -2893,32 +2910,32 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => resetToScreen('MENU')}
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-stone-950/80 border border-stone-800 flex items-center justify-center text-stone-300 hover:text-white transition cursor-pointer shrink-0"
+                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/85 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-100 hover:border-amber-300/50 transition cursor-pointer shrink-0"
                   aria-label={t.menu}
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
 
                 <div className="flex-1 min-w-0 overflow-hidden">
-                  <div className="flex items-center gap-1.5 text-sm font-bold text-stone-50 leading-tight tabular-nums min-w-0">
+                  <div className="flex items-center gap-1.5 text-sm font-bold text-amber-50 leading-tight tabular-nums min-w-0">
                     {levelData.config.isEndless ? (
                       <InfinityIcon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                     ) : levelData.config.isDaily ? (
-                      <Calendar className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                      <Calendar className="w-3.5 h-3.5 text-fuchsia-300 shrink-0" />
                     ) : levelData.config.isBoss ? (
-                      <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                     ) : null}
-                    <span className="truncate">
+                    <span className="truncate font-display">
                       {levelData.config.isEndless
                         ? `${t.endlessWaveLabel} ${levelData.config.endlessWave ?? levelData.config.level}`
                         : levelData.config.isDaily
                           ? t.dailyShrine
                           : `${t.level} ${levelData.config.level}`}
                     </span>
-                    <span aria-hidden="true" className="text-stone-600 shrink-0">
+                    <span aria-hidden="true" className="text-purple-300/45 shrink-0">
                       ·
                     </span>
-                    <span className="text-xs font-medium text-stone-400 whitespace-nowrap shrink-0">
+                    <span className="text-xs font-medium text-purple-200/80 whitespace-nowrap shrink-0">
                       {boardTiles.length} {t.tilesLeft}
                     </span>
                   </div>
@@ -2927,10 +2944,10 @@ export default function App() {
                       levelData.config.isEndless
                         ? 'text-amber-300 font-semibold'
                         : levelData.config.isDaily
-                          ? 'text-purple-300 font-semibold'
+                          ? 'text-fuchsia-300 font-semibold'
                           : levelData.config.isBoss
-                            ? 'text-red-400 font-semibold'
-                            : 'text-amber-200/75'
+                            ? 'text-rose-300 font-semibold'
+                            : 'text-amber-200/80'
                     }`}
                   >
                     {levelName}
@@ -2942,27 +2959,27 @@ export default function App() {
               <div className="flex items-center gap-1.5 shrink-0">
                 {levelData.config.isEndless ? (
                   <div
-                    className="min-h-[38px] px-2.5 rounded-lg bg-amber-950/75 border border-amber-400/45 flex items-center gap-1 text-xs font-mono font-bold text-amber-300 tabular-nums"
+                    className="min-h-[38px] px-2.5 rounded-2xl bg-[#261731]/88 border border-amber-300/45 flex items-center gap-1 text-xs font-mono font-bold text-amber-300 tabular-nums"
                     aria-label={t.endlessGoldLabel}
                   >
-                    <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <Coins className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                     <span>+{liveEndlessGold}</span>
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => pushScreen('INVENTORY')}
-                    className="min-h-[38px] px-2.5 rounded-lg bg-stone-950/75 border border-stone-800 flex items-center gap-1 text-xs font-mono font-bold text-rose-300 hover:border-rose-400/50 transition cursor-pointer tabular-nums"
+                    className="min-h-[38px] px-2.5 rounded-2xl bg-[#1a102b]/85 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center gap-1 text-xs font-mono font-bold text-rose-200 hover:border-rose-300/55 transition cursor-pointer tabular-nums"
                     aria-label={t.heartsLabel}
                   >
-                    <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+                    <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500" />
                     <span>{heartStatus.hearts}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => pushScreen('SETTINGS')}
-                  className="min-w-[38px] min-h-[38px] rounded-lg bg-stone-950/75 border border-stone-800 flex items-center justify-center text-stone-300 hover:text-white transition cursor-pointer"
+                  className="min-w-[38px] min-h-[38px] rounded-2xl bg-[#1a102b]/85 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-100 hover:border-amber-300/50 transition cursor-pointer"
                   aria-label={t.settings}
                 >
                   <Settings className="w-4 h-4" />
@@ -2973,21 +2990,21 @@ export default function App() {
             {/* === RITUAL CANDLE TIMER & LIVE COMBO / FEVER HUD (Fixed Height to Prevent Board Reflow) === */}
             <div
               className={`relative px-3 pt-0.5 pb-1 flex items-center gap-2 shrink-0 ${
-                levelData.config.isBoss ? 'h-[66px]' : 'h-[50px]'
+                levelData.config.isBoss ? 'h-[66px]' : 'h-[52px]'
               }`}
             >
               <div
                 key={freezeSnapKey}
-                className={`relative flex-1 flex flex-col justify-center gap-1 px-2.5 h-full rounded-xl border transition-colors ${
+                className={`relative flex-1 flex flex-col justify-center gap-1 px-3 h-full rounded-2xl border transition-colors ${
                   levelData.config.isBoss && bossFreezeRemainingMs > 0
-                    ? 'bg-cyan-950/75 border-cyan-300/75 shadow-[0_0_20px_rgba(34,211,238,0.34)] animate-freeze-snap'
+                    ? 'bg-[#10293a]/90 border-cyan-300/75 shadow-[0_0_20px_rgba(103,232,249,0.34)] animate-freeze-snap'
                     : isTimerCritical
-                      ? 'bg-red-950/65 border-red-500/70 shadow-[0_0_18px_rgba(220,38,38,0.28)]'
+                      ? 'bg-[#361124]/90 border-rose-400/75 shadow-[0_0_18px_rgba(244,63,94,0.32)]'
                       : levelData.config.isBoss
-                        ? 'bg-[#210d1b]/90 border-rose-500/55 shadow-[0_0_16px_rgba(225,29,72,0.22)]'
+                        ? 'bg-[#2a1129]/92 border-rose-400/55 shadow-[0_0_16px_rgba(244,63,94,0.24)]'
                         : isTimerWarn
-                          ? 'bg-amber-950/45 border-amber-500/50'
-                          : 'bg-stone-950/80 border-stone-800/90'
+                          ? 'bg-[#2b1a23]/88 border-amber-300/55'
+                          : 'bg-[#1a102b]/88 border-purple-300/25'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -3001,10 +3018,10 @@ export default function App() {
                       levelData.config.isBoss && bossFreezeRemainingMs > 0
                         ? 'text-cyan-200'
                         : isTimerCritical
-                          ? 'text-red-300 animate-timer-critical'
+                          ? 'text-rose-200 animate-timer-critical'
                           : isTimerWarn
-                            ? 'text-amber-300'
-                            : 'text-stone-100'
+                            ? 'text-amber-200'
+                            : 'text-purple-50'
                     }`}
                   >
                     {levelData.config.isBoss && bossFreezeRemainingMs > 0 && (
@@ -3012,24 +3029,24 @@ export default function App() {
                     )}
                     <span>{formattedTimer}</span>
                     {isTimerCritical && !(levelData.config.isBoss && bossFreezeRemainingMs > 0) && (
-                      <span className="text-[10px] font-sans font-bold text-red-300 ml-0.5 whitespace-nowrap">
+                      <span className="text-[10px] font-sans font-bold text-rose-300 ml-0.5 whitespace-nowrap">
                         {t.timeUrgent}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex-1 h-2 rounded-full bg-stone-900/95 overflow-hidden border border-white/5 relative">
+                  <div className="flex-1 h-2.5 rounded-full bg-[#0d0718]/90 overflow-hidden border border-purple-300/15 relative">
                     <div
                       className={`h-full w-full rounded-full ${
                         levelData.config.isBoss && bossFreezeRemainingMs > 0
-                          ? 'bg-gradient-to-r from-cyan-300 via-sky-200 to-teal-300 shadow-[0_0_12px_rgba(34,211,238,0.85)]'
+                          ? 'bg-gradient-to-r from-cyan-300 via-sky-200 to-teal-300 shadow-[0_0_12px_rgba(103,232,249,0.85)]'
                           : isTimerCritical
-                            ? 'bg-gradient-to-r from-red-600 to-rose-400 shadow-[0_0_10px_rgba(239,68,68,0.8)]'
+                            ? 'bg-gradient-to-r from-rose-500 to-pink-300 shadow-[0_0_10px_rgba(244,63,94,0.8)]'
                             : levelData.config.isBoss
-                              ? 'bg-gradient-to-r from-rose-600 via-fuchsia-500 to-amber-400 animate-boss-drain'
+                              ? 'bg-gradient-to-r from-rose-500 via-fuchsia-400 to-amber-300 animate-boss-drain'
                               : isTimerWarn
-                                ? 'bg-gradient-to-r from-amber-600 to-yellow-400'
-                                : 'bg-gradient-to-r from-cyan-500 via-teal-400 to-amber-300'
+                                ? 'bg-gradient-to-r from-amber-500 to-yellow-300'
+                                : 'bg-gradient-to-r from-emerald-300 via-teal-300 to-amber-200'
                       }`}
                       style={{
                         transformOrigin: 'left center',
@@ -3058,7 +3075,7 @@ export default function App() {
                         <span className="font-semibold text-rose-300 whitespace-nowrap">
                           {t.bossDrainLabel} x{levelData.config.bossDrainMultiplier}
                         </span>
-                        <span className="text-stone-400 whitespace-nowrap">
+                        <span className="text-purple-200/75 whitespace-nowrap">
                           +{levelData.config.matchTimeBonusSec.toFixed(1)}s / Match
                         </span>
                       </>
@@ -3076,20 +3093,20 @@ export default function App() {
                 ))}
               </div>
 
-              {/* Fixed-Width Combo & Fever Slot (prevents timer bar width jump/flicker on match) */}
+              {/* Fixed-Width Combo & Fever Slot */}
               <div
-                className={`shrink-0 h-full w-[74px] px-2 py-1 rounded-xl border flex flex-col items-center justify-center transition-colors ${
+                className={`shrink-0 h-full w-[76px] px-2 py-1 rounded-2xl border flex flex-col items-center justify-center transition-colors ${
                   activeCombo >= 5
-                    ? 'bg-amber-950/85 border-amber-300/85 shadow-[0_0_18px_rgba(251,191,36,0.45)]'
+                    ? 'bg-[#362211]/90 border-amber-300/85 shadow-[0_0_18px_rgba(253,224,71,0.45)]'
                     : activeCombo >= 4
-                      ? 'bg-rose-950/80 border-rose-400/75 shadow-[0_0_18px_rgba(244,63,94,0.4)]'
+                      ? 'bg-[#381327]/88 border-rose-300/80 shadow-[0_0_18px_rgba(244,63,94,0.4)]'
                       : activeCombo === 3
-                        ? 'bg-orange-950/80 border-orange-400/70 shadow-[0_0_16px_rgba(251,146,60,0.35)]'
+                        ? 'bg-[#331a18]/88 border-orange-300/75 shadow-[0_0_16px_rgba(251,146,60,0.35)]'
                         : activeCombo === 2
-                          ? 'bg-amber-950/75 border-amber-400/65 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
+                          ? 'bg-[#2e1e15]/88 border-amber-300/70 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
                           : activeCombo >= 1
-                            ? 'bg-cyan-950/70 border-cyan-400/50 shadow-[0_0_12px_rgba(34,211,238,0.22)]'
-                            : 'bg-stone-950/60 border-stone-800/80'
+                            ? 'bg-[#122a36]/85 border-teal-300/60 shadow-[0_0_12px_rgba(94,234,212,0.24)]'
+                            : 'bg-[#1a102b]/80 border-purple-300/20'
                 }`}
               >
                 <div
@@ -3099,27 +3116,27 @@ export default function App() {
                   }`}
                 >
                   {isFeverActive ? (
-                    <Zap className="w-3 h-3 text-amber-300 fill-amber-300 shrink-0" />
+                    <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300 shrink-0" />
                   ) : (
                     <Flame
                       className={`w-3.5 h-3.5 shrink-0 ${
                         activeCombo >= 5
                           ? 'text-amber-300'
                           : activeCombo >= 4
-                            ? 'text-rose-400'
+                            ? 'text-rose-300'
                             : activeCombo === 3
-                              ? 'text-orange-400'
+                              ? 'text-orange-300'
                               : activeCombo === 2
                                 ? 'text-amber-300'
                                 : activeCombo >= 1
-                                  ? 'text-cyan-300'
-                                  : 'text-stone-600'
+                                  ? 'text-teal-300'
+                                  : 'text-purple-400/45'
                       }`}
                     />
                   )}
                   <span
                     className={`font-display text-sm font-bold tracking-wide tabular-nums ${
-                      activeCombo >= 1 ? 'text-stone-100' : 'text-stone-500'
+                      activeCombo >= 1 ? 'text-amber-50' : 'text-purple-300/55'
                     }`}
                   >
                     x{activeCombo}
@@ -3131,7 +3148,7 @@ export default function App() {
                     {t.feverLabel}
                   </span>
                 ) : (
-                  <div className="mt-1 w-full h-1 rounded-full bg-black/50 overflow-hidden">
+                  <div className="mt-1 w-full h-1.5 rounded-full bg-[#0d0718]/75 overflow-hidden">
                     {activeCombo >= 1 && (
                       <div
                         key={comboAnimKey}
@@ -3141,10 +3158,10 @@ export default function App() {
                             : activeCombo >= 4
                               ? 'bg-rose-400'
                               : activeCombo === 3
-                                ? 'bg-orange-400'
+                                ? 'bg-orange-300'
                                 : activeCombo === 2
                                   ? 'bg-amber-300'
-                                  : 'bg-cyan-300'
+                                  : 'bg-teal-300'
                         }`}
                       />
                     )}
@@ -3155,9 +3172,25 @@ export default function App() {
 
             {/* Boss Portrait & Phase Strip (on Boss stages - Fixed Height) */}
             {levelData.config.isBoss && (
-              <div className="mx-3 mb-1 px-2.5 h-[54px] rounded-xl bg-[#14070d]/92 border border-red-700/45 flex items-center gap-2.5 shrink-0">
-                <div className="w-9 h-9 rounded-lg bg-black border border-red-500/55 p-[1.5px] overflow-hidden shrink-0">
-                  <TileIcon type={bossPortraitType} className="w-full h-full rounded-[6px]" />
+              <div className="mx-3 mb-1 px-2.5 h-[56px] rounded-2xl bg-[#271026]/92 border border-rose-400/45 flex items-center gap-2.5 shrink-0 shadow-[0_8px_20px_rgba(0,0,0,0.45)]">
+                <div className="w-10 h-10 rounded-xl bg-[#12081e] border-2 border-rose-300/65 p-[1.5px] overflow-hidden shrink-0">
+                  {bossPortraitType === 'krasue' ? (
+                    <img
+                      src={CUTE_KRASUE_HERO_IMG}
+                      alt={levelName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover rounded-[8px]"
+                    />
+                  ) : bossPortraitType === 'phitakhon' ? (
+                    <img
+                      src={CUTE_PHITAKHON_HERO_IMG}
+                      alt={levelName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover rounded-[8px]"
+                    />
+                  ) : (
+                    <TileIcon type={bossPortraitType} className="w-full h-full rounded-[8px]" />
+                  )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
@@ -3169,20 +3202,20 @@ export default function App() {
                     )}
                   </div>
                   <div className="mt-0.5 flex items-center gap-2">
-                    <div className="flex-1 h-1.5 rounded-full bg-stone-900 overflow-hidden">
+                    <div className="flex-1 h-2 rounded-full bg-[#12081e] overflow-hidden border border-rose-300/15">
                       <div
-                        className="h-full w-full rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-400 transition-transform duration-200"
+                        className="h-full w-full rounded-full bg-gradient-to-r from-rose-500 via-pink-400 to-amber-300 transition-transform duration-200"
                         style={{
                           transformOrigin: 'left center',
                           transform: `scaleX(${bossHpRatio})`,
                         }}
                       />
                     </div>
-                    <span className="text-[10px] font-mono text-stone-400 tabular-nums whitespace-nowrap">
+                    <span className="text-[10px] font-mono text-purple-200/80 tabular-nums whitespace-nowrap">
                       {boardTiles.length}
                     </span>
                   </div>
-                  <div className="text-[10px] text-stone-400 truncate mt-0.5 leading-tight">
+                  <div className="text-[10px] text-purple-200/75 truncate mt-0.5 leading-tight">
                     {bossSkillText}
                   </div>
                 </div>
@@ -3194,20 +3227,20 @@ export default function App() {
               ref={boardStageRef}
               className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden px-2 py-1"
             >
-              {/* Floating Non-Shifting Banners & Event Toasts (Overlaid so board stage never resizes/zooms) */}
+              {/* Floating Non-Shifting Banners & Event Toasts */}
               {(mechanicBanner || eventToast) && (
                 <div className="pointer-events-none absolute top-1.5 left-3 right-3 z-30 flex flex-col items-center gap-1.5">
                   {mechanicBanner && (
                     <div
-                      className={`w-full px-3 py-2 rounded-xl border text-xs text-stone-200 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.65)] ${
+                      className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs text-purple-50 backdrop-blur-md shadow-[0_10px_28px_rgba(10,5,20,0.7)] ${
                         mechanicBanner === 'boss'
-                          ? 'bg-red-950/90 border-rose-400/55 shadow-[0_0_24px_rgba(225,29,72,0.32)] animate-boss-slam'
-                          : 'bg-[#181426]/92 border-amber-400/35 animate-fade-in'
+                          ? 'bg-[#361026]/94 border-rose-300/60 shadow-[0_0_24px_rgba(244,63,94,0.34)] animate-boss-slam'
+                          : 'bg-[#201336]/94 border-amber-300/45 animate-fade-in'
                       }`}
                     >
                       <span
                         className={`font-bold mr-1.5 ${
-                          mechanicBanner === 'boss' ? 'text-rose-300' : 'text-amber-300'
+                          mechanicBanner === 'boss' ? 'text-rose-200' : 'text-amber-300'
                         }`}
                       >
                         {mechanicBanner === 'boss'
@@ -3219,7 +3252,7 @@ export default function App() {
                               : t.shadowTitle}
                         :
                       </span>
-                      <span className="text-stone-200">
+                      <span className="text-purple-100">
                         {mechanicBanner === 'boss'
                           ? t.bossIntroTip
                           : mechanicBanner === 'cursed'
@@ -3232,18 +3265,19 @@ export default function App() {
                   )}
 
                   {eventToast && (
-                    <div className="px-3 py-1 rounded-lg bg-[#1c132b]/95 border border-amber-400/45 text-[11px] font-semibold text-amber-200 shadow-lg backdrop-blur-sm animate-fade-in">
+                    <div className="px-3.5 py-1.5 rounded-2xl bg-[#25163e]/95 border border-amber-300/50 text-[11px] font-semibold text-amber-200 shadow-lg backdrop-blur-sm animate-fade-in">
                       {eventToast}
                     </div>
                   )}
                 </div>
               )}
-              {/* Drifting Ambient Shrine Mist */}
+
+              {/* Drifting Moonlit Shrine Mist */}
               <div
                 className="pointer-events-none absolute inset-0 animate-mist-drift"
                 style={{
                   background:
-                    'radial-gradient(ellipse at 26% 74%, rgba(148, 163, 184, 0.12), transparent 60%), radial-gradient(ellipse at 74% 32%, rgba(153, 27, 27, 0.09), transparent 58%)',
+                    'radial-gradient(ellipse at 26% 74%, rgba(216, 180, 254, 0.14), transparent 60%), radial-gradient(ellipse at 74% 32%, rgba(244, 114, 182, 0.1), transparent 58%)',
                 }}
               />
 
@@ -3278,78 +3312,63 @@ export default function App() {
                       onClick={() => handleTileTap(tile)}
                       disabled={!playable}
                       aria-label={isHiddenShadow ? t.shadowTitle : t.tiles[displayType]}
-                      className={`absolute rounded-xl flex items-center justify-center transition-[transform,filter,opacity] duration-150 select-none ${
+                      className={`absolute rounded-[15px] flex items-center justify-center transition-[transform,filter,opacity] duration-150 select-none ${
                         playable
-                          ? 'cursor-pointer active:scale-95 hover:brightness-110'
+                          ? 'cursor-pointer hover:-translate-y-0.5 active:scale-95 hover:brightness-110'
                           : 'cursor-default'
                       } ${isRevealing ? 'animate-shadow-unveil' : ''} ${
                         isEnteringBoard ? 'animate-tile-enter' : ''
                       } ${isCursedActive && playable ? 'animate-cursed-pulse' : ''}`}
                       style={{
-                        width: `${tilePx - 3}px`,
-                        height: `${tilePx + 2}px`,
-                        left: `${tile.col * unitSize + 1.5}px`,
-                        top: `${tile.row * unitSize - tile.layer * 3}px`,
+                        width: `${tilePx - 2}px`,
+                        height: `${tilePx + 3}px`,
+                        left: `${tile.col * unitSize + 1}px`,
+                        top: `${tile.row * unitSize - tile.layer * 3.5}px`,
                         zIndex: tile.layer * 100 + tile.row,
                         background: isHiddenShadow
-                          ? 'linear-gradient(180deg, #100b14 0%, #050307 100%)'
+                          ? 'linear-gradient(180deg, #25153b 0%, #12091f 100%)'
                           : isCursedActive
-                            ? 'linear-gradient(180deg, #320c14 0%, #16050a 60%, #090205 100%)'
-                            : 'linear-gradient(180deg, #17131c 0%, #0b090f 62%, #050408 100%)',
+                            ? 'linear-gradient(180deg, #4c1129 0%, #240818 65%, #14050f 100%)'
+                            : `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
                         borderTop: isCursedActive
-                          ? '2px solid rgba(248,113,113,0.95)'
+                          ? '2px solid rgba(251,113,133,0.96)'
                           : isMirageActive && playable
-                            ? '2px solid rgba(192,132,252,0.92)'
+                            ? '2px solid rgba(216,180,254,0.95)'
                             : playable
-                              ? `2px solid ${accent.rim}dd`
-                              : '1px solid rgba(120,113,108,0.22)',
+                              ? `2px solid ${accent.rim}`
+                              : '1.5px solid rgba(192,132,252,0.22)',
                         borderLeft: playable
-                          ? `1.25px solid ${accent.rim}88`
-                          : '1px solid rgba(87,83,78,0.16)',
+                          ? `1.5px solid ${accent.rim}aa`
+                          : '1px solid rgba(168,85,247,0.16)',
                         borderRight: playable
-                          ? `1.25px solid ${accent.rim}88`
-                          : '1px solid rgba(87,83,78,0.16)',
+                          ? `1.5px solid ${accent.rim}aa`
+                          : '1px solid rgba(168,85,247,0.16)',
                         borderBottom: playable
-                          ? '4px solid #020104'
-                          : '4px solid #010103',
+                          ? '5px solid #0b0514'
+                          : '4px solid #090412',
                         boxShadow: playable
-                          ? `0 8px 16px rgba(0,0,0,0.92), 0 0 12px ${accent.glow}`
-                          : '0 4px 10px rgba(0,0,0,0.85)',
+                          ? `0 8px 16px rgba(8,4,16,0.82), 0 0 14px ${accent.glow}`
+                          : '0 4px 10px rgba(8,4,16,0.72)',
                         filter: covered
-                          ? 'brightness(0.4) saturate(0.48)'
+                          ? 'brightness(0.46) saturate(0.58)'
                           : tile.bound
-                            ? 'brightness(0.75)'
+                            ? 'brightness(0.8)'
                             : 'none',
                       }}
                     >
-                      <div className="w-full h-full p-[2px] flex items-center justify-center relative overflow-hidden rounded-[10px]">
+                      <div className="w-full h-full p-[2px] flex items-center justify-center relative overflow-hidden rounded-[12px]">
                         {isHiddenShadow ? (
-                          <div className="w-full h-full relative overflow-hidden rounded-[8px] bg-[#06040a]">
-                            <img
-                              src={SHADOW_HAND_IMG}
-                              alt={t.shadowTitle}
-                              referrerPolicy="no-referrer"
-                              draggable={false}
-                              className="w-full h-full object-cover opacity-80 brightness-[0.82] contrast-115 pointer-events-none select-none"
-                            />
-                            <div
-                              className="pointer-events-none absolute inset-0"
-                              style={{
-                                background:
-                                  'radial-gradient(circle at center, rgba(88, 28, 135, 0.14), rgba(4, 2, 8, 0.65) 85%)',
-                              }}
-                            />
-                          </div>
+                          <ShadowSpiritFace className="w-full h-full rounded-[10px]" />
                         ) : (
                           <TileIcon
                             type={displayType}
-                            className="w-full h-full rounded-[8px]"
+                            className="w-full h-full rounded-[10px]"
                           />
                         )}
 
                         {/* Cursed Tile Countdown Badge */}
                         {isCursedActive && (
-                          <span className="pointer-events-none absolute top-0.5 right-0.5 px-1 rounded bg-red-600/95 text-[9px] font-mono font-extrabold text-white leading-tight shadow">
+                          <span className="pointer-events-none absolute top-0.5 right-0.5 px-1.5 rounded-md bg-rose-500 text-[9px] font-mono font-extrabold text-white leading-tight shadow">
                             {Math.max(1, Math.ceil(tile.cursedMs / 1000))}
                           </span>
                         )}
@@ -3364,16 +3383,16 @@ export default function App() {
                           >
                             <path
                               d="M10 4 L28 24 L18 42 L34 60 M48 8 L30 28 L44 48"
-                              stroke="#e9d5ff"
-                              strokeWidth="1.6"
+                              stroke="#f5d0fe"
+                              strokeWidth="1.8"
                               strokeLinecap="round"
-                              opacity="0.82"
+                              opacity="0.88"
                             />
-                            <circle cx="14" cy="14" r="2.5" fill="#c084fc" opacity="0.85" />
+                            <circle cx="14" cy="14" r="2.6" fill="#d8b4fe" opacity="0.9" />
                           </svg>
                         )}
 
-                        {/* Sai Sin Sacred White Thread Overlay */}
+                        {/* Sai Sin Sacred White Ribbon & Charm Knot Overlay */}
                         {tile.bound && (
                           <svg
                             viewBox="0 0 60 64"
@@ -3382,31 +3401,32 @@ export default function App() {
                             aria-hidden="true"
                           >
                             <path
-                              d="M2 10 L58 54 M58 10 L2 54"
-                              stroke="#f8fafc"
-                              strokeWidth="3.2"
+                              d="M3 10 L57 54 M57 10 L3 54"
+                              stroke="#fffbeb"
+                              strokeWidth="3.6"
                               strokeLinecap="round"
-                              opacity="0.92"
+                              opacity="0.95"
                             />
                             <path
-                              d="M2 10 L58 54 M58 10 L2 54"
-                              stroke="#fde047"
-                              strokeWidth="1"
+                              d="M3 10 L57 54 M57 10 L3 54"
+                              stroke="#fbbf24"
+                              strokeWidth="1.2"
                               strokeDasharray="4 4"
-                              opacity="0.8"
+                              opacity="0.88"
                             />
-                            <circle cx="30" cy="32" r="4.5" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.2" />
+                            <circle cx="30" cy="32" r="5.5" fill="#fef3c7" stroke="#f59e0b" strokeWidth="1.5" />
+                            <circle cx="30" cy="32" r="2" fill="#f43f5e" />
                           </svg>
                         )}
 
                         {isUnbinding && (
-                          <div className="pointer-events-none absolute inset-0 rounded-lg border-2 border-amber-200 bg-white/30 animate-unbind-flash" />
+                          <div className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-amber-200 bg-amber-100/30 animate-unbind-flash" />
                         )}
                         {isShroudedFlash && (
-                          <div className="pointer-events-none absolute inset-0 rounded-lg border-2 border-purple-400 bg-purple-700/35 animate-unbind-flash" />
+                          <div className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-purple-300 bg-purple-600/35 animate-unbind-flash" />
                         )}
                         {isSwappedFlash && (
-                          <div className="pointer-events-none absolute inset-0 rounded-lg border-2 border-cyan-300 bg-cyan-400/20 animate-unbind-flash" />
+                          <div className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-teal-200 bg-teal-300/25 animate-unbind-flash" />
                         )}
                       </div>
                     </button>
@@ -3415,25 +3435,25 @@ export default function App() {
               </div>
             </main>
 
-            {/* === BOTTOM THUMB ZONE: 7-SLOT ALTAR TRAY + 4 ACTIONS (WITH SPIRIT POCKET) === */}
+            {/* === BOTTOM THUMB ZONE: 7-SLOT OFFERING SHELF + 4 CHIBI CHARM ACTIONS === */}
             <footer className="px-3 pt-1 space-y-2 shrink-0">
-              <div className="h-4 flex items-center justify-between px-1 text-[11px] tabular-nums">
-                <span className={isDangerTray ? 'text-red-400 font-semibold' : 'text-stone-500'}>
+              <div className="h-4 flex items-center justify-between px-1.5 text-[11px] tabular-nums">
+                <span className={isDangerTray ? 'text-rose-300 font-bold' : 'text-purple-200/60'}>
                   {isDangerTray ? `⚠ ${t.dangerWarning}` : ''}
                 </span>
-                <span className={isDangerTray ? 'text-red-300 font-bold' : 'text-stone-500'}>
+                <span className={isDangerTray ? 'text-rose-300 font-bold' : 'text-purple-200/65'}>
                   {effectiveTrayCount}/{MAX_TRAY_SLOTS}
                 </span>
               </div>
 
-              {/* 7-Slot Altar Tray */}
+              {/* 7-Slot Enchanted Thai Offering Shelf */}
               <div
-                className={`relative rounded-2xl bg-[#120e1c]/95 p-2 border transition-colors ${
+                className={`relative rounded-[22px] bg-[#1a102b]/95 p-2 border-2 border-b-[5px] border-b-[#0b0516] transition-colors ${
                   isDangerTray
-                    ? 'animate-danger-pulse border-red-500'
+                    ? 'animate-danger-pulse border-rose-400'
                     : isFeverActive
-                      ? 'animate-fever-glow border-amber-400'
-                      : 'border-amber-500/25 shadow-[inset_0_2px_12px_rgba(0,0,0,0.85),0_8px_24px_rgba(0,0,0,0.7)]'
+                      ? 'animate-fever-glow border-amber-300'
+                      : 'border-amber-300/35 shadow-[inset_0_2px_12px_rgba(8,4,16,0.75),0_10px_24px_rgba(8,4,16,0.65)]'
                 }`}
               >
                 <div className="relative grid grid-cols-7 gap-1">
@@ -3443,7 +3463,7 @@ export default function App() {
                       ref={(el) => {
                         traySlotRefs.current[idx] = el;
                       }}
-                      className="aspect-[1/1.08] rounded-lg bg-[#08060e] border border-stone-800/80 shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]"
+                      className="aspect-[1/1.08] rounded-xl bg-[#0e071a] border border-purple-300/15 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]"
                     />
                   ))}
 
@@ -3464,22 +3484,21 @@ export default function App() {
                           }}
                         >
                           <div
-                            className={`w-full h-full rounded-lg p-[1.5px] overflow-hidden flex items-center justify-center ${
+                            className={`w-full h-full rounded-xl p-[1.5px] overflow-hidden flex items-center justify-center ${
                               isMatching ? 'animate-match-flash' : ''
                             }`}
                             style={{
-                              background:
-                                'linear-gradient(180deg, #17131c 0%, #0b090f 62%, #050408 100%)',
-                              borderTop: `1.5px solid ${accent.rim}cc`,
-                              borderLeft: '1px solid rgba(255,255,255,0.12)',
-                              borderRight: '1px solid rgba(255,255,255,0.12)',
-                              borderBottom: '3px solid #020104',
+                              background: `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
+                              borderTop: `1.5px solid ${accent.rim}`,
+                              borderLeft: `1px solid ${accent.rim}88`,
+                              borderRight: `1px solid ${accent.rim}88`,
+                              borderBottom: '3px solid #0b0514',
                               boxShadow: isMatching
-                                ? `0 0 22px ${accent.rim}, 0 0 14px #f87171`
-                                : `0 4px 10px rgba(0,0,0,0.85), 0 0 8px ${accent.glow}`,
+                                ? `0 0 22px ${accent.rim}, 0 0 14px #f9a8d4`
+                                : `0 4px 10px rgba(8,4,16,0.8), 0 0 8px ${accent.glow}`,
                             }}
                           >
-                            <TileIcon type={item.type} className="w-full h-full rounded-[6px]" />
+                            <TileIcon type={item.type} className="w-full h-full rounded-[8px]" />
                           </div>
                         </div>
                       );
@@ -3488,21 +3507,21 @@ export default function App() {
                 </div>
               </div>
 
-              {/* 4-Column Power-Ups & 8th Spirit Pocket */}
+              {/* 4-Column Cute Dark-Fantasy Power-Ups & 8th Spirit Pocket */}
               <div className="grid grid-cols-4 gap-1.5">
                 <button
                   type="button"
                   onClick={handleRewind}
                   disabled={progress.rewindCount <= 0 || tray.length === 0 || screen !== 'PLAYING'}
-                  className="min-h-[54px] rounded-xl bg-[#161224] hover:bg-[#1e1830] disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/30 px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer"
+                  className="min-h-[58px] rounded-2xl bg-[#1d1230] hover:bg-[#281942] disabled:opacity-40 disabled:cursor-not-allowed border border-amber-300/35 border-b-[4px] border-b-[#0b0516] px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 transition cursor-pointer"
                 >
                   <div className="flex items-center gap-1 text-amber-300">
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span className="font-mono text-xs font-bold tabular-nums">
+                    <ItemIcon itemId="rewind" className="w-5 h-5 shrink-0" />
+                    <span className="font-mono text-xs font-extrabold tabular-nums">
                       {progress.rewindCount}
                     </span>
                   </div>
-                  <span className="text-[10px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
+                  <span className="text-[10px] font-semibold text-purple-100 whitespace-nowrap truncate max-w-full">
                     {t.rewind}
                   </span>
                 </button>
@@ -3513,15 +3532,15 @@ export default function App() {
                   disabled={
                     progress.shuffleCount <= 0 || boardTiles.length < 2 || screen !== 'PLAYING'
                   }
-                  className="min-h-[54px] rounded-xl bg-[#161224] hover:bg-[#1e1830] disabled:opacity-40 disabled:cursor-not-allowed border border-cyan-500/30 px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer"
+                  className="min-h-[58px] rounded-2xl bg-[#1d1230] hover:bg-[#281942] disabled:opacity-40 disabled:cursor-not-allowed border border-cyan-300/35 border-b-[4px] border-b-[#0b0516] px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-1 text-cyan-300">
-                    <Wind className="w-3.5 h-3.5" />
-                    <span className="font-mono text-xs font-bold tabular-nums">
+                  <div className="flex items-center gap-1 text-cyan-200">
+                    <ItemIcon itemId="shuffle" className="w-5 h-5 shrink-0" />
+                    <span className="font-mono text-xs font-extrabold tabular-nums">
                       {progress.shuffleCount}
                     </span>
                   </div>
-                  <span className="text-[10px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
+                  <span className="text-[10px] font-semibold text-purple-100 whitespace-nowrap truncate max-w-full">
                     {t.spiritWind}
                   </span>
                 </button>
@@ -3530,15 +3549,15 @@ export default function App() {
                   type="button"
                   onClick={handleThirdEye}
                   disabled={progress.thirdEyeCount <= 0 || !canUseThirdEye || screen !== 'PLAYING'}
-                  className="min-h-[54px] rounded-xl bg-[#161224] hover:bg-[#1e1830] disabled:opacity-40 disabled:cursor-not-allowed border border-purple-500/35 px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer"
+                  className="min-h-[58px] rounded-2xl bg-[#1d1230] hover:bg-[#281942] disabled:opacity-40 disabled:cursor-not-allowed border border-purple-300/40 border-b-[4px] border-b-[#0b0516] px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-1 text-purple-300">
-                    <Eye className="w-3.5 h-3.5" />
-                    <span className="font-mono text-xs font-bold tabular-nums">
+                  <div className="flex items-center gap-1 text-purple-200">
+                    <ItemIcon itemId="thirdEye" className="w-5 h-5 shrink-0" />
+                    <span className="font-mono text-xs font-extrabold tabular-nums">
                       {progress.thirdEyeCount}
                     </span>
                   </div>
-                  <span className="text-[10px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
+                  <span className="text-[10px] font-semibold text-purple-100 whitespace-nowrap truncate max-w-full">
                     {t.thirdEye}
                   </span>
                 </button>
@@ -3552,15 +3571,15 @@ export default function App() {
                     (pocketTile === null && (progress.pocketCount <= 0 || tray.length === 0)) ||
                     (pocketTile !== null && tray.length >= MAX_TRAY_SLOTS)
                   }
-                  className={`min-h-[54px] rounded-xl px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:scale-[0.97] transition cursor-pointer border disabled:opacity-40 disabled:cursor-not-allowed ${
+                  className={`min-h-[58px] rounded-2xl px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 transition cursor-pointer border border-b-[4px] border-b-[#0b0516] disabled:opacity-40 disabled:cursor-not-allowed ${
                     pocketTile !== null
-                      ? 'bg-emerald-950/75 hover:bg-emerald-900/75 border-emerald-400/70 shadow-[0_0_14px_rgba(16,185,129,0.32)]'
-                      : 'bg-[#161224] hover:bg-[#1e1830] border-emerald-500/30'
+                      ? 'bg-[#10322b] hover:bg-[#154239] border-emerald-300/75 shadow-[0_0_16px_rgba(110,231,183,0.34)]'
+                      : 'bg-[#1d1230] hover:bg-[#281942] border-emerald-300/35'
                   }`}
                 >
                   {pocketTile !== null ? (
                     <>
-                      <div className="w-6 h-6 rounded-md overflow-hidden border border-emerald-400/50 flex items-center justify-center">
+                      <div className="w-6 h-6 rounded-lg overflow-hidden border border-emerald-300/65 flex items-center justify-center">
                         <TileIcon type={pocketTile.type} className="w-full h-full" />
                       </div>
                       <span className="text-[10px] font-bold text-emerald-200 whitespace-nowrap truncate max-w-full">
@@ -3570,12 +3589,12 @@ export default function App() {
                   ) : (
                     <>
                       <div className="flex items-center gap-1 text-emerald-300">
-                        <Archive className="w-3.5 h-3.5" />
-                        <span className="font-mono text-xs font-bold tabular-nums">
+                        <ItemIcon itemId="pocket" className="w-5 h-5 shrink-0" />
+                        <span className="font-mono text-xs font-extrabold tabular-nums">
                           {progress.pocketCount}
                         </span>
                       </div>
-                      <span className="text-[10px] font-medium text-stone-200 whitespace-nowrap truncate max-w-full">
+                      <span className="text-[10px] font-semibold text-purple-100 whitespace-nowrap truncate max-w-full">
                         {t.spiritPocket}
                       </span>
                     </>
@@ -3586,21 +3605,37 @@ export default function App() {
           </div>
         )}
 
-        {/* === JUMPSCARE HORROR FLASH OVERLAY === */}
+        {/* === CUTE-SPOOKY JUMPSCARE HORROR FLASH OVERLAY === */}
         {jumpscareFlash && (
           <div
             key={jumpscareFlash.key}
             className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center animate-jumpscare-overlay"
             style={{
               background:
-                'radial-gradient(circle at center, rgba(153,27,27,0.52) 0%, rgba(4,2,6,0.94) 68%)',
+                'radial-gradient(circle at center, rgba(225,29,72,0.48) 0%, rgba(16,8,28,0.9) 68%)',
             }}
           >
-            <div className="w-56 h-56 rounded-full overflow-hidden flex items-center justify-center shadow-[0_0_80px_rgba(220,38,38,0.85)] border border-red-600/45">
-              <TileIcon
-                type={jumpscareFlash.kind}
-                className="w-full h-full scale-105 contrast-125"
-              />
+            <div className="w-56 h-56 rounded-full overflow-hidden flex items-center justify-center shadow-[0_0_80px_rgba(244,63,94,0.8)] border-4 border-rose-300/65 bg-[#1a0f2c]">
+              {jumpscareFlash.kind === 'krasue' ? (
+                <img
+                  src={CUTE_KRASUE_HERO_IMG}
+                  alt="Krasue"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover scale-105"
+                />
+              ) : jumpscareFlash.kind === 'phitakhon' ? (
+                <img
+                  src={CUTE_PHITAKHON_HERO_IMG}
+                  alt="Phi Ta Khon"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover scale-105"
+                />
+              ) : (
+                <TileIcon
+                  type={jumpscareFlash.kind}
+                  className="w-full h-full scale-105"
+                />
+              )}
             </div>
           </div>
         )}
@@ -3612,24 +3647,24 @@ export default function App() {
             return (
               <div
                 key={f.id}
-                className="fixed rounded-xl p-[2px] overflow-hidden flex items-center justify-center animate-tile-fly"
+                className="fixed rounded-[15px] p-[2px] overflow-hidden flex items-center justify-center animate-tile-fly"
                 style={
                   {
                     left: `${f.startX}px`,
                     top: `${f.startY}px`,
                     width: `${f.width}px`,
                     height: `${f.height}px`,
-                    background: 'linear-gradient(180deg, #1b1622 0%, #07050a 100%)',
-                    borderTop: `1.5px solid ${accent.rim}`,
-                    borderBottom: '3px solid #020104',
-                    boxShadow: `0 12px 24px rgba(0,0,0,0.92), 0 0 18px ${accent.glow}`,
+                    background: `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
+                    borderTop: `2px solid ${accent.rim}`,
+                    borderBottom: '4px solid #0b0514',
+                    boxShadow: `0 12px 24px rgba(8,4,16,0.88), 0 0 18px ${accent.glow}`,
                     '--dx': `${f.dx}px`,
                     '--dy': `${f.dy}px`,
                     '--scale-end': f.scaleEnd,
                   } as React.CSSProperties
                 }
               >
-                <TileIcon type={f.type} className="w-full h-full rounded-[9px]" />
+                <TileIcon type={f.type} className="w-full h-full rounded-[11px]" />
               </div>
             );
           })}
@@ -3706,7 +3741,7 @@ export default function App() {
 
         {/* === NON-INTRUSIVE STATUS TOASTS & BANNERS === */}
         {authToast && (
-          <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-xl bg-cyan-950/95 border border-cyan-400/50 text-xs font-semibold text-cyan-200 shadow-lg whitespace-nowrap animate-fade-in">
+          <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-2xl bg-[#192c3b]/95 border border-teal-300/55 text-xs font-semibold text-teal-100 shadow-lg whitespace-nowrap animate-fade-in">
             {authToast}
           </div>
         )}
@@ -3715,7 +3750,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => void applyUpdate()}
-            className="absolute bottom-3 left-3 right-3 z-40 min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center justify-center gap-2 shadow-[0_8px_28px_rgba(245,158,11,0.45)] transition cursor-pointer animate-fade-in"
+            className="absolute bottom-3 left-3 right-3 z-40 min-h-[46px] px-4 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 border-b-[4px] border-b-amber-800 hover:brightness-110 text-[#221006] font-bold text-xs flex items-center justify-center gap-2 shadow-[0_8px_28px_rgba(245,158,11,0.45)] transition cursor-pointer animate-fade-in"
           >
             <RefreshCw className="w-4 h-4 shrink-0" />
             <span>{t.updateBanner}</span>
@@ -3723,7 +3758,7 @@ export default function App() {
         )}
 
         {!isOnline && !updateAvailable && (
-          <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-lg bg-stone-950/90 border border-amber-500/35 text-[11px] font-medium text-amber-300 flex items-center gap-1.5 whitespace-nowrap">
+          <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-2xl bg-[#1a102b]/95 border border-amber-300/40 text-[11px] font-semibold text-amber-200 flex items-center gap-1.5 whitespace-nowrap">
             <WifiOff className="w-3.5 h-3.5" />
             <span>{t.offlineBanner}</span>
           </div>

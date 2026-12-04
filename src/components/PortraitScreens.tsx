@@ -40,6 +40,8 @@ import {
 import { getChapterTitle, i18n, type Lang } from '../i18n';
 import {
   ALL_TILE_TYPES,
+  CUTE_KRASUE_HERO_IMG,
+  CUTE_PHITAKHON_HERO_IMG,
   GHOST_BADGES,
   ItemIcon,
   SKULL_CANDLE_IMG,
@@ -55,12 +57,12 @@ import {
 
 function getItemCardBorderClass(itemId: InventoryItemId): string {
   if (itemId === 'potion') {
-    return 'border-2 border-emerald-400/85 bg-emerald-950/25 shadow-[0_0_14px_rgba(16,185,129,0.2)]';
+    return 'border-2 border-emerald-300/75 border-b-[4px] border-b-[#062b22] bg-[#112622]/90 shadow-[0_8px_20px_rgba(16,185,129,0.2)]';
   }
   if (itemId === 'highPotion') {
-    return 'border-2 border-purple-400/90 bg-purple-950/25 shadow-[0_0_16px_rgba(192,132,252,0.24)]';
+    return 'border-2 border-fuchsia-300/80 border-b-[4px] border-b-[#230b33] bg-[#241236]/90 shadow-[0_8px_22px_rgba(217,70,239,0.24)]';
   }
-  return 'border border-stone-800 bg-[#14111e]';
+  return 'border border-purple-300/20 border-b-[4px] border-b-[#0a0514] bg-[#1c122e]/92 shadow-[0_8px_18px_rgba(6,3,15,0.5)]';
 }
 
 function formatSeconds(totalSec: number): string {
@@ -100,13 +102,13 @@ const PortraitTopBar: React.FC<PortraitTopBarProps> = ({
   icon,
   rightSlot,
 }) => (
-  <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-stone-800/85 bg-[#0b0912]/90 backdrop-blur-md flex items-center justify-between gap-2">
+  <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/92 backdrop-blur-md flex items-center justify-between gap-2">
     <div className="min-w-[44px] flex items-center justify-start">
       {onBack && (
         <button
           type="button"
           onClick={onBack}
-          className="min-w-[44px] min-h-[44px] -ml-1 rounded-xl flex items-center justify-center text-stone-300 hover:text-white hover:bg-stone-900/80 transition cursor-pointer shrink-0"
+          className="min-w-[42px] min-h-[42px] -ml-1 rounded-2xl bg-[#24163b]/80 hover:bg-[#311f4f] border border-purple-300/20 flex items-center justify-center text-purple-100 hover:text-amber-50 transition active:scale-95 cursor-pointer shrink-0"
           aria-label={backLabel}
         >
           <ChevronLeft className="w-5 h-5" />
@@ -116,7 +118,9 @@ const PortraitTopBar: React.FC<PortraitTopBarProps> = ({
 
     <div className="flex items-center gap-2 min-w-0 justify-center">
       {icon}
-      <h1 className="font-display text-lg font-bold text-stone-50 truncate">{title}</h1>
+      <h1 className="font-display text-lg font-bold text-amber-50 truncate drop-shadow-[0_2px_6px_rgba(10,5,20,0.8)]">
+        {title}
+      </h1>
     </div>
 
     <div className="min-w-[44px] flex items-center justify-end shrink-0">{rightSlot}</div>
@@ -166,28 +170,28 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         onBack={onMenu}
         icon={
           isDaily ? (
-            <Calendar className="w-4 h-4 text-purple-300 shrink-0" />
+            <Calendar className="w-4 h-4 text-fuchsia-300 shrink-0" />
           ) : isBoss ? (
-            <Crown className="w-4 h-4 text-amber-400 shrink-0" />
+            <Crown className="w-4 h-4 text-amber-300 shrink-0" />
           ) : (
-            <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
+            <Sparkles className="w-4 h-4 text-emerald-300 shrink-0" />
           )
         }
         rightSlot={
-          <span className="font-mono text-xs font-bold text-amber-300 flex items-center gap-1 tabular-nums px-2 py-1 rounded-lg bg-stone-950/90 border border-stone-800">
-            <Coins className="w-3.5 h-3.5 text-amber-400" />+{coinsEarned}
+          <span className="font-mono text-xs font-bold text-amber-200 flex items-center gap-1 tabular-nums">
+            <Coins className="w-3.5 h-3.5 text-amber-300" />+{coinsEarned}
           </span>
         }
       />
 
       <main className="flex-1 min-h-0 overflow-y-auto px-5 py-6 flex flex-col items-center text-center">
         <div
-          className={`mb-4 w-16 h-16 rounded-2xl flex items-center justify-center border shrink-0 ${
+          className={`mb-4 w-16 h-16 rounded-3xl flex items-center justify-center border-2 border-b-[4px] shrink-0 ${
             isDaily
-              ? 'bg-purple-950/60 border-purple-400/50 text-purple-300 shadow-[0_0_28px_rgba(168,85,247,0.28)]'
+              ? 'bg-gradient-to-b from-fuchsia-500/25 to-purple-950/80 border-fuchsia-300/65 border-b-[#1e0b36] text-fuchsia-200 shadow-[0_0_30px_rgba(217,70,239,0.32)]'
               : isBoss
-                ? 'bg-red-950/60 border-amber-400/50 text-amber-300 shadow-[0_0_28px_rgba(251,191,36,0.28)]'
-                : 'bg-cyan-950/50 border-cyan-400/40 text-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.24)]'
+                ? 'bg-gradient-to-b from-rose-500/25 to-amber-950/70 border-amber-300/75 border-b-[#2b0f18] text-amber-200 shadow-[0_0_32px_rgba(251,191,36,0.36)]'
+                : 'bg-gradient-to-b from-emerald-400/25 to-teal-950/75 border-emerald-300/65 border-b-[#072620] text-emerald-200 shadow-[0_0_28px_rgba(110,231,183,0.3)]'
           }`}
         >
           {isDaily ? (
@@ -201,7 +205,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
 
         {/* 3-Star Spirit Mastery Row */}
         <div
-          className="flex items-center justify-center gap-2.5 mb-3 shrink-0"
+          className="flex items-center justify-center gap-3 mb-3.5 shrink-0"
           aria-label={`${stars}/3 ${t.starsLabel}`}
         >
           {[1, 2, 3].map((idx) => {
@@ -209,36 +213,36 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
             return (
               <div
                 key={idx}
-                className={`w-11 h-11 rounded-xl flex items-center justify-center border transition-transform ${
+                className={`w-12 h-12 rounded-2xl flex items-center justify-center border-2 border-b-[4px] transition-transform ${
                   lit
-                    ? 'bg-amber-500/20 border-amber-400/70 text-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.35)] scale-105'
-                    : 'bg-stone-900/80 border-stone-800 text-stone-600'
+                    ? 'bg-gradient-to-b from-amber-300/30 to-amber-600/25 border-amber-300/80 border-b-amber-800/80 text-amber-200 shadow-[0_0_22px_rgba(251,191,36,0.42)] scale-105'
+                    : 'bg-[#1a102b]/85 border-purple-300/15 border-b-[#0a0514] text-purple-300/25'
                 }`}
               >
-                <Star className={`w-5 h-5 ${lit ? 'fill-amber-300' : ''}`} />
+                <Star className={`w-5 h-5 ${lit ? 'fill-amber-300 text-amber-200' : ''}`} />
               </div>
             );
           })}
         </div>
 
-        <h2 className="font-display text-2xl font-bold text-stone-50 mb-1.5 text-balance">
+        <h2 className="font-display text-2xl font-bold text-amber-50 mb-1.5 text-balance drop-shadow-[0_2px_10px_rgba(10,5,20,0.8)]">
           {isDaily ? t.dailyVictoryTitle : isBoss ? t.victoryBossTitle : t.victoryTitle}
         </h2>
-        <p className="text-sm text-stone-400 mb-5">{t.victorySub}</p>
+        <p className="text-sm text-purple-200/75 mb-5">{t.victorySub}</p>
 
         <div className="w-full mb-3 grid grid-cols-2 gap-2.5 text-left">
-          <div className="py-3 px-3.5 rounded-2xl bg-[#14111e] border border-stone-800/90">
-            <div className="text-[11px] text-stone-400 flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-cyan-300" />
+          <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
+            <div className="text-[11px] text-purple-200/70 flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 text-emerald-300" />
               <span>{isDaily ? t.dailyClearTimeStat : t.timeRemainingStat}</span>
             </div>
-            <div className="mt-1 font-mono text-lg font-bold text-stone-100 tabular-nums">
+            <div className="mt-1 font-mono text-lg font-bold text-amber-50 tabular-nums">
               {isDaily ? formatDurationMs(clearTimeMs) : formatSeconds(timeRemainingSec)}
             </div>
           </div>
-          <div className="py-3 px-3.5 rounded-2xl bg-[#14111e] border border-stone-800/90">
-            <div className="text-[11px] text-stone-400 flex items-center gap-1">
-              <Flame className="w-3.5 h-3.5 text-amber-400" />
+          <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
+            <div className="text-[11px] text-purple-200/70 flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5 text-amber-300" />
               <span>{t.maxComboStat}</span>
             </div>
             <div className="mt-1 font-mono text-lg font-bold text-amber-300 tabular-nums">
@@ -248,29 +252,29 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
 
         {/* Spirit Coins + Stage-End Dropped Loot */}
-        <div className="w-full py-3.5 px-4 rounded-2xl bg-[#14111e] border border-amber-500/20 space-y-3 text-sm text-left">
+        <div className="w-full py-3.5 px-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-amber-300/30 border-b-[4px] border-b-[#0a0514] space-y-3 text-sm text-left">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-stone-400 shrink-0">{t.spiritCoinsLabel}</span>
+            <span className="text-purple-200/75 shrink-0">{t.spiritCoinsLabel}</span>
             <span className="font-mono font-bold text-amber-300 flex items-center gap-1 tabular-nums">
               <Coins className="w-4 h-4 text-amber-300" />+{coinsEarned}
             </span>
           </div>
 
-          <div className="pt-3 border-t border-stone-800/80">
+          <div className="pt-3 border-t border-purple-300/15">
             <div className="flex items-center justify-between gap-2 mb-2.5">
-              <span className="text-xs font-semibold text-stone-300 flex items-center gap-1.5">
-                <Package className="w-4 h-4 text-cyan-300" />
+              <span className="text-xs font-semibold text-purple-100 flex items-center gap-1.5">
+                <Package className="w-4 h-4 text-emerald-300" />
                 <span>{t.droppedLoot}</span>
               </span>
               {droppedItems.length > 0 && (
-                <span className="text-xs font-mono font-bold text-cyan-300 tabular-nums">
+                <span className="text-xs font-mono font-bold text-emerald-300 tabular-nums">
                   +{droppedItems.length}
                 </span>
               )}
             </div>
 
             {droppedItems.length === 0 ? (
-              <p className="text-xs text-stone-500 py-1">{t.noLootDropped}</p>
+              <p className="text-xs text-purple-200/55 py-1">{t.noLootDropped}</p>
             ) : (
               <div className="space-y-2">
                 {droppedItems.map((itemId, idx) => {
@@ -278,23 +282,23 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
                   return (
                     <div
                       key={`${itemId}_${idx}`}
-                      className={`p-3 rounded-xl flex items-center gap-3 ${getItemCardBorderClass(
+                      className={`p-3 rounded-2xl flex items-center gap-3 ${getItemCardBorderClass(
                         itemId
                       )}`}
                     >
-                      <div className="w-10 h-10 rounded-lg bg-[#0a0811] p-1 shrink-0 flex items-center justify-center">
+                      <div className="w-11 h-11 rounded-xl bg-[#110a1f] border border-purple-300/20 p-1 shrink-0 flex items-center justify-center">
                         <ItemIcon itemId={itemId} className="w-full h-full" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-stone-100 truncate">
+                          <span className="text-xs font-bold text-amber-50 truncate">
                             {meta.name}
                           </span>
                           <span className="text-xs font-mono font-bold text-amber-300 shrink-0">
                             +1
                           </span>
                         </div>
-                        <p className="text-[11px] text-stone-400 leading-snug line-clamp-2 mt-0.5">
+                        <p className="text-[11px] text-purple-200/70 leading-snug line-clamp-2 mt-0.5">
                           {meta.desc}
                         </p>
                       </div>
@@ -307,27 +311,27 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
         {isDaily ? (
           <button
             type="button"
             onClick={onOpenDailyRankings}
-            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-amber-500 text-white font-bold text-base shadow-[0_6px_24px_rgba(168,85,247,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-fuchsia-500 via-purple-600 to-purple-700 border border-fuchsia-300/55 border-b-[4px] border-b-purple-950 text-amber-50 font-bold text-base shadow-[0_8px_24px_rgba(192,132,252,0.35)] hover:brightness-110 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
           >
-            <Trophy className="w-4 h-4" />
+            <Trophy className="w-4 h-4 text-amber-200" />
             <span>{t.lbTabDaily}</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={onNextLevel}
-            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-base shadow-[0_6px_24px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-base shadow-[0_8px_24px_rgba(251,191,36,0.35)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
           >
             <span>
               {t.nextLevel} ({t.level} {level + 1})
             </span>
             {nextBossCost > 0 && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-stone-950/20 text-xs font-mono font-extrabold tabular-nums">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1d0f05]/15 text-xs font-mono font-extrabold tabular-nums">
                 <Coins className="w-3.5 h-3.5" />
                 {nextBossCost}
               </span>
@@ -337,7 +341,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         <button
           type="button"
           onClick={onMenu}
-          className="w-full min-h-[42px] rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer whitespace-nowrap"
+          className="w-full min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-sm transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
         >
           {t.menu}
         </button>
@@ -410,13 +414,13 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
 
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
-      {/* Sudden Arterial Blood-Vignette Flash on Loss */}
+      {/* Velvet Berry-Crimson Vignette Flash on Loss */}
       <div
         className="pointer-events-none absolute inset-0 z-20 animate-blood-flash-vignette"
         style={{
-          boxShadow: 'inset 0 0 96px 20px rgba(153, 27, 27, 0.85)',
+          boxShadow: 'inset 0 0 96px 20px rgba(190, 18, 60, 0.78)',
           background:
-            'radial-gradient(ellipse at 50% 34%, transparent 38%, rgba(127, 29, 29, 0.35) 100%)',
+            'radial-gradient(ellipse at 50% 34%, transparent 38%, rgba(136, 19, 55, 0.34) 100%)',
         }}
       />
 
@@ -424,95 +428,91 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
         title={isDaily ? t.dailyBannerLabel : `${t.level} ${level}`}
         backLabel={t.menu}
         onBack={onMenu}
-        icon={<AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />}
+        icon={<AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />}
       />
 
       <main className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center">
-          {/* Haunted Skull & Melting Red Candle Portrait */}
-          <div className="relative mx-auto mb-2.5">
+          {/* Adorable Teary-Eyed Chibi Skull & Melting Berry Candle Portrait */}
+          <div className="relative mx-auto mb-3">
             <div
               className="pointer-events-none absolute -inset-4 rounded-full animate-candle-ambience"
               style={{
                 background:
-                  'radial-gradient(circle at center, rgba(185, 28, 28, 0.55), transparent 68%)',
+                  'radial-gradient(circle at center, rgba(244, 63, 94, 0.5), rgba(251, 191, 36, 0.2) 55%, transparent 72%)',
                 filter: 'blur(12px)',
               }}
             />
-            <div className="relative w-20 h-20 rounded-2xl bg-black border border-red-600/65 overflow-hidden flex items-center justify-center shadow-[0_0_38px_rgba(185,28,28,0.6),0_14px_30px_rgba(0,0,0,0.96)] shrink-0">
+            <div className="relative w-24 h-24 rounded-3xl bg-[#190d28] border-2 border-rose-300/75 border-b-[4px] border-b-[#0a0514] overflow-hidden flex items-center justify-center shadow-[0_0_38px_rgba(244,63,94,0.48),0_14px_28px_rgba(8,4,18,0.92)] shrink-0">
               <img
                 src={SKULL_CANDLE_IMG}
                 alt={t.youDiedHeadline}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover contrast-115"
+                className="w-full h-full object-cover"
               />
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
-                  boxShadow: 'inset 0 0 16px 3px rgba(12, 2, 4, 0.82)',
+                  boxShadow: 'inset 0 0 14px 2px rgba(18, 6, 28, 0.55)',
                 }}
               />
             </div>
           </div>
 
-          {/* Animated "YOU DIED!" Headline with Dripping Blood & Falling Blood Drops */}
+          {/* Animated "YOU DIED!" Headline with Glossy Berry-Crimson Drips */}
           <div className="relative w-full max-w-[310px] flex flex-col items-center mb-2 select-none">
-            {/* Ghostly Blood Echo Behind Text */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 font-display text-[36px] sm:text-[40px] font-bold tracking-[0.14em] text-red-600/70 whitespace-nowrap animate-you-died-echo"
-              style={{ textShadow: '0 0 28px rgba(220,38,38,0.9)' }}
+              className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 font-display text-[36px] sm:text-[40px] font-bold tracking-[0.12em] text-rose-500/75 whitespace-nowrap animate-you-died-echo"
+              style={{ textShadow: '0 0 28px rgba(244,63,94,0.88)' }}
             >
               {t.youDiedHeadline}
             </span>
 
             <h2
-              className="relative z-10 font-display text-[36px] sm:text-[40px] font-bold tracking-[0.14em] leading-none whitespace-nowrap animate-you-died-slam bg-gradient-to-b from-red-200 via-red-500 to-red-900 bg-clip-text text-transparent"
+              className="relative z-10 font-display text-[36px] sm:text-[40px] font-bold tracking-[0.12em] leading-none whitespace-nowrap animate-you-died-slam bg-gradient-to-b from-rose-100 via-rose-400 to-rose-700 bg-clip-text text-transparent"
               style={{
                 filter:
-                  'drop-shadow(0 3px 6px rgba(0,0,0,0.98)) drop-shadow(0 0 22px rgba(220,38,38,0.72))',
+                  'drop-shadow(0 3px 6px rgba(10,5,20,0.95)) drop-shadow(0 0 22px rgba(244,63,94,0.72))',
               }}
             >
               {t.youDiedHeadline}
             </h2>
 
-            {/* SVG Blood Tendrils & Falling Glossy Blood Drops Hanging Off "YOU DIED!" */}
+            {/* SVG Glossy Berry-Crimson Drips Hanging Off Headline */}
             <svg
               viewBox="0 0 300 92"
-              className="pointer-events-none -mt-1.5 w-[270px] sm:w-[296px] h-[74px] overflow-visible"
+              className="pointer-events-none -mt-1.5 w-[270px] sm:w-[296px] h-[72px] overflow-visible"
               fill="none"
               aria-hidden="true"
             >
               <defs>
                 <linearGradient id="bloodDripGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#7f1d1d" />
-                  <stop offset="45%" stopColor="#dc2626" />
-                  <stop offset="100%" stopColor="#ef4444" />
+                  <stop offset="0%" stopColor="#881337" />
+                  <stop offset="48%" stopColor="#e11d48" />
+                  <stop offset="100%" stopColor="#fb7185" />
                 </linearGradient>
                 <radialGradient id="bloodDropSpec" cx="35%" cy="35%" r="65%">
-                  <stop offset="0%" stopColor="#fca5a5" />
-                  <stop offset="38%" stopColor="#dc2626" />
-                  <stop offset="100%" stopColor="#450a0a" />
+                  <stop offset="0%" stopColor="#ffe4e6" />
+                  <stop offset="40%" stopColor="#f43f5e" />
+                  <stop offset="100%" stopColor="#881337" />
                 </radialGradient>
               </defs>
 
-              {/* Soft Crimson Pool Mist Underneath */}
-              <ellipse cx="150" cy="8" rx="126" ry="7" fill="rgba(153,27,27,0.35)" />
+              <ellipse cx="150" cy="8" rx="126" ry="7" fill="rgba(190,18,60,0.32)" />
 
               {BLOOD_DRIPS.map((drip, idx) => {
                 const half = drip.width / 2;
                 return (
                   <g key={idx}>
-                    {/* Dripping Blood Strand Anchored to Bottom of Letters */}
                     <g className="animate-blood-tendril">
                       <path
                         d={`M${drip.x - half * 1.45} 0 Q${drip.x - half * 0.4} 7 ${drip.x - half * 0.55} ${drip.len - 4} C${drip.x - half * 0.65} ${drip.len + 2}, ${drip.x + half * 0.65} ${drip.len + 2}, ${drip.x + half * 0.55} ${drip.len - 4} Q${drip.x + half * 0.4} 7 ${drip.x + half * 1.45} 0 Z`}
                         fill="url(#bloodDripGrad)"
                       />
-                      <circle cx={drip.x - 0.6} cy={drip.len - 1.5} r={0.9} fill="#fecaca" opacity="0.65" />
+                      <circle cx={drip.x - 0.6} cy={drip.len - 1.5} r={0.95} fill="#ffe4e6" opacity="0.75" />
                     </g>
 
-                    {/* Detaching & Falling Blood Droplet */}
                     <g
                       className="animate-blood-drop-fall"
                       style={{
@@ -524,7 +524,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                         d={`M${drip.x} ${drip.len - 2} C${drip.x + 2.8} ${drip.len + 4}, ${drip.x + 3.4} ${drip.len + 8.5}, ${drip.x} ${drip.len + 9.5} C${drip.x - 3.4} ${drip.len + 8.5}, ${drip.x - 2.8} ${drip.len + 4}, ${drip.x} ${drip.len - 2} Z`}
                         fill="url(#bloodDropSpec)"
                       />
-                      <circle cx={drip.x - 0.9} cy={drip.len + 5.8} r={0.85} fill="#fecaca" opacity="0.85" />
+                      <circle cx={drip.x - 0.9} cy={drip.len + 5.8} r={0.9} fill="#ffe4e6" opacity="0.9" />
                     </g>
                   </g>
                 );
@@ -532,15 +532,15 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
             </svg>
           </div>
 
-          <div className="text-xs font-bold tracking-wider uppercase text-red-300/95 mb-1">
+          <div className="text-xs font-bold tracking-wider uppercase text-rose-200 mb-1">
             {isTimeout ? t.timeoutTitle : t.gameOverTitle}
           </div>
-          <p className="text-sm text-stone-300 mb-4 max-w-[320px] leading-relaxed">
+          <p className="text-sm text-purple-100/80 mb-4 max-w-[320px] leading-relaxed">
             {isTimeout ? t.timeoutSub : t.gameOverSub}
           </p>
 
           {/* Hearts Status Row */}
-          <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#0a0508]/88 backdrop-blur-md border border-red-900/45 flex items-center justify-between gap-2 text-xs">
+          <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5">
               {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
                 const filled = idx < hearts;
@@ -548,29 +548,29 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                   <Heart
                     key={idx}
                     className={`w-4 h-4 ${
-                      filled ? 'text-red-600 fill-red-600' : 'text-stone-800'
+                      filled ? 'text-rose-400 fill-rose-500' : 'text-purple-300/20'
                     }`}
                   />
                 );
               })}
-              <span className="font-semibold text-red-300 ml-1 tabular-nums">
+              <span className="font-semibold text-rose-200 ml-1 tabular-nums">
                 {heartLossCopy}
               </span>
             </div>
             {hearts < MAX_HEARTS && nextHeartInMs > 0 && (
-              <span className="font-mono text-[11px] text-stone-400 tabular-nums whitespace-nowrap">
+              <span className="font-mono text-[11px] text-purple-200/75 tabular-nums whitespace-nowrap">
                 {formatRecoveryCountdown(nextHeartInMs)}
               </span>
             )}
           </div>
 
           {needsCoinsForRetry && !canAffordRetry && (
-            <div className="w-full mb-3 p-4 rounded-2xl bg-amber-950/45 backdrop-blur-md border border-amber-500/40 text-left">
-              <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+            <div className="w-full mb-3 p-4 rounded-2xl bg-[#2a192e]/92 backdrop-blur-md border border-amber-300/45 border-b-[4px] border-b-[#0a0514] text-left">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
                 <Coins className="w-4 h-4 text-amber-300 shrink-0" />
                 <span>{t.notEnoughCoinsTitle}</span>
               </div>
-              <p className="mt-1.5 text-xs text-stone-200 leading-relaxed tabular-nums">
+              <p className="mt-1.5 text-xs text-purple-100/85 leading-relaxed tabular-nums">
                 {shortageCopy}
               </p>
             </div>
@@ -578,35 +578,35 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
 
           {!hasHeartsForRetry && (
             <div className="w-full space-y-2.5 text-left">
-              <div className="w-full p-3.5 rounded-2xl bg-red-950/45 backdrop-blur-md border border-red-700/45 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-bold text-red-300">
+              <div className="w-full p-3.5 rounded-2xl bg-[#2a1126]/92 backdrop-blur-md border border-rose-400/40 border-b-[4px] border-b-[#0a0514] space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-rose-200">
                   <span>{t.outOfHeartsTitle}</span>
-                  <span className="font-mono text-stone-200 tabular-nums">
+                  <span className="font-mono text-amber-100 tabular-nums">
                     {t.nextHeartIn} {formatRecoveryCountdown(nextHeartInMs)}
                   </span>
                 </div>
-                <p className="text-xs text-stone-300 leading-relaxed">{t.outOfHeartsDesc}</p>
+                <p className="text-xs text-purple-100/80 leading-relaxed">{t.outOfHeartsDesc}</p>
               </div>
 
-              <div className="w-full p-3.5 rounded-2xl bg-amber-950/40 backdrop-blur-md border border-amber-500/40 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
+              <div className="w-full p-3.5 rounded-2xl bg-[#261a2e]/92 backdrop-blur-md border border-amber-300/40 border-b-[4px] border-b-[#0a0514] space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-200">
                   <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
                   <span>{t.endlessTipTitle}</span>
                 </div>
-                <p className="text-xs text-stone-200 leading-relaxed">{t.endlessTipDesc}</p>
+                <p className="text-xs text-purple-100/85 leading-relaxed">{t.endlessTipDesc}</p>
               </div>
             </div>
           )}
         </div>
       </main>
 
-      <footer className="relative z-10 shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-red-950/60 bg-[#050306]/95 space-y-2">
+      <footer className="relative z-10 shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-rose-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
         {!hasHeartsForRetry ? (
           <>
             <button
               type="button"
               onClick={onStartEndless}
-              className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 shadow-[0_6px_22px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
+              className="w-full min-h-[48px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(251,191,36,0.32)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap"
             >
               <InfinityIcon className="w-4 h-4 shrink-0" />
               <span>{t.playEndlessBtn}</span>
@@ -621,7 +621,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => onUsePotion('potion')}
-                    className="w-full min-h-[42px] px-2 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border-2 border-emerald-400/85 text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                    className="w-full min-h-[44px] px-2 rounded-2xl bg-[#112c26]/90 hover:bg-[#163a32] border-2 border-emerald-300/80 border-b-[4px] border-b-[#06221b] text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
                   >
                     <ItemIcon itemId="potion" className="w-4 h-4 shrink-0" />
                     <span className="truncate">
@@ -633,7 +633,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => onUsePotion('highPotion')}
-                    className="w-full min-h-[42px] px-2 rounded-xl bg-purple-950/75 hover:bg-purple-900/80 border-2 border-purple-400/90 text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                    className="w-full min-h-[44px] px-2 rounded-2xl bg-[#2a1440]/90 hover:bg-[#381b54] border-2 border-fuchsia-300/85 border-b-[4px] border-b-[#19082b] text-fuchsia-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
                   >
                     <ItemIcon itemId="highPotion" className="w-4 h-4 shrink-0" />
                     <span className="truncate">
@@ -647,7 +647,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenInventory}
-                className="min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-800 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
               >
                 <Package className="w-4 h-4 text-emerald-300" />
                 <span>{t.inventory}</span>
@@ -655,7 +655,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMarket}
-                className="min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-800 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
               >
                 <Store className="w-4 h-4 text-amber-300" />
                 <span>{t.market}</span>
@@ -666,12 +666,12 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#45070c] via-[#7c0e17] to-[#34060a] hover:brightness-115 border border-red-500/45 text-white font-display font-bold text-base tracking-wider shadow-[0_10px_28px_rgba(127,29,29,0.5)] flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-rose-500 via-rose-600 to-rose-700 hover:brightness-110 border border-rose-300/55 border-b-[4px] border-b-rose-950 text-amber-50 font-display font-bold text-base tracking-wide shadow-[0_10px_28px_rgba(244,63,94,0.45)] flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
           >
-            <RefreshCw className="w-4 h-4 text-amber-300" />
+            <RefreshCw className="w-4 h-4 text-amber-200" />
             <span>{t.retry}</span>
             {needsCoinsForRetry && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/35 text-xs font-mono text-amber-300 tabular-nums">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1c0816]/45 text-xs font-mono text-amber-200 tabular-nums">
                 <Coins className="w-3.5 h-3.5" />
                 {bossCost}
               </span>
@@ -681,7 +681,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
           <button
             type="button"
             onClick={onOpenChapters}
-            className="w-full min-h-[48px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-base flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
           >
             <MapIcon className="w-4 h-4" />
             <span>{t.openChapters}</span>
@@ -691,7 +691,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
         <button
           type="button"
           onClick={onMenu}
-          className="w-full min-h-[42px] rounded-xl bg-black/75 hover:bg-stone-900 border border-stone-800 text-stone-300 font-medium text-sm transition cursor-pointer"
+          className="w-full min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-sm transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
         >
           {t.menu}
         </button>
@@ -738,12 +738,12 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
         title={t.lbTitle}
         backLabel={t.close}
         onBack={onBack}
-        icon={<Trophy className="w-4 h-4 text-amber-400 shrink-0" />}
+        icon={<Trophy className="w-4 h-4 text-amber-300 shrink-0" />}
         rightSlot={
           <button
             type="button"
             onClick={onRefresh}
-            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-stone-400 hover:text-stone-100 hover:bg-stone-900/80 transition cursor-pointer"
+            className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#24163b]/80 hover:bg-[#311f4f] border border-purple-300/20 flex items-center justify-center text-purple-100 hover:text-amber-50 transition cursor-pointer"
             aria-label="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -752,15 +752,15 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
       />
 
       {/* Mode Switcher Tabs */}
-      <div className="shrink-0 px-4 pt-3 pb-2 space-y-2 bg-[#09080f]/80">
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-stone-950 border border-stone-800/90">
+      <div className="shrink-0 px-4 pt-3 pb-2 space-y-2 bg-[#120a20]/85">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#190f2b] border border-purple-300/20">
           <button
             type="button"
             onClick={() => onChangeTab('allTime')}
-            className={`min-h-[40px] rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap px-2 ${
+            className={`min-h-[40px] rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap px-2 ${
               activeTab === 'allTime'
-                ? 'bg-amber-500 text-stone-950 shadow-sm'
-                : 'text-stone-400 hover:text-stone-100'
+                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05] shadow-sm'
+                : 'text-purple-200/70 hover:text-amber-50'
             }`}
           >
             {t.lbTabAllTime}
@@ -768,10 +768,10 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
           <button
             type="button"
             onClick={() => onChangeTab('daily')}
-            className={`min-h-[40px] rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap px-2 ${
+            className={`min-h-[40px] rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap px-2 ${
               activeTab === 'daily'
-                ? 'bg-purple-500 text-white shadow-sm'
-                : 'text-stone-400 hover:text-stone-100'
+                ? 'bg-gradient-to-b from-fuchsia-400 to-purple-600 text-amber-50 shadow-sm'
+                : 'text-purple-200/70 hover:text-amber-50'
             }`}
           >
             {t.lbTabDaily}
@@ -779,7 +779,7 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
         </div>
 
         {activeTab === 'daily' && (
-          <div className="text-center text-[11px] text-purple-300/90 tabular-nums">
+          <div className="text-center text-[11px] font-medium text-fuchsia-200/90 tabular-nums">
             {t.dailyBannerLabel} · {dailyDateKey}
           </div>
         )}
@@ -787,56 +787,56 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
         {!isOnline ? (
-          <div className="py-16 text-center text-sm text-stone-400">{t.lbOffline}</div>
+          <div className="py-16 text-center text-sm text-purple-200/70">{t.lbOffline}</div>
         ) : loading ? (
-          <div className="py-16 text-center text-sm text-stone-400">{t.lbLoading}</div>
+          <div className="py-16 text-center text-sm text-purple-200/70">{t.lbLoading}</div>
         ) : error ? (
-          <div className="py-10 text-center text-xs text-red-400 break-words">{error}</div>
+          <div className="py-10 text-center text-xs text-rose-300 break-words">{error}</div>
         ) : activeTab === 'allTime' ? (
           rows.length === 0 ? (
-            <div className="py-14 px-4 text-center text-sm text-stone-400 rounded-2xl border border-stone-800/70 bg-[#120f1a]">
+            <div className="py-14 px-4 text-center text-sm text-purple-200/70 rounded-2xl border border-purple-300/20 bg-[#1c122e]/90">
               {t.lbEmpty}
             </div>
           ) : (
-            <div className="divide-y divide-stone-800/70">
-              <div className="grid grid-cols-[40px_1fr_84px] pb-2 px-1.5 text-xs font-medium text-stone-500">
+            <div>
+              <div className="grid grid-cols-[40px_1fr_84px] pb-2 px-2 text-xs font-semibold text-purple-200/60">
                 <span>{t.lbRank}</span>
                 <span>{t.lbPlayer}</span>
                 <span className="text-right">{t.lbStars}</span>
               </div>
-              <div className="divide-y divide-stone-800/60">
+              <div className="space-y-1.5">
                 {rows.map((row, idx) => {
                   const rank = idx + 1;
                   const isMe = Boolean(currentUser && currentUser.uid === row.uid);
                   const rankColor =
                     rank === 1
-                      ? 'text-amber-300 font-bold'
+                      ? 'text-amber-300 font-extrabold'
                       : rank === 2
-                        ? 'text-stone-200 font-bold'
+                        ? 'text-purple-100 font-bold'
                         : rank === 3
-                          ? 'text-amber-600 font-bold'
-                          : 'text-stone-400';
+                          ? 'text-rose-300 font-bold'
+                          : 'text-purple-200/60';
 
                   return (
                     <div
                       key={row.uid}
-                      className={`grid grid-cols-[40px_1fr_84px] items-center py-3 px-2 rounded-xl ${
+                      className={`grid grid-cols-[40px_1fr_84px] items-center py-2.5 px-2.5 rounded-2xl border ${
                         isMe
-                          ? 'bg-cyan-950/50 border border-cyan-500/35 my-0.5'
-                          : 'hover:bg-stone-900/50'
+                          ? 'bg-[#173032]/85 border-emerald-300/45 shadow-[0_4px_14px_rgba(110,231,183,0.16)]'
+                          : 'bg-[#1c122e]/85 border-purple-300/15'
                       }`}
                     >
                       <span className={`text-sm tabular-nums ${rankColor}`}>{rank}</span>
 
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-black border border-stone-700/75 p-[1.5px] shrink-0 overflow-hidden flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl bg-[#120a20] border border-purple-300/25 p-[2px] shrink-0 overflow-hidden flex items-center justify-center">
                           <TileIcon type={row.avatarBadge} className="w-full h-full rounded-[9px]" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-medium text-stone-100 truncate">
+                          <div className="text-sm font-semibold text-amber-50 truncate">
                             {row.displayName}
                             {isMe && (
-                              <span className="ml-1.5 text-xs font-semibold text-cyan-300">
+                              <span className="ml-1.5 text-xs font-bold text-emerald-300">
                                 ({t.lbYou})
                               </span>
                             )}
@@ -855,60 +855,60 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
             </div>
           )
         ) : dailyRows.length === 0 ? (
-          <div className="py-14 px-4 text-center text-sm text-stone-400 rounded-2xl border border-stone-800/70 bg-[#120f1a]">
+          <div className="py-14 px-4 text-center text-sm text-purple-200/70 rounded-2xl border border-purple-300/20 bg-[#1c122e]/90">
             {t.lbDailyEmpty}
           </div>
         ) : (
-          <div className="divide-y divide-stone-800/70">
-            <div className="grid grid-cols-[36px_1fr_84px] pb-2 px-1.5 text-xs font-medium text-stone-500">
+          <div>
+            <div className="grid grid-cols-[36px_1fr_84px] pb-2 px-2 text-xs font-semibold text-purple-200/60">
               <span>{t.lbRank}</span>
               <span>{t.lbPlayer}</span>
               <span className="text-right">{t.lbTime}</span>
             </div>
-            <div className="divide-y divide-stone-800/60">
+            <div className="space-y-1.5">
               {dailyRows.map((row, idx) => {
                 const rank = idx + 1;
                 const isMe = Boolean(currentUser && currentUser.uid === row.uid);
                 const rankColor =
                   rank === 1
-                    ? 'text-amber-300 font-bold'
+                    ? 'text-amber-300 font-extrabold'
                     : rank === 2
-                      ? 'text-stone-200 font-bold'
+                      ? 'text-purple-100 font-bold'
                       : rank === 3
-                        ? 'text-amber-600 font-bold'
-                        : 'text-stone-400';
+                        ? 'text-rose-300 font-bold'
+                        : 'text-purple-200/60';
 
                 return (
                   <div
                     key={`${row.dateKey}_${row.uid}`}
-                    className={`grid grid-cols-[36px_1fr_84px] items-center py-3 px-2 rounded-xl ${
+                    className={`grid grid-cols-[36px_1fr_84px] items-center py-2.5 px-2.5 rounded-2xl border ${
                       isMe
-                        ? 'bg-purple-950/50 border border-purple-400/40 my-0.5'
-                        : 'hover:bg-stone-900/50'
+                        ? 'bg-[#2a1542]/90 border-fuchsia-300/50 shadow-[0_4px_14px_rgba(217,70,239,0.18)]'
+                        : 'bg-[#1c122e]/85 border-purple-300/15'
                     }`}
                   >
                     <span className={`text-sm tabular-nums ${rankColor}`}>{rank}</span>
 
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-black border border-stone-700/75 p-[1.5px] shrink-0 overflow-hidden flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-xl bg-[#120a20] border border-purple-300/25 p-[2px] shrink-0 overflow-hidden flex items-center justify-center">
                         <TileIcon type={row.avatarBadge} className="w-full h-full rounded-[9px]" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-stone-100 truncate">
+                        <div className="text-sm font-semibold text-amber-50 truncate">
                           {row.displayName}
                           {isMe && (
-                            <span className="ml-1.5 text-xs font-semibold text-purple-300">
+                            <span className="ml-1.5 text-xs font-bold text-fuchsia-300">
                               ({t.lbYou})
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-stone-400 tabular-nums">
+                        <div className="text-[11px] text-purple-200/65 tabular-nums">
                           x{row.maxCombo} · {'★'.repeat(row.stars)}
                         </div>
                       </div>
                     </div>
 
-                    <div className="text-right font-mono tabular-nums text-sm font-bold text-cyan-300">
+                    <div className="text-right font-mono tabular-nums text-sm font-bold text-emerald-300">
                       {formatDurationMs(row.clearTimeMs)}
                     </div>
                   </div>
@@ -947,14 +947,14 @@ export const CompendiumView: React.FC<CompendiumScreenProps> = ({
         onBack={onBack}
         icon={<Ghost className="w-4 h-4 text-rose-300 shrink-0" />}
         rightSlot={
-          <span className="font-mono text-xs font-bold text-amber-300 tabular-nums px-2 py-1 rounded-lg bg-stone-950/90 border border-stone-800">
+          <span className="font-mono text-xs font-bold text-amber-200 tabular-nums">
             {unlockedCount}/{ALL_TILE_TYPES.length}
           </span>
         }
       />
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
-        <p className="text-xs text-stone-400 leading-relaxed px-0.5">{t.compendiumSub}</p>
+        <p className="text-xs text-purple-200/75 leading-relaxed px-0.5">{t.compendiumSub}</p>
 
         <div className="space-y-2.5">
           {ALL_TILE_TYPES.map((type) => {
@@ -964,32 +964,32 @@ export const CompendiumView: React.FC<CompendiumScreenProps> = ({
             return (
               <div
                 key={type}
-                className={`p-3.5 rounded-2xl border flex items-start gap-3.5 ${
+                className={`p-3.5 rounded-2xl border border-b-[4px] border-b-[#0a0514] flex items-start gap-3.5 ${
                   unlocked
-                    ? 'bg-[#14111e] border-amber-500/25'
-                    : 'bg-stone-950/75 border-stone-800/80'
+                    ? 'bg-[#1c122e]/92 border-amber-300/30 shadow-[0_8px_18px_rgba(6,3,15,0.5)]'
+                    : 'bg-[#140c24]/80 border-purple-300/12'
                 }`}
               >
                 <div
-                  className={`w-14 h-14 rounded-xl bg-black border border-stone-800 p-[2px] overflow-hidden shrink-0 flex items-center justify-center ${
+                  className={`w-14 h-14 rounded-2xl bg-[#110a1f] border border-purple-300/25 p-[2px] overflow-hidden shrink-0 flex items-center justify-center ${
                     unlocked ? '' : 'brightness-0 opacity-35'
                   }`}
                 >
-                  <TileIcon type={type} className="w-full h-full rounded-[9px]" />
+                  <TileIcon type={type} className="w-full h-full rounded-[12px]" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-stone-100 truncate">
+                    <span className="text-sm font-bold text-amber-50 truncate">
                       {unlocked ? entry.title : '???'}
                     </span>
-                    <span className="text-[11px] font-mono text-amber-300 tabular-nums whitespace-nowrap">
+                    <span className="text-[11px] font-mono font-semibold text-amber-300 tabular-nums whitespace-nowrap">
                       {t.banishedCountLabel}: {count}
                     </span>
                   </div>
-                  <div className="text-[11px] text-cyan-300/85 mt-0.5">
+                  <div className="text-[11px] font-medium text-emerald-300/90 mt-0.5">
                     {unlocked ? entry.danger : t.lockedLevel}
                   </div>
-                  <p className="text-xs text-stone-400 mt-1.5 leading-relaxed">
+                  <p className="text-xs text-purple-100/75 mt-1.5 leading-relaxed">
                     {unlocked ? entry.lore : t.compendiumLocked}
                   </p>
                 </div>
@@ -1063,11 +1063,11 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
         onBack={onBack}
         icon={<MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />}
         rightSlot={
-          <div className="flex items-center gap-1.5 font-mono text-xs font-bold tabular-nums px-2 py-1 rounded-lg bg-stone-950/90 border border-stone-800">
+          <div className="flex items-center gap-1.5 font-mono text-xs font-bold tabular-nums">
             <span className="text-amber-300">{progress.totalStars} ★</span>
-            <span className="text-stone-600">·</span>
-            <span className="inline-flex items-center gap-0.5 text-amber-300">
-              <Coins className="w-3 h-3" />
+            <span className="text-purple-300/40">·</span>
+            <span className="inline-flex items-center gap-0.5 text-amber-200">
+              <Coins className="w-3 h-3 text-amber-300" />
               {progress.spiritCoins}
             </span>
           </div>
@@ -1075,17 +1075,17 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
       />
 
       {/* Chapter Selector Strip */}
-      <div className="shrink-0 px-4 pt-3 pb-2 bg-[#09080f]/80">
+      <div className="shrink-0 px-4 pt-3 pb-2 bg-[#120a20]/85">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {Array.from({ length: maxChapter }, (_, idx) => idx + 1).map((ch) => (
             <button
               key={ch}
               type="button"
               onClick={() => setSelectedChapter(ch)}
-              className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+              className={`min-h-[40px] px-3.5 rounded-2xl text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${
                 selectedChapter === ch
-                  ? 'bg-amber-500 text-stone-950 shadow-sm'
-                  : 'bg-stone-950 text-stone-300 border border-stone-800 hover:border-stone-600'
+                  ? 'bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-200/80 border-b-[3px] border-b-amber-700 text-[#1d0f05] shadow-sm'
+                  : 'bg-[#1c122e] text-purple-200/80 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] hover:bg-[#261840]'
               }`}
             >
               {t.chapterPrefix} {ch}
@@ -1095,15 +1095,15 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
       </div>
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
-        <p className="text-xs text-stone-400 px-0.5">{t.chapterMapSub}</p>
+        <p className="text-xs text-purple-200/75 px-0.5">{t.chapterMapSub}</p>
 
         {/* Chapter Summary + 15-Star Chest */}
-        <div className="p-3.5 rounded-2xl bg-[#14111e] border border-stone-800 flex items-center justify-between gap-2.5">
+        <div className="p-3.5 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/25 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2.5">
           <div className="min-w-0">
-            <div className="text-sm font-bold text-stone-100 truncate">
+            <div className="text-sm font-bold text-amber-50 truncate">
               {getChapterTitle(selectedChapter, lang)}
             </div>
-            <div className="text-xs text-amber-300/90 tabular-nums mt-0.5">
+            <div className="text-xs text-amber-300 tabular-nums mt-0.5">
               {chapterStars}/30 ★ · {t.chapterStarsReq}
             </div>
           </div>
@@ -1111,12 +1111,12 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
             type="button"
             onClick={handleClaim}
             disabled={!canClaimChest}
-            className={`min-h-[40px] px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap transition ${
+            className={`min-h-[42px] px-3.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap transition ${
               chestClaimed
-                ? 'bg-stone-800 text-emerald-300 border border-emerald-500/30 cursor-default'
+                ? 'bg-[#122a24] text-emerald-200 border border-emerald-300/35 cursor-default'
                 : canClaimChest
-                  ? 'bg-amber-500 hover:bg-amber-400 text-stone-950 cursor-pointer shadow-[0_0_16px_rgba(245,158,11,0.35)]'
-                  : 'bg-stone-900 text-stone-500 border border-stone-800 cursor-not-allowed'
+                  ? 'bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-200/80 border-b-[3px] border-b-amber-700 text-[#1d0f05] cursor-pointer shadow-[0_0_18px_rgba(251,191,36,0.38)] active:translate-y-[1px]'
+                  : 'bg-[#150d24] text-purple-300/40 border border-purple-300/15 cursor-not-allowed'
             }`}
           >
             <Gift className="w-3.5 h-3.5" />
@@ -1125,7 +1125,7 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
         </div>
 
         {chestToast && (
-          <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-400/40 text-xs font-semibold text-emerald-200 text-center">
+          <div className="p-3 rounded-2xl bg-[#112c26]/90 border border-emerald-300/45 text-xs font-semibold text-emerald-100 text-center">
             {chestToast}
           </div>
         )}
@@ -1145,19 +1145,19 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
                 type="button"
                 disabled={!unlocked}
                 onClick={() => onSelectLevel(lvl)}
-                className={`min-h-[76px] rounded-2xl p-1.5 flex flex-col items-center justify-center gap-1 border transition ${
+                className={`min-h-[78px] rounded-2xl p-1.5 flex flex-col items-center justify-center gap-1 border border-b-[4px] transition ${
                   !unlocked
-                    ? 'bg-stone-950/60 border-stone-800/70 text-stone-600 cursor-not-allowed'
+                    ? 'bg-[#130b22]/70 border-purple-300/12 border-b-[#080412] text-purple-300/30 cursor-not-allowed'
                     : isBoss
-                      ? 'bg-red-950/60 hover:bg-red-900/60 border-rose-500/50 text-rose-100 cursor-pointer'
+                      ? 'bg-gradient-to-b from-[#3f132c] to-[#260b1d] hover:brightness-110 border-rose-400/60 border-b-[#150510] text-rose-100 cursor-pointer active:translate-y-[1px]'
                       : isCurrent
-                        ? 'bg-amber-950/55 hover:bg-amber-900/50 border-amber-400/70 text-amber-100 cursor-pointer'
-                        : 'bg-[#171324] hover:bg-[#211c33] border-stone-700/70 text-stone-100 cursor-pointer'
+                        ? 'bg-gradient-to-b from-[#3d2518] to-[#28151d] hover:brightness-110 border-amber-300/75 border-b-[#170a0d] text-amber-100 cursor-pointer shadow-[0_0_14px_rgba(251,191,36,0.22)] active:translate-y-[1px]'
+                        : 'bg-[#201436]/92 hover:bg-[#2c1c49] border-purple-300/25 border-b-[#0a0514] text-amber-50 cursor-pointer active:translate-y-[1px]'
                 }`}
               >
                 <div className="flex items-center gap-0.5 text-xs font-bold tabular-nums">
-                  {isBoss && <Crown className="w-3 h-3 text-amber-400" />}
-                  {!unlocked && <Lock className="w-3 h-3 text-stone-600" />}
+                  {isBoss && <Crown className="w-3 h-3 text-amber-300" />}
+                  {!unlocked && <Lock className="w-3 h-3 text-purple-300/35" />}
                   <span>{lvl}</span>
                 </div>
                 {isBoss && unlocked && (
@@ -1171,7 +1171,7 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
                     <Star
                       key={s}
                       className={`w-2.5 h-2.5 ${
-                        s <= stars ? 'text-amber-300 fill-amber-300' : 'text-stone-700'
+                        s <= stars ? 'text-amber-300 fill-amber-300' : 'text-purple-300/20'
                       }`}
                     />
                   ))}
@@ -1219,19 +1219,21 @@ export const InsufficientCoinsView: React.FC<InsufficientCoinsScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-6 py-6 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.22)]">
+          <div className="w-16 h-16 rounded-3xl bg-gradient-to-b from-amber-400/25 to-amber-900/40 border-2 border-amber-300/65 border-b-[4px] border-b-[#1e1008] flex items-center justify-center text-amber-200 shadow-[0_0_28px_rgba(251,191,36,0.28)]">
             <Coins className="w-8 h-8" />
           </div>
-          <h2 className="font-display text-2xl font-bold text-amber-300">{t.notEnoughCoinsTitle}</h2>
-          <p className="text-sm text-stone-300 leading-relaxed tabular-nums max-w-[320px]">{copy}</p>
+          <h2 className="font-display text-2xl font-bold text-amber-200">{t.notEnoughCoinsTitle}</h2>
+          <p className="text-sm text-purple-100/80 leading-relaxed tabular-nums max-w-[320px]">
+            {copy}
+          </p>
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
         <button
           type="button"
           onClick={onOpenChapters}
-          className="w-full min-h-[48px] rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+          className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-sm flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
         >
           <MapIcon className="w-4 h-4" />
           <span>{t.openChapters}</span>
@@ -1239,9 +1241,9 @@ export const InsufficientCoinsView: React.FC<InsufficientCoinsScreenProps> = ({
         <button
           type="button"
           onClick={onStartDaily}
-          className="w-full min-h-[44px] rounded-xl bg-purple-950/80 hover:bg-purple-900/80 border border-purple-400/40 text-purple-200 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+          className="w-full min-h-[46px] rounded-2xl bg-[#291542]/92 hover:bg-[#361c56] border border-fuchsia-300/40 border-b-[3px] border-b-[#0a0514] text-fuchsia-100 font-semibold text-sm flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
         >
-          <Calendar className="w-4 h-4" />
+          <Calendar className="w-4 h-4 text-fuchsia-300" />
           <span>{t.dailyShrine}</span>
         </button>
       </footer>
@@ -1329,24 +1331,24 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
         title={t.settings}
         backLabel={t.close}
         onBack={onBack}
-        icon={<SettingsIcon className="w-4 h-4 text-cyan-300 shrink-0" />}
+        icon={<SettingsIcon className="w-4 h-4 text-emerald-300 shrink-0" />}
       />
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-5">
+      <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
         {/* Audio & Language */}
-        <section className="p-4 rounded-2xl bg-[#14111e] border border-stone-800 space-y-3.5">
+        <section className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5 text-sm text-stone-200">
-              <Music className="w-4 h-4 text-amber-400" />
+            <div className="flex items-center gap-2.5 text-sm font-medium text-amber-50">
+              <Music className="w-4 h-4 text-amber-300" />
               <span>{t.music}</span>
             </div>
             <button
               type="button"
               onClick={onToggleMusic}
-              className={`min-h-[38px] px-4 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              className={`min-h-[40px] px-4 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                 progress.musicEnabled
-                  ? 'bg-cyan-900/70 text-cyan-200 border border-cyan-400/40'
-                  : 'bg-stone-900 text-stone-400 border border-stone-700'
+                  ? 'bg-[#12332c] text-emerald-200 border border-emerald-300/50'
+                  : 'bg-[#140c24] text-purple-200/60 border border-purple-300/20'
               }`}
             >
               {progress.musicEnabled ? t.on : t.off}
@@ -1354,21 +1356,21 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
           </div>
 
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5 text-sm text-stone-200">
+            <div className="flex items-center gap-2.5 text-sm font-medium text-amber-50">
               {progress.sfxEnabled ? (
-                <Volume2 className="w-4 h-4 text-amber-400" />
+                <Volume2 className="w-4 h-4 text-amber-300" />
               ) : (
-                <VolumeX className="w-4 h-4 text-stone-500" />
+                <VolumeX className="w-4 h-4 text-purple-300/45" />
               )}
               <span>{t.sfx}</span>
             </div>
             <button
               type="button"
               onClick={onToggleSfx}
-              className={`min-h-[38px] px-4 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              className={`min-h-[40px] px-4 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                 progress.sfxEnabled
-                  ? 'bg-cyan-900/70 text-cyan-200 border border-cyan-400/40'
-                  : 'bg-stone-900 text-stone-400 border border-stone-700'
+                  ? 'bg-[#12332c] text-emerald-200 border border-emerald-300/50'
+                  : 'bg-[#140c24] text-purple-200/60 border border-purple-300/20'
               }`}
             >
               {progress.sfxEnabled ? t.on : t.off}
@@ -1376,13 +1378,15 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-sm text-stone-200">{t.language}</span>
-            <div className="flex items-center gap-1 p-1 bg-stone-950 rounded-xl border border-stone-800">
+            <span className="text-sm font-medium text-amber-50">{t.language}</span>
+            <div className="flex items-center gap-1 p-1 bg-[#120a20] rounded-xl border border-purple-300/20">
               <button
                 type="button"
                 onClick={() => onSetLang('th')}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                  lang === 'th' ? 'bg-amber-500 text-stone-950' : 'text-stone-400 hover:text-stone-200'
+                className={`min-h-[34px] px-3.5 text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap ${
+                  lang === 'th'
+                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05]'
+                    : 'text-purple-200/70 hover:text-amber-50'
                 }`}
               >
                 ไทย
@@ -1390,8 +1394,10 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onSetLang('en')}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                  lang === 'en' ? 'bg-amber-500 text-stone-950' : 'text-stone-400 hover:text-stone-200'
+                className={`min-h-[34px] px-3.5 text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap ${
+                  lang === 'en'
+                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05]'
+                    : 'text-purple-200/70 hover:text-amber-50'
                 }`}
               >
                 EN
@@ -1401,34 +1407,36 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
         </section>
 
         {/* Profile & Spirit Badge (Syncs to Leaderboard) */}
-        <section className="p-4 rounded-2xl bg-[#14111e] border border-stone-800 space-y-3.5">
+        <section className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3.5">
           <label className="block">
-            <span className="text-xs font-medium text-stone-400">{t.displayName}</span>
+            <span className="text-xs font-semibold text-purple-200/75">{t.displayName}</span>
             <input
               type="text"
               maxLength={40}
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
-              className="mt-1.5 w-full h-11 px-3.5 rounded-xl bg-[#09080f] border border-stone-700 focus:border-amber-400 focus:outline-none text-sm text-stone-100"
+              className="mt-1.5 w-full h-11 px-3.5 rounded-xl bg-[#120a20] border border-purple-300/25 focus:border-amber-300 focus:outline-none text-sm text-amber-50"
             />
           </label>
 
           <div>
-            <span className="text-xs font-medium text-stone-400 block mb-2">{t.ghostBadge}</span>
+            <span className="text-xs font-semibold text-purple-200/75 block mb-2">
+              {t.ghostBadge}
+            </span>
             <div className="grid grid-cols-4 gap-2">
               {GHOST_BADGES.map((badge) => (
                 <button
                   key={badge}
                   type="button"
                   onClick={() => setBadgeInput(badge)}
-                  className={`aspect-square rounded-xl p-[2px] overflow-hidden flex items-center justify-center border transition cursor-pointer ${
+                  className={`aspect-square rounded-2xl p-[3px] overflow-hidden flex items-center justify-center border-2 transition cursor-pointer ${
                     badgeInput === badge
-                      ? 'bg-red-950/40 border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.35)]'
-                      : 'bg-black border-stone-800 hover:border-stone-600'
+                      ? 'bg-[#2c1538] border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.38)] scale-[1.02]'
+                      : 'bg-[#120a20] border-purple-300/20 hover:border-purple-300/45'
                   }`}
                   aria-label={t.tiles[badge]}
                 >
-                  <TileIcon type={badge} className="w-full h-full rounded-[9px]" />
+                  <TileIcon type={badge} className="w-full h-full rounded-[11px]" />
                 </button>
               ))}
             </div>
@@ -1438,11 +1446,11 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
             type="button"
             onClick={() => void handleSave()}
             disabled={isSaving}
-            className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-65 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full min-h-[48px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 hover:brightness-105 disabled:opacity-65 text-[#1d0f05] font-bold text-sm flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
           >
             {savedNotice ? (
               <>
-                <Check className="w-4 h-4 text-stone-950" />
+                <Check className="w-4 h-4 text-[#1d0f05]" />
                 <span>{t.saved}</span>
               </>
             ) : (
@@ -1452,19 +1460,19 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
         </section>
 
         {/* Account & PWA Install */}
-        <section className="p-4 rounded-2xl bg-[#14111e] border border-stone-800 space-y-2.5">
+        <section className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-2.5">
           {firebaseReady && currentUser && (
             <div className="space-y-2.5">
-              <div className="text-xs text-stone-400 flex items-center justify-between gap-2">
+              <div className="text-xs text-purple-200/70 flex items-center justify-between gap-2">
                 <span>{t.signedInAs}</span>
-                <span className="text-stone-200 font-medium truncate max-w-[210px]">
+                <span className="text-amber-50 font-medium truncate max-w-[210px]">
                   {currentUser.email || progress.displayName || currentUser.displayName}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={onSignOut}
-                className="w-full min-h-[44px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 text-sm font-medium flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full min-h-[44px] rounded-2xl bg-[#24163b] hover:bg-[#311f4f] border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-purple-100 text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t.signOut}</span>
@@ -1476,9 +1484,9 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
             <button
               type="button"
               onClick={onInstallApp}
-              className="w-full min-h-[44px] rounded-xl bg-cyan-950/70 hover:bg-cyan-900/70 border border-cyan-500/40 text-cyan-200 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full min-h-[44px] rounded-2xl bg-[#112c26] hover:bg-[#173a32] border border-emerald-300/45 border-b-[3px] border-b-[#06221b] text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4 text-emerald-300" />
               <span>{t.installApp}</span>
             </button>
           )}
@@ -1487,9 +1495,9 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
             <button
               type="button"
               onClick={onOpenIOSGuide}
-              className="w-full min-h-[44px] rounded-xl bg-cyan-950/70 hover:bg-cyan-900/70 border border-cyan-500/40 text-cyan-200 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full min-h-[44px] rounded-2xl bg-[#112c26] hover:bg-[#173a32] border border-emerald-300/45 border-b-[3px] border-b-[#06221b] text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4 text-emerald-300" />
               <span>{t.installIOS}</span>
             </button>
           )}
@@ -1513,41 +1521,41 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({ lang, onBack }) 
         title={t.howToPlay}
         backLabel={t.close}
         onBack={onBack}
-        icon={<BookOpen className="w-4 h-4 text-amber-400 shrink-0" />}
+        icon={<BookOpen className="w-4 h-4 text-amber-300 shrink-0" />}
       />
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
-        <div className="p-4 rounded-2xl bg-[#14111e] border border-stone-800">
-          <ol className="space-y-3 text-xs sm:text-sm text-stone-300 leading-relaxed list-decimal list-inside">
+        <div className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
+          <ol className="space-y-3 text-xs sm:text-sm text-purple-100/85 leading-relaxed list-decimal list-inside">
             <li>{t.rule1}</li>
             <li>{t.rule2}</li>
             <li>{t.rule3}</li>
             <li>{t.rule4}</li>
             <li>{t.rule5}</li>
-            <li className="text-amber-200/95">{t.rule6}</li>
-            <li className="text-purple-200/95">{t.rule7}</li>
-            <li className="text-emerald-200/95">{t.endlessRule}</li>
+            <li className="text-amber-200">{t.rule6}</li>
+            <li className="text-fuchsia-200">{t.rule7}</li>
+            <li className="text-emerald-200">{t.endlessRule}</li>
           </ol>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#14111e] border border-stone-800 space-y-3 text-xs">
+        <div className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3 text-xs">
           <div className="flex items-start gap-2.5">
-            <span className="font-semibold text-amber-300 whitespace-nowrap">{t.rewind}:</span>
-            <span className="text-stone-400 leading-relaxed">{t.rewindDesc}</span>
+            <span className="font-bold text-amber-300 whitespace-nowrap">{t.rewind}:</span>
+            <span className="text-purple-100/75 leading-relaxed">{t.rewindDesc}</span>
           </div>
           <div className="flex items-start gap-2.5">
-            <span className="font-semibold text-cyan-300 whitespace-nowrap">{t.spiritWind}:</span>
-            <span className="text-stone-400 leading-relaxed">{t.spiritWindDesc}</span>
+            <span className="font-bold text-sky-300 whitespace-nowrap">{t.spiritWind}:</span>
+            <span className="text-purple-100/75 leading-relaxed">{t.spiritWindDesc}</span>
           </div>
           <div className="flex items-start gap-2.5">
-            <span className="font-semibold text-purple-300 whitespace-nowrap">{t.thirdEye}:</span>
-            <span className="text-stone-400 leading-relaxed">{t.thirdEyeDesc}</span>
+            <span className="font-bold text-fuchsia-300 whitespace-nowrap">{t.thirdEye}:</span>
+            <span className="text-purple-100/75 leading-relaxed">{t.thirdEyeDesc}</span>
           </div>
           <div className="flex items-start gap-2.5">
-            <span className="font-semibold text-emerald-300 whitespace-nowrap">
+            <span className="font-bold text-emerald-300 whitespace-nowrap">
               {t.spiritPocket}:
             </span>
-            <span className="text-stone-400 leading-relaxed">{t.spiritPocketDesc}</span>
+            <span className="text-purple-100/75 leading-relaxed">{t.spiritPocketDesc}</span>
           </div>
         </div>
       </main>
@@ -1569,17 +1577,17 @@ export const IOSInstallView: React.FC<IOSInstallScreenProps> = ({ lang, onBack }
         title={t.iosInstallTitle}
         backLabel={t.close}
         onBack={onBack}
-        icon={<Download className="w-4 h-4 text-cyan-300 shrink-0" />}
+        icon={<Download className="w-4 h-4 text-emerald-300 shrink-0" />}
       />
 
       <main className="flex-1 min-h-0 overflow-y-auto px-6 py-6 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center space-y-5">
-          <div className="w-16 h-16 rounded-2xl bg-cyan-950/70 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
+          <div className="w-16 h-16 rounded-3xl bg-gradient-to-b from-emerald-400/25 to-teal-950/75 border-2 border-emerald-300/60 border-b-[4px] border-b-[#06221b] flex items-center justify-center text-emerald-200">
             <Download className="w-8 h-8" />
           </div>
-          <h2 className="font-display text-xl font-bold text-amber-300">{t.iosInstallTitle}</h2>
-          <div className="w-full max-w-[340px] p-4 rounded-2xl bg-[#14111e] border border-stone-800 text-left">
-            <ol className="text-sm text-stone-300 space-y-3 list-decimal list-inside leading-relaxed">
+          <h2 className="font-display text-xl font-bold text-amber-200">{t.iosInstallTitle}</h2>
+          <div className="w-full max-w-[340px] p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] text-left">
+            <ol className="text-sm text-purple-100/85 space-y-3 list-decimal list-inside leading-relaxed">
               <li>{t.iosInstallStep1}</li>
               <li>{t.iosInstallStep2}</li>
             </ol>
@@ -1587,11 +1595,11 @@ export const IOSInstallView: React.FC<IOSInstallScreenProps> = ({ lang, onBack }
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md">
         <button
           type="button"
           onClick={onBack}
-          className="w-full min-h-[48px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-sm transition cursor-pointer"
+          className="w-full min-h-[48px] rounded-2xl bg-[#24163b] hover:bg-[#311f4f] border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-amber-50 font-semibold text-sm transition cursor-pointer whitespace-nowrap"
         >
           {t.close}
         </button>
@@ -1616,14 +1624,14 @@ export const ForceUpdateView: React.FC<ForceUpdateScreenProps> = ({
   return (
     <div className="relative z-20 flex-1 flex flex-col min-h-0 justify-between px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] animate-fade-in">
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center text-center">
-        <div className="mb-5 w-20 h-20 rounded-3xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow-[0_0_32px_rgba(245,158,11,0.28)] shrink-0">
+        <div className="mb-5 w-20 h-20 rounded-3xl bg-gradient-to-b from-amber-300/25 to-amber-800/35 border-2 border-amber-300/65 border-b-[4px] border-b-[#1e1008] flex items-center justify-center text-amber-200 shadow-[0_0_32px_rgba(251,191,36,0.3)] shrink-0">
           <RefreshCw className={`w-10 h-10 ${isUpdating ? 'animate-spin' : ''}`} />
         </div>
 
-        <h1 className="font-display text-2xl font-bold text-amber-300 mb-2 text-balance">
+        <h1 className="font-display text-2xl font-bold text-amber-200 mb-2 text-balance">
           {t.forceUpdateTitle}
         </h1>
-        <p className="text-sm text-stone-300 leading-relaxed max-w-[320px]">
+        <p className="text-sm text-purple-100/80 leading-relaxed max-w-[320px]">
           {t.forceUpdateDesc}
         </p>
       </div>
@@ -1632,7 +1640,7 @@ export const ForceUpdateView: React.FC<ForceUpdateScreenProps> = ({
         type="button"
         onClick={onUpdateNow}
         disabled={isUpdating}
-        className="shrink-0 w-full min-h-[52px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 disabled:opacity-70 text-stone-950 font-bold text-base shadow-[0_8px_28px_rgba(245,158,11,0.4)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2"
+        className="shrink-0 w-full min-h-[52px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 disabled:opacity-70 text-[#1d0f05] font-bold text-base shadow-[0_8px_28px_rgba(251,191,36,0.4)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
       >
         <RefreshCw className={`w-4 h-4 ${isUpdating ? 'animate-spin' : ''}`} />
         <span>{isUpdating ? t.updatingLabel : t.forceUpdateButton}</span>
@@ -1672,16 +1680,16 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
         onBack={onBack}
         icon={<Package className="w-4 h-4 text-emerald-300 shrink-0" />}
         rightSlot={
-          <div className="flex items-center gap-1 font-mono text-xs font-bold text-amber-300 tabular-nums px-2 py-1.5 rounded-lg bg-stone-950/90 border border-stone-800">
-            <Coins className="w-3.5 h-3.5 text-amber-400" />
+          <div className="flex items-center gap-1 font-mono text-xs font-bold text-amber-200 tabular-nums">
+            <Coins className="w-3.5 h-3.5 text-amber-300" />
             <span>{progress.spiritCoins}</span>
           </div>
         }
       />
 
       {/* Hearts Status Sub-header */}
-      <div className="shrink-0 px-4 pt-3 pb-2 bg-[#09080f]/80">
-        <div className="p-3 rounded-2xl bg-[#14111e] border border-rose-500/25 flex items-center justify-between gap-2">
+      <div className="shrink-0 px-4 pt-3 pb-2 bg-[#120a20]/85">
+        <div className="p-3 rounded-2xl bg-[#1c122e]/92 border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
               const filled = idx < progress.hearts;
@@ -1689,16 +1697,16 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
                 <Heart
                   key={idx}
                   className={`w-4 h-4 ${
-                    filled ? 'text-rose-500 fill-rose-500' : 'text-stone-700'
+                    filled ? 'text-rose-400 fill-rose-500' : 'text-purple-300/20'
                   }`}
                 />
               );
             })}
-            <span className="ml-1.5 text-xs font-bold text-stone-100 tabular-nums">
+            <span className="ml-1.5 text-xs font-bold text-amber-50 tabular-nums">
               {progress.hearts}/{MAX_HEARTS} {t.heartsLabel}
             </span>
           </div>
-          <span className="text-[11px] font-mono text-stone-400 tabular-nums whitespace-nowrap">
+          <span className="text-[11px] font-mono text-purple-200/75 tabular-nums whitespace-nowrap">
             {progress.hearts >= MAX_HEARTS
               ? t.heartsFull
               : `${t.nextHeartIn} ${formatRecoveryCountdown(nextHeartInMs)}`}
@@ -1707,10 +1715,10 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
       </div>
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-4 space-y-3">
-        <p className="text-xs text-stone-400 leading-relaxed px-0.5">{t.inventorySub}</p>
+        <p className="text-xs text-purple-200/75 leading-relaxed px-0.5">{t.inventorySub}</p>
 
         {ownedItems.length === 0 ? (
-          <div className="py-14 px-4 text-center text-sm text-stone-400 bg-[#120f1a] rounded-2xl border border-stone-800/70">
+          <div className="py-14 px-4 text-center text-sm text-purple-200/70 bg-[#1c122e]/90 rounded-2xl border border-purple-300/20">
             {t.inventoryEmpty}
           </div>
         ) : (
@@ -1728,12 +1736,12 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
                     itemId
                   )}`}
                 >
-                  <div className="w-12 h-12 rounded-xl bg-[#0a0811] border border-white/10 p-1.5 shrink-0 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-2xl bg-[#110a1f] border border-purple-300/20 p-1.5 shrink-0 flex items-center justify-center">
                     <ItemIcon itemId={itemId} className="w-full h-full" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-stone-100 truncate">
+                      <span className="text-sm font-bold text-amber-50 truncate">
                         {meta.name}
                       </span>
                       <span className="font-mono text-xs font-extrabold text-amber-300 tabular-nums whitespace-nowrap">
@@ -1741,17 +1749,17 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
                       </span>
                     </div>
                     <div
-                      className={`text-[11px] font-medium mt-0.5 ${
+                      className={`text-[11px] font-semibold mt-0.5 ${
                         itemId === 'potion'
                           ? 'text-emerald-300'
                           : itemId === 'highPotion'
-                            ? 'text-purple-300'
-                            : 'text-cyan-300/85'
+                            ? 'text-fuchsia-300'
+                            : 'text-sky-300'
                       }`}
                     >
                       {meta.tag}
                     </div>
-                    <p className="text-xs text-stone-300/90 mt-1.5 leading-relaxed">{meta.desc}</p>
+                    <p className="text-xs text-purple-100/75 mt-1.5 leading-relaxed">{meta.desc}</p>
 
                     {isPotion && (
                       <div className="mt-2.5">
@@ -1759,12 +1767,12 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
                           type="button"
                           disabled={!canDrink}
                           onClick={() => onUsePotion(itemId as 'potion' | 'highPotion')}
-                          className={`min-h-[38px] px-4 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                          className={`min-h-[40px] px-4 rounded-xl text-xs font-bold transition whitespace-nowrap ${
                             canDrink
                               ? itemId === 'highPotion'
-                                ? 'bg-purple-500 hover:bg-purple-400 text-white cursor-pointer'
-                                : 'bg-emerald-500 hover:bg-emerald-400 text-stone-950 cursor-pointer'
-                              : 'bg-stone-800 text-stone-500 cursor-not-allowed'
+                                ? 'bg-gradient-to-b from-fuchsia-400 to-purple-600 border border-fuchsia-200/60 border-b-[3px] border-b-purple-950 text-amber-50 cursor-pointer active:translate-y-[1px]'
+                                : 'bg-gradient-to-b from-emerald-300 to-emerald-500 border border-emerald-200/70 border-b-[3px] border-b-emerald-800 text-[#05241b] cursor-pointer active:translate-y-[1px]'
+                              : 'bg-[#140c24] text-purple-300/40 border border-purple-300/15 cursor-not-allowed'
                           }`}
                         >
                           {progress.hearts >= MAX_HEARTS ? t.heartsFull : t.useItem}
@@ -1779,11 +1787,11 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
         )}
       </main>
 
-      <footer className="shrink-0 px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95">
+      <footer className="shrink-0 px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md">
         <button
           type="button"
           onClick={onOpenMarket}
-          className="w-full min-h-[48px] rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+          className="w-full min-h-[48px] rounded-2xl bg-[#2b1d2e] hover:bg-[#38253c] border border-amber-300/45 border-b-[4px] border-b-[#120816] text-amber-200 font-bold text-sm flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
         >
           <Store className="w-4 h-4 text-amber-300" />
           <span>{t.market}</span>
@@ -1830,40 +1838,40 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-rose-950/70 border border-rose-500/45 flex items-center justify-center text-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.28)] shrink-0">
+          <div className="w-16 h-16 rounded-3xl bg-gradient-to-b from-rose-500/25 to-rose-950/75 border-2 border-rose-300/60 border-b-[4px] border-b-[#1c0713] flex items-center justify-center text-rose-300 shadow-[0_0_28px_rgba(244,63,94,0.3)] shrink-0">
             <Heart className="w-8 h-8" />
           </div>
 
           <div>
-            <h2 className="font-display text-2xl font-bold text-rose-300">{t.outOfHeartsTitle}</h2>
-            <p className="mt-2 text-sm text-stone-300 leading-relaxed max-w-[320px]">
+            <h2 className="font-display text-2xl font-bold text-rose-200">{t.outOfHeartsTitle}</h2>
+            <p className="mt-2 text-sm text-purple-100/80 leading-relaxed max-w-[320px]">
               {t.outOfHeartsDesc}
             </p>
           </div>
 
-          <div className="w-full max-w-[360px] py-3 px-4 rounded-2xl bg-[#14111e] border border-rose-500/25 flex items-center justify-between text-xs">
-            <span className="text-stone-400">{t.nextHeartIn}</span>
+          <div className="w-full max-w-[360px] py-3 px-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between text-xs">
+            <span className="text-purple-200/75">{t.nextHeartIn}</span>
             <span className="font-mono text-base font-bold text-rose-300 tabular-nums">
               {formatRecoveryCountdown(nextHeartInMs)}
             </span>
           </div>
 
           {/* Tip: Farm Spirit Gold in Endless Mode & Buy Potions in the Spirit Market */}
-          <div className="w-full max-w-[360px] p-4 rounded-2xl bg-amber-950/35 border border-amber-400/40 text-left space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+          <div className="w-full max-w-[360px] p-4 rounded-2xl bg-[#271b30]/92 backdrop-blur-md border border-amber-300/40 border-b-[4px] border-b-[#0a0514] text-left space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
               <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
               <span>{t.endlessTipTitle}</span>
             </div>
-            <p className="text-xs text-stone-200 leading-relaxed">{t.endlessTipDesc}</p>
+            <p className="text-xs text-purple-100/85 leading-relaxed">{t.endlessTipDesc}</p>
           </div>
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
+      <footer className="shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
         <button
           type="button"
           onClick={onStartEndless}
-          className="w-full min-h-[46px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 shadow-[0_6px_22px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
+          className="w-full min-h-[48px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(251,191,36,0.32)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap"
         >
           <InfinityIcon className="w-4 h-4 shrink-0" />
           <span>{t.playEndlessBtn}</span>
@@ -1879,7 +1887,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onUsePotion('potion')}
-                className="w-full min-h-[42px] px-2 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border-2 border-emerald-400/85 text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                className="w-full min-h-[44px] px-2 rounded-2xl bg-[#112c26]/90 hover:bg-[#163a32] border-2 border-emerald-300/80 border-b-[4px] border-b-[#06221b] text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
               >
                 <ItemIcon itemId="potion" className="w-4 h-4 shrink-0" />
                 <span className="truncate">
@@ -1891,7 +1899,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onUsePotion('highPotion')}
-                className="w-full min-h-[42px] px-2 rounded-xl bg-purple-950/75 hover:bg-purple-900/80 border-2 border-purple-400/90 text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                className="w-full min-h-[44px] px-2 rounded-2xl bg-[#2a1440]/90 hover:bg-[#381b54] border-2 border-fuchsia-300/85 border-b-[4px] border-b-[#19082b] text-fuchsia-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
               >
                 <ItemIcon itemId="highPotion" className="w-4 h-4 shrink-0" />
                 <span className="truncate">
@@ -1906,7 +1914,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
           <button
             type="button"
             onClick={onOpenInventory}
-            className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
           >
             <Package className="w-4 h-4 text-emerald-300" />
             <span>{t.inventory}</span>
@@ -1914,7 +1922,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
           <button
             type="button"
             onClick={onOpenMarket}
-            className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
           >
             <Store className="w-4 h-4 text-amber-300" />
             <span>{t.market}</span>
@@ -1961,8 +1969,8 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
         onBack={onMenu}
         icon={<InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />}
         rightSlot={
-          <span className="font-mono text-xs font-bold text-amber-300 flex items-center gap-1 tabular-nums px-2 py-1 rounded-lg bg-stone-950/90 border border-stone-800">
-            <Coins className="w-3.5 h-3.5 text-amber-400" />
+          <span className="font-mono text-xs font-bold text-amber-200 flex items-center gap-1 tabular-nums">
+            <Coins className="w-3.5 h-3.5 text-amber-300" />
             <span>{totalSpiritCoins}</span>
           </span>
         }
@@ -1970,45 +1978,45 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center">
-          <div className="mb-4 w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/50 text-amber-300 flex items-center justify-center shadow-[0_0_28px_rgba(245,158,11,0.28)] shrink-0">
+          <div className="mb-4 w-16 h-16 rounded-3xl bg-gradient-to-b from-amber-300/25 to-amber-800/35 border-2 border-amber-300/65 border-b-[4px] border-b-[#1e1008] text-amber-200 flex items-center justify-center shadow-[0_0_28px_rgba(251,191,36,0.3)] shrink-0">
             <InfinityIcon className="w-8 h-8" />
           </div>
 
-          <h2 className="font-display text-2xl font-bold text-amber-300 mb-1.5 text-balance">
+          <h2 className="font-display text-2xl font-bold text-amber-200 mb-1.5 text-balance">
             {t.endlessSummaryTitle}
           </h2>
-          <p className="text-xs text-stone-400 mb-1">
+          <p className="text-xs text-purple-200/70 mb-1">
             {reason === 'timeout' ? t.timeoutTitle : t.gameOverTitle}
           </p>
-          <p className="text-sm text-stone-300 mb-5 max-w-[320px] leading-relaxed">
+          <p className="text-sm text-purple-100/80 mb-5 max-w-[320px] leading-relaxed">
             {t.endlessSummarySub}
           </p>
 
           {/* Big Gold Reward Card */}
-          <div className="w-full mb-3 py-4 px-4 rounded-2xl bg-gradient-to-br from-amber-950/60 via-[#191326] to-stone-950 border border-amber-400/45 flex items-center justify-between gap-3">
+          <div className="w-full mb-3 py-4 px-4 rounded-2xl bg-gradient-to-br from-[#34212c] via-[#211535] to-[#170e27] border border-amber-300/45 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-3">
             <div className="text-left">
-              <div className="text-xs font-semibold text-amber-200/85">{t.endlessGoldLabel}</div>
-              <div className="text-[11px] text-stone-400 mt-0.5">{t.endlessNoHeartsTag}</div>
+              <div className="text-xs font-bold text-amber-200">{t.endlessGoldLabel}</div>
+              <div className="text-[11px] text-purple-200/70 mt-0.5">{t.endlessNoHeartsTag}</div>
             </div>
             <div className="font-mono text-2xl font-extrabold text-amber-300 flex items-center gap-1.5 tabular-nums">
-              <Coins className="w-6 h-6 text-amber-400 shrink-0" />
+              <Coins className="w-6 h-6 text-amber-300 shrink-0" />
               <span>+{goldEarned}</span>
             </div>
           </div>
 
           {/* Survival Stats Grid */}
           <div className="w-full mb-3 grid grid-cols-3 gap-2 text-left">
-            <div className="py-3 px-3 rounded-2xl bg-[#14111e] border border-stone-800/90">
-              <div className="text-[11px] text-stone-400 flex items-center gap-1 truncate">
-                <Clock className="w-3 h-3 text-cyan-300 shrink-0" />
+            <div className="py-3 px-3 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
+              <div className="text-[11px] text-purple-200/70 flex items-center gap-1 truncate">
+                <Clock className="w-3 h-3 text-sky-300 shrink-0" />
                 <span className="truncate">{t.endlessSurvivedStat}</span>
               </div>
-              <div className="mt-1 font-mono text-base font-bold text-stone-100 tabular-nums">
+              <div className="mt-1 font-mono text-base font-bold text-amber-50 tabular-nums">
                 {formatDurationMs(survivedMs)}
               </div>
             </div>
-            <div className="py-3 px-3 rounded-2xl bg-[#14111e] border border-stone-800/90">
-              <div className="text-[11px] text-stone-400 flex items-center gap-1 truncate">
+            <div className="py-3 px-3 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
+              <div className="text-[11px] text-purple-200/70 flex items-center gap-1 truncate">
                 <Sparkles className="w-3 h-3 text-emerald-300 shrink-0" />
                 <span className="truncate">{t.endlessWavesClearedStat}</span>
               </div>
@@ -2016,9 +2024,9 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
                 {wavesCleared}
               </div>
             </div>
-            <div className="py-3 px-3 rounded-2xl bg-[#14111e] border border-stone-800/90">
-              <div className="text-[11px] text-stone-400 flex items-center gap-1 truncate">
-                <Flame className="w-3 h-3 text-amber-400 shrink-0" />
+            <div className="py-3 px-3 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
+              <div className="text-[11px] text-purple-200/70 flex items-center gap-1 truncate">
+                <Flame className="w-3 h-3 text-amber-300 shrink-0" />
                 <span className="truncate">{t.maxComboStat}</span>
               </div>
               <div className="mt-1 font-mono text-base font-bold text-amber-300 tabular-nums">
@@ -2028,18 +2036,18 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
           </div>
 
           {/* Explicit No Loot Drops Notice */}
-          <div className="w-full py-3 px-4 rounded-2xl bg-[#14111e] border border-stone-800/80 flex items-center gap-2.5 text-left">
-            <Package className="w-4 h-4 text-stone-500 shrink-0" />
-            <span className="text-xs text-stone-400 leading-snug">{t.endlessNoLootNotice}</span>
+          <div className="w-full py-3 px-4 rounded-2xl bg-[#1c122e]/85 border border-purple-300/15 flex items-center gap-2.5 text-left">
+            <Package className="w-4 h-4 text-purple-300/55 shrink-0" />
+            <span className="text-xs text-purple-200/75 leading-snug">{t.endlessNoLootNotice}</span>
           </div>
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-stone-800/75 bg-[#09080f]/95 space-y-2">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
         <button
           type="button"
           onClick={onPlayAgain}
-          className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-stone-950 font-bold text-base shadow-[0_6px_24px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+          className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-base shadow-[0_8px_24px_rgba(251,191,36,0.35)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
         >
           <InfinityIcon className="w-4 h-4" />
           <span>{t.endlessPlayAgain}</span>
@@ -2048,7 +2056,7 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
           <button
             type="button"
             onClick={onOpenMarket}
-            className="min-h-[42px] rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-400/35 text-amber-200 font-semibold text-sm flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] rounded-2xl bg-[#2b1d2e] hover:bg-[#38253c] border border-amber-300/40 border-b-[3px] border-b-[#120816] text-amber-200 font-semibold text-sm flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
           >
             <Store className="w-4 h-4 text-amber-300" />
             <span>{t.market}</span>
@@ -2056,7 +2064,7 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
           <button
             type="button"
             onClick={onMenu}
-            className="min-h-[42px] rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700/60 text-stone-300 font-medium text-sm transition cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-sm transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
           >
             {t.menu}
           </button>
@@ -2107,68 +2115,79 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
           <button
             type="button"
             onClick={() => onSetLang(lang === 'th' ? 'en' : 'th')}
-            className="min-h-[40px] px-3 rounded-xl bg-black/70 backdrop-blur-md border border-stone-800/90 text-xs font-bold text-amber-200/90 hover:border-red-800/80 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] px-3.5 rounded-2xl bg-[#1c122e]/88 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-bold text-amber-200 hover:border-amber-300/55 transition cursor-pointer whitespace-nowrap"
           >
             {lang === 'th' ? 'ไทย · EN' : 'EN · ไทย'}
           </button>
         </header>
 
         <div className="my-auto py-4 flex flex-col items-center text-center">
-          <div className="relative flex items-end justify-center gap-2.5 mb-4">
+          {/* Adorable Chibi Thai Spirit Trio Matching Overhauled Main Menu */}
+          <div className="relative flex items-end justify-center gap-2.5 mb-5">
             <div
-              className="pointer-events-none absolute -inset-x-10 -inset-y-6 rounded-full opacity-80"
+              className="pointer-events-none absolute -inset-x-10 -inset-y-6 rounded-full opacity-90"
               style={{
                 background:
-                  'radial-gradient(circle at 50% 55%, rgba(153, 27, 27, 0.34), rgba(12, 8, 14, 0) 68%)',
+                  'radial-gradient(circle at 50% 55%, rgba(244, 63, 94, 0.34), rgba(251, 191, 36, 0.16) 45%, rgba(16, 9, 28, 0) 70%)',
                 filter: 'blur(16px)',
               }}
             />
-            <div className="relative w-14 h-16 rounded-xl bg-[#070509] border border-stone-700/80 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.95)] -rotate-8">
-              <TileIcon type="phitakhon" className="w-full h-full rounded-[9px]" />
+            <div className="relative w-16 h-16 rounded-2xl bg-[#1d1230] border-2 border-purple-300/50 border-b-[4px] border-b-[#0a0514] overflow-hidden shadow-[0_12px_26px_rgba(8,4,18,0.85)] -rotate-8">
+              <img
+                src={CUTE_PHITAKHON_HERO_IMG}
+                alt={t.tiles.phitakhon}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </div>
-            <div className="relative w-[74px] h-[84px] rounded-2xl bg-[#070408] border border-red-600/65 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_0_38px_rgba(185,28,28,0.45),0_18px_36px_rgba(0,0,0,0.98)] animate-ghost-hover">
-              <TileIcon type="krasue" className="w-full h-full rounded-[13px]" />
+            <div className="relative w-[84px] h-[84px] rounded-3xl bg-[#221338] border-2 border-rose-300/75 border-b-[5px] border-b-[#0a0514] overflow-hidden shadow-[0_0_34px_rgba(244,63,94,0.42),0_16px_30px_rgba(8,4,18,0.9)] animate-ghost-hover">
+              <img
+                src={CUTE_KRASUE_HERO_IMG}
+                alt={t.tiles.krasue}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </div>
-            <div className="relative w-14 h-16 rounded-xl bg-[#070509] border border-amber-700/65 border-b-4 border-b-black p-[2px] overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.95)] rotate-8">
-              <TileIcon type="incense" className="w-full h-full rounded-[9px]" />
+            <div className="relative w-16 h-16 rounded-2xl bg-[#1d1230] border-2 border-amber-300/60 border-b-[4px] border-b-[#0a0514] p-[3px] overflow-hidden shadow-[0_12px_26px_rgba(8,4,18,0.85)] rotate-8">
+              <TileIcon type="sanphraphum" className="w-full h-full rounded-[11px]" />
             </div>
           </div>
 
           <h1
-            className="font-display text-4xl font-bold tracking-wider text-stone-100 text-balance"
+            className="font-display text-4xl font-bold tracking-wide text-amber-50 text-balance"
             style={{
-              textShadow: '0 4px 24px rgba(0,0,0,0.98), 0 0 28px rgba(153,27,27,0.42)',
+              textShadow: '0 4px 20px rgba(10,5,20,0.95), 0 0 28px rgba(244,63,94,0.38)',
             }}
           >
             {t.appTitle}
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-red-200/80 tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+          <p className="mt-1.5 text-sm font-medium text-rose-200/90 tracking-wide drop-shadow-[0_2px_10px_rgba(10,5,20,0.92)]">
             {t.appSubtitle}
           </p>
 
-          <div className="mt-3.5 h-px w-32 bg-gradient-to-r from-transparent via-red-700/85 to-transparent" />
+          <div className="mt-3.5 h-[2px] w-28 rounded-full bg-gradient-to-r from-transparent via-amber-300/80 to-transparent" />
 
           {!authReady ? (
-            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-300">
-              <RefreshCw className="w-6 h-6 text-red-400 animate-spin" />
+            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-purple-100/85">
+              <RefreshCw className="w-6 h-6 text-rose-300 animate-spin" />
               <span>{t.authChecking}</span>
             </div>
           ) : currentUser && cloudSyncing ? (
-            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-300">
-              <RefreshCw className="w-6 h-6 text-amber-400 animate-spin" />
+            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-purple-100/85">
+              <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" />
               <span>{t.authSyncing}</span>
             </div>
           ) : currentUser && cloudSyncError ? (
-            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-red-950/55 backdrop-blur-md border border-red-600/45 space-y-3 text-center">
-              <div className="text-sm font-bold text-red-300">{t.authSyncFailedTitle}</div>
-              <p className="text-xs text-stone-300 leading-relaxed">{t.authSyncFailedDesc}</p>
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#2a1126]/92 backdrop-blur-md border border-rose-400/45 border-b-[4px] border-b-[#0a0514] space-y-2.5 text-center">
+              <div className="text-sm font-bold text-rose-200">{t.authSyncFailedTitle}</div>
+              <p className="text-xs text-purple-100/80 leading-relaxed">{t.authSyncFailedDesc}</p>
             </div>
           ) : (
-            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#09060d]/85 backdrop-blur-md border border-red-900/50 space-y-2 text-center shadow-[0_12px_32px_rgba(0,0,0,0.85)]">
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#1c122e]/90 backdrop-blur-md border border-purple-300/25 border-b-[4px] border-b-[#0a0514] space-y-2 text-center shadow-[0_12px_30px_rgba(8,4,18,0.72)]">
               <div className="text-sm font-bold text-amber-200">{t.authGateTitle}</div>
-              <p className="text-xs text-stone-300 leading-relaxed">{t.authGateDesc}</p>
+              <p className="text-xs text-purple-100/80 leading-relaxed">{t.authGateDesc}</p>
               {authError && (
-                <p className="pt-1 text-xs text-red-300 break-words">{authError}</p>
+                <p className="pt-1 text-xs text-rose-300 break-words">{authError}</p>
               )}
             </div>
           )}
@@ -2181,7 +2200,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
                 type="button"
                 onClick={onRetrySync}
                 disabled={!isOnline}
-                className="w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-[#45070c] via-[#7c0e17] to-[#34060a] hover:brightness-115 disabled:opacity-50 border border-red-500/45 text-stone-100 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full min-h-[52px] rounded-2xl bg-gradient-to-b from-rose-500 via-rose-600 to-rose-700 hover:brightness-110 disabled:opacity-50 border border-rose-300/55 border-b-[4px] border-b-rose-950 text-amber-50 font-bold text-sm flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
               >
                 <RefreshCw className="w-4 h-4" />
                 <span>{t.retrySync}</span>
@@ -2189,7 +2208,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="w-full min-h-[44px] rounded-xl bg-black/75 hover:bg-stone-900 border border-stone-800 text-stone-300 text-sm font-medium flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t.signOut}</span>
@@ -2200,12 +2219,12 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
               type="button"
               onClick={onSignIn}
               disabled={!isOnline || authActionPending}
-              className="w-full min-h-[54px] rounded-2xl bg-gradient-to-r from-[#3f070c] via-[#7c0e17] to-[#320509] disabled:opacity-55 border border-red-500/45 text-stone-50 font-display font-bold text-base tracking-wider shadow-[0_12px_36px_rgba(127,29,29,0.55),inset_0_1px_0_rgba(254,202,202,0.18)] hover:brightness-115 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+              className="w-full min-h-[54px] rounded-2xl bg-gradient-to-b from-rose-500 via-rose-600 to-rose-700 disabled:opacity-55 border border-rose-300/60 border-b-[5px] border-b-rose-950 text-amber-50 font-display font-bold text-base tracking-wide shadow-[0_12px_32px_rgba(244,63,94,0.45),inset_0_1px_0_rgba(255,228,230,0.35)] hover:brightness-110 active:translate-y-[1px] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
             >
               {authActionPending ? (
-                <RefreshCw className="w-5 h-5 animate-spin shrink-0 text-amber-300" />
+                <RefreshCw className="w-5 h-5 animate-spin shrink-0 text-amber-200" />
               ) : (
-                <LogIn className="w-5 h-5 shrink-0 text-amber-400" />
+                <LogIn className="w-5 h-5 shrink-0 text-amber-200" />
               )}
               <span>{t.signInGoogle}</span>
             </button>

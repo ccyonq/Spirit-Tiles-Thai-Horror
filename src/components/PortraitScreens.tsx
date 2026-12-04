@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -43,7 +43,7 @@ import {
   GHOST_BADGES,
   HeroTileTrio,
   ItemIcon,
-  SKULL_CANDLE_IMG,
+  StatusEmblem,
   TileIcon,
   type GhostBadge,
 } from '../tileArt';
@@ -185,21 +185,18 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-5 py-6 flex flex-col items-center text-center">
         <div
-          className={`mb-4 w-16 h-16 rounded-3xl flex items-center justify-center border-2 border-b-[4px] shrink-0 ${
+          className={`mb-4 w-20 h-20 rounded-3xl overflow-hidden border-2 border-b-[5px] shrink-0 ${
             isDaily
-              ? 'bg-gradient-to-b from-fuchsia-500/25 to-purple-950/80 border-fuchsia-300/65 border-b-[#1e0b36] text-fuchsia-200 shadow-[0_0_30px_rgba(217,70,239,0.32)]'
+              ? 'border-fuchsia-300/75 border-b-[#1e0b36] shadow-[0_0_30px_rgba(217,70,239,0.36)]'
               : isBoss
-                ? 'bg-gradient-to-b from-rose-500/25 to-amber-950/70 border-amber-300/75 border-b-[#2b0f18] text-amber-200 shadow-[0_0_32px_rgba(251,191,36,0.36)]'
-                : 'bg-gradient-to-b from-emerald-400/25 to-teal-950/75 border-emerald-300/65 border-b-[#072620] text-emerald-200 shadow-[0_0_28px_rgba(110,231,183,0.3)]'
+                ? 'border-amber-300/80 border-b-[#2b0f18] shadow-[0_0_32px_rgba(251,191,36,0.4)]'
+                : 'border-emerald-300/75 border-b-[#072620] shadow-[0_0_28px_rgba(110,231,183,0.34)]'
           }`}
         >
-          {isDaily ? (
-            <Calendar className="w-8 h-8" />
-          ) : isBoss ? (
-            <Crown className="w-8 h-8" />
-          ) : (
-            <Sparkles className="w-8 h-8" />
-          )}
+          <StatusEmblem
+            kind={isDaily ? 'dailyVictory' : isBoss ? 'bossVictory' : 'victory'}
+            className="w-full h-full"
+          />
         </div>
 
         {/* 3-Star Spirit Mastery Row */}
@@ -432,28 +429,17 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
 
       <main className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center">
-          {/* Adorable Teary-Eyed Chibi Skull & Melting Berry Candle Portrait */}
+          {/* Matching Chibi Teary Spirit Skull & Melting Berry Candle Emblem */}
           <div className="relative mx-auto mb-3">
             <div
-              className="pointer-events-none absolute -inset-4 rounded-full animate-candle-ambience"
+              className="pointer-events-none absolute -inset-4 rounded-full"
               style={{
                 background:
-                  'radial-gradient(circle at center, rgba(244, 63, 94, 0.45), rgba(251, 191, 36, 0.16) 52%, transparent 72%)',
+                  'radial-gradient(circle at center, rgba(244, 63, 94, 0.42), rgba(251, 191, 36, 0.14) 52%, transparent 72%)',
               }}
             />
-            <div className="relative w-24 h-24 rounded-3xl bg-[#190d28] border-2 border-rose-300/75 border-b-[4px] border-b-[#0a0514] overflow-hidden flex items-center justify-center shadow-[0_0_38px_rgba(244,63,94,0.48),0_14px_28px_rgba(8,4,18,0.92)] shrink-0">
-              <img
-                src={SKULL_CANDLE_IMG}
-                alt={t.youDiedHeadline}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  boxShadow: 'inset 0 0 14px 2px rgba(18, 6, 28, 0.55)',
-                }}
-              />
+            <div className="relative w-24 h-24 rounded-3xl border-2 border-rose-300/80 border-b-[5px] border-b-[#1a0511] overflow-hidden shadow-[0_0_34px_rgba(244,63,94,0.45),0_12px_24px_rgba(8,4,18,0.88)] shrink-0">
+              <StatusEmblem kind="died" className="w-full h-full" />
             </div>
           </div>
 
@@ -468,10 +454,10 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
             </span>
 
             <h2
-              className="relative z-10 font-display text-[36px] sm:text-[40px] font-bold tracking-[0.12em] leading-none whitespace-nowrap animate-you-died-slam bg-gradient-to-b from-rose-100 via-rose-400 to-rose-700 bg-clip-text text-transparent"
+              className="relative z-10 font-display text-[36px] sm:text-[40px] font-bold tracking-[0.12em] leading-none whitespace-nowrap animate-you-died-slam text-rose-100"
               style={{
-                filter:
-                  'drop-shadow(0 3px 6px rgba(10,5,20,0.95)) drop-shadow(0 0 22px rgba(244,63,94,0.72))',
+                textShadow:
+                  '0 3px 0 #9f1239, 0 5px 12px rgba(10,5,20,0.92), 0 0 22px rgba(244,63,94,0.75)',
               }}
             >
               {t.youDiedHeadline}
@@ -1218,8 +1204,8 @@ export const InsufficientCoinsView: React.FC<InsufficientCoinsScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-6 py-6 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-gradient-to-b from-amber-400/25 to-amber-900/40 border-2 border-amber-300/65 border-b-[4px] border-b-[#1e1008] flex items-center justify-center text-amber-200 shadow-[0_0_28px_rgba(251,191,36,0.28)]">
-            <Coins className="w-8 h-8" />
+          <div className="w-20 h-20 rounded-3xl overflow-hidden border-2 border-amber-300/75 border-b-[5px] border-b-[#1e1008] shadow-[0_0_28px_rgba(251,191,36,0.32)] shrink-0">
+            <StatusEmblem kind="coins" className="w-full h-full" />
           </div>
           <h2 className="font-display text-2xl font-bold text-amber-200">{t.notEnoughCoinsTitle}</h2>
           <p className="text-sm text-purple-100/80 leading-relaxed tabular-nums max-w-[320px]">
@@ -1538,23 +1524,33 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({ lang, onBack }) 
         </div>
 
         <div className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3 text-xs">
-          <div className="flex items-start gap-2.5">
-            <span className="font-bold text-amber-300 whitespace-nowrap">{t.rewind}:</span>
-            <span className="text-purple-100/75 leading-relaxed">{t.rewindDesc}</span>
+          <div className="flex items-center gap-3">
+            <ItemIcon itemId="rewind" className="w-9 h-9 rounded-xl border border-amber-300/45 shrink-0" />
+            <div className="min-w-0 leading-relaxed">
+              <span className="font-bold text-amber-300">{t.rewind}: </span>
+              <span className="text-purple-100/80">{t.rewindDesc}</span>
+            </div>
           </div>
-          <div className="flex items-start gap-2.5">
-            <span className="font-bold text-sky-300 whitespace-nowrap">{t.spiritWind}:</span>
-            <span className="text-purple-100/75 leading-relaxed">{t.spiritWindDesc}</span>
+          <div className="flex items-center gap-3">
+            <ItemIcon itemId="shuffle" className="w-9 h-9 rounded-xl border border-cyan-300/45 shrink-0" />
+            <div className="min-w-0 leading-relaxed">
+              <span className="font-bold text-cyan-300">{t.spiritWind}: </span>
+              <span className="text-purple-100/80">{t.spiritWindDesc}</span>
+            </div>
           </div>
-          <div className="flex items-start gap-2.5">
-            <span className="font-bold text-fuchsia-300 whitespace-nowrap">{t.thirdEye}:</span>
-            <span className="text-purple-100/75 leading-relaxed">{t.thirdEyeDesc}</span>
+          <div className="flex items-center gap-3">
+            <ItemIcon itemId="thirdEye" className="w-9 h-9 rounded-xl border border-purple-300/50 shrink-0" />
+            <div className="min-w-0 leading-relaxed">
+              <span className="font-bold text-fuchsia-300">{t.thirdEye}: </span>
+              <span className="text-purple-100/80">{t.thirdEyeDesc}</span>
+            </div>
           </div>
-          <div className="flex items-start gap-2.5">
-            <span className="font-bold text-emerald-300 whitespace-nowrap">
-              {t.spiritPocket}:
-            </span>
-            <span className="text-purple-100/75 leading-relaxed">{t.spiritPocketDesc}</span>
+          <div className="flex items-center gap-3">
+            <ItemIcon itemId="pocket" className="w-9 h-9 rounded-xl border border-emerald-300/45 shrink-0" />
+            <div className="min-w-0 leading-relaxed">
+              <span className="font-bold text-emerald-300">{t.spiritPocket}: </span>
+              <span className="text-purple-100/80">{t.spiritPocketDesc}</span>
+            </div>
           </div>
         </div>
       </main>
@@ -1623,8 +1619,8 @@ export const ForceUpdateView: React.FC<ForceUpdateScreenProps> = ({
   return (
     <div className="relative z-20 flex-1 flex flex-col min-h-0 justify-between px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] animate-fade-in">
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center text-center">
-        <div className="mb-5 w-20 h-20 rounded-3xl bg-gradient-to-b from-amber-300/25 to-amber-800/35 border-2 border-amber-300/65 border-b-[4px] border-b-[#1e1008] flex items-center justify-center text-amber-200 shadow-[0_0_32px_rgba(251,191,36,0.3)] shrink-0">
-          <RefreshCw className={`w-10 h-10 ${isUpdating ? 'animate-spin' : ''}`} />
+        <div className="mb-5 w-20 h-20 rounded-3xl overflow-hidden border-2 border-amber-300/75 border-b-[5px] border-b-[#1e1008] shadow-[0_0_32px_rgba(251,191,36,0.34)] shrink-0">
+          <StatusEmblem kind="shrineUpdate" className="w-full h-full" />
         </div>
 
         <h1 className="font-display text-2xl font-bold text-amber-200 mb-2 text-balance">
@@ -1837,8 +1833,8 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-gradient-to-b from-rose-500/25 to-rose-950/75 border-2 border-rose-300/60 border-b-[4px] border-b-[#1c0713] flex items-center justify-center text-rose-300 shadow-[0_0_28px_rgba(244,63,94,0.3)] shrink-0">
-            <Heart className="w-8 h-8" />
+          <div className="w-20 h-20 rounded-3xl overflow-hidden border-2 border-rose-300/75 border-b-[5px] border-b-[#1c0713] shadow-[0_0_28px_rgba(244,63,94,0.34)] shrink-0">
+            <StatusEmblem kind="brokenHeart" className="w-full h-full" />
           </div>
 
           <div>
@@ -1941,6 +1937,7 @@ interface EndlessSummaryScreenProps {
   survivedMs: number;
   wavesCleared: number;
   maxCombo: number;
+  droppedItems: InventoryItemId[];
   onPlayAgain: () => void;
   onOpenMarket: () => void;
   onMenu: () => void;
@@ -1954,11 +1951,20 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
   survivedMs,
   wavesCleared,
   maxCombo,
+  droppedItems,
   onPlayAgain,
   onOpenMarket,
   onMenu,
 }) => {
   const t = i18n[lang];
+
+  const groupedDrops = useMemo(() => {
+    const counts = new Map<InventoryItemId, number>();
+    for (const id of droppedItems) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return Array.from(counts.entries());
+  }, [droppedItems]);
 
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
@@ -1977,8 +1983,8 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
         <div className="my-auto w-full flex flex-col items-center">
-          <div className="mb-4 w-16 h-16 rounded-3xl bg-gradient-to-b from-amber-300/25 to-amber-800/35 border-2 border-amber-300/65 border-b-[4px] border-b-[#1e1008] text-amber-200 flex items-center justify-center shadow-[0_0_28px_rgba(251,191,36,0.3)] shrink-0">
-            <InfinityIcon className="w-8 h-8" />
+          <div className="mb-4 w-20 h-20 rounded-3xl overflow-hidden border-2 border-amber-300/75 border-b-[5px] border-b-[#1e1008] shadow-[0_0_28px_rgba(251,191,36,0.34)] shrink-0">
+            <StatusEmblem kind="endless" className="w-full h-full" />
           </div>
 
           <h2 className="font-display text-2xl font-bold text-amber-200 mb-1.5 text-balance">
@@ -2034,10 +2040,57 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
             </div>
           </div>
 
-          {/* Explicit No Loot Drops Notice */}
-          <div className="w-full py-3 px-4 rounded-2xl bg-[#1c122e]/85 border border-purple-300/15 flex items-center gap-2.5 text-left">
-            <Package className="w-4 h-4 text-purple-300/55 shrink-0" />
-            <span className="text-xs text-purple-200/75 leading-snug">{t.endlessNoLootNotice}</span>
+          {/* Endless Dropped Loot Panel */}
+          <div className="w-full p-3.5 rounded-2xl bg-[#1c122e]/90 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] text-left">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-xs font-semibold text-purple-100 flex items-center gap-1.5">
+                <Package className="w-4 h-4 text-emerald-300 shrink-0" />
+                <span>{t.droppedLoot}</span>
+              </span>
+              {droppedItems.length > 0 && (
+                <span className="text-xs font-mono font-bold text-emerald-300 tabular-nums">
+                  +{droppedItems.length}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-purple-200/65 leading-snug mb-2.5">
+              {t.endlessNoLootNotice}
+            </p>
+
+            {groupedDrops.length === 0 ? (
+              <p className="text-xs text-purple-200/55 py-1">{t.noLootDropped}</p>
+            ) : (
+              <div className="space-y-2">
+                {groupedDrops.map(([itemId, qty]) => {
+                  const meta = t.items[itemId];
+                  return (
+                    <div
+                      key={itemId}
+                      className={`p-2.5 rounded-2xl flex items-center gap-3 ${getItemCardBorderClass(
+                        itemId
+                      )}`}
+                    >
+                      <div className="w-11 h-11 rounded-xl bg-[#160a24] border border-purple-300/30 overflow-hidden shrink-0 flex items-center justify-center">
+                        <ItemIcon itemId={itemId} className="w-full h-full" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-amber-50 truncate">
+                            {meta.name}
+                          </span>
+                          <span className="text-xs font-mono font-bold text-amber-300 shrink-0 tabular-nums">
+                            +{qty}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-purple-200/70 leading-snug line-clamp-1 mt-0.5">
+                          {meta.desc}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </main>

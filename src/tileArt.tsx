@@ -1,17 +1,9 @@
 import React from 'react';
 import cuteShrineMenuImg from './assets/images/cute_thai_shrine_menu_1796364563421.jpg';
 import cuteBoardBgImg from './assets/images/cute_thai_board_bg_1796364565784.jpg';
-import cuteSkullCandleImg from './assets/images/cute_skull_candle_1796364568193.jpg';
-import cuteItemRewindImg from './assets/images/cute_item_rewind_1796366418335.jpg';
-import cuteItemShuffleImg from './assets/images/cute_item_shuffle_1796366420527.jpg';
-import cuteItemThirdEyeImg from './assets/images/cute_item_thirdeye_1796366420705.jpg';
-import cuteItemPocketImg from './assets/images/cute_item_pocket_1796366422883.jpg';
-import cuteItemPotionImg from './assets/images/cute_item_potion_1796366422389.jpg';
-import cuteItemHighPotionImg from './assets/images/cute_item_high_potion_1796366425042.jpg';
 
 export const HORROR_MENU_BACKDROP_IMG = cuteShrineMenuImg;
 export const HORROR_BOARD_BACKDROP_IMG = cuteBoardBgImg;
-export const SKULL_CANDLE_IMG = cuteSkullCandleImg;
 
 export type TileType =
   | 'krasue'
@@ -681,47 +673,175 @@ export type VisualItemKind =
   | 'potion'
   | 'highPotion';
 
+const CHIBI_ITEM_SVG_URIS: Record<VisualItemKind, string> = {
+  // Golden Thai Spirit Pocket Watch with glowing rewind arc
+  rewind: encodeSvgDataUri(
+    `<circle cx="32" cy="35" r="22" fill="#f59e0b" opacity="0.22"/>` +
+      `<circle cx="32" cy="11" r="4.6" stroke="#fde047" stroke-width="2.6" fill="#451a03"/>` +
+      `<rect x="27.5" y="14" width="9" height="5.5" rx="2" fill="#f59e0b" stroke="#290f05" stroke-width="1.9"/>` +
+      `<circle cx="32" cy="36.5" r="18.5" fill="#f59e0b" stroke="#290f05" stroke-width="2.4"/>` +
+      `<circle cx="32" cy="36.5" r="14.2" fill="#fef3c7" stroke="#92400e" stroke-width="2"/>` +
+      `<circle cx="32" cy="25.5" r="1.4" fill="#92400e"/>` +
+      `<circle cx="43" cy="36.5" r="1.4" fill="#92400e"/>` +
+      `<circle cx="32" cy="47.5" r="1.4" fill="#92400e"/>` +
+      `<circle cx="21" cy="36.5" r="1.4" fill="#92400e"/>` +
+      `<path d="M32 36.5 L32 28.5 M32 36.5 L25.5 39.5" stroke="#451a03" stroke-width="2.6" stroke-linecap="round"/>` +
+      `<circle cx="32" cy="36.5" r="2.6" fill="#ef4444" stroke="#290f05" stroke-width="1.4"/>` +
+      `<path d="M12.5 28 C15 16, 28 11, 41 14.5" stroke="#fef08a" stroke-width="3.6" stroke-linecap="round"/>` +
+      `<polygon points="9.5,24 19,26 11.5,33" fill="#fef08a" stroke="#451a03" stroke-width="1.5" stroke-linejoin="round"/>` +
+      `<path d="M51 16 L52.5 12 L54 16 L58 17.5 L54 19 L52.5 23 L51 19 L47 17.5 Z" fill="#fef08a"/>`
+  ),
+
+  // Spirit Wind Thai Lotus Hand-Fan with swirling cyan aura
+  shuffle: encodeSvgDataUri(
+    `<circle cx="32" cy="31" r="23" fill="#22d3ee" opacity="0.22"/>` +
+      `<path d="M29 45 H35 L34.2 59.5 C34 61, 30 61, 29.8 59.5 Z" fill="#b45309" stroke="#082f49" stroke-width="2.1" stroke-linejoin="round"/>` +
+      `<circle cx="32" cy="56" r="2.6" fill="#fde047" stroke="#082f49" stroke-width="1.4"/>` +
+      `<path d="M10 30 C10 15, 20 8.5, 32 8.5 C44 8.5, 54 15, 54 30 C54 41, 45 47, 32 47 C19 47, 10 41, 10 30 Z" fill="#06b6d4" stroke="#ecfeff" stroke-width="2"/>` +
+      `<path d="M15.5 30 C15.5 19, 23 13.5, 32 13.5 C41 13.5, 48.5 19, 48.5 30 C48.5 38.5, 41.5 43, 32 43 C22.5 43, 15.5 38.5, 15.5 30 Z" fill="#cffafe" stroke="#0e7490" stroke-width="1.8"/>` +
+      `<path d="M32 43 L22 18 M32 43 L32 14 M32 43 L42 18" stroke="#67e8f9" stroke-width="1.7" stroke-linecap="round"/>` +
+      `<circle cx="27" cy="28.5" r="2.8" fill="#082f49"/>` +
+      `<circle cx="37" cy="28.5" r="2.8" fill="#082f49"/>` +
+      `<circle cx="26" cy="27.5" r="1.1" fill="#ffffff"/>` +
+      `<circle cx="36" cy="27.5" r="1.1" fill="#ffffff"/>` +
+      `<ellipse cx="23.5" cy="32.5" rx="2" ry="1.1" fill="#fb7185" opacity="0.65"/>` +
+      `<ellipse cx="40.5" cy="32.5" rx="2" ry="1.1" fill="#fb7185" opacity="0.65"/>` +
+      `<path d="M29.5 33.2 Q32 35.6 34.5 33.2" stroke="#082f49" stroke-width="1.8" stroke-linecap="round"/>` +
+      `<path d="M6.5 21 C4 14, 10 8, 17 11 M57.5 38 C60 45, 53 51, 46 47" stroke="#e0f2fe" stroke-width="2.8" stroke-linecap="round"/>`
+  ),
+
+  // Mystic Third-Eye Thai Lotus Amulet
+  thirdEye: encodeSvgDataUri(
+    `<circle cx="32" cy="33" r="23" fill="#c084fc" opacity="0.24"/>` +
+      `<path d="M32 4.5 L36.5 13 L32 16 L27.5 13 Z" fill="#fde047" stroke="#2e1065" stroke-width="1.9" stroke-linejoin="round"/>` +
+      `<path d="M16 14 L20 19 M48 14 L44 19 M16 52 L20 47 M48 52 L44 47" stroke="#f5d0fe" stroke-width="2.4" stroke-linecap="round"/>` +
+      `<path d="M7.5 33 C15.5 20.5, 24.5 16.5, 32 16.5 C39.5 16.5, 48.5 20.5, 56.5 33 C48.5 45.5, 39.5 49.5, 32 49.5 C24.5 49.5, 15.5 45.5, 7.5 33 Z" fill="#fbbf24" stroke="#2e1065" stroke-width="2.4" stroke-linejoin="round"/>` +
+      `<path d="M13 33 C19.5 24, 26 21, 32 21 C38 21, 44.5 24, 51 33 C44.5 42, 38 45, 32 45 C26 45, 19.5 42, 13 33 Z" fill="#faf5ff" stroke="#4c1d95" stroke-width="2"/>` +
+      `<circle cx="32" cy="33" r="10.2" fill="#9333ea" stroke="#2e1065" stroke-width="2"/>` +
+      `<circle cx="32" cy="33" r="5.6" fill="#2e1065"/>` +
+      `<path d="M32 28.2 L33.3 31.7 L36.8 33 L33.3 34.3 L32 37.8 L30.7 34.3 L27.2 33 L30.7 31.7 Z" fill="#fde047"/>` +
+      `<circle cx="28" cy="28.8" r="2.2" fill="#ffffff"/>` +
+      `<circle cx="36.2" cy="36.6" r="1.2" fill="#e9d5ff"/>` +
+      `<polygon points="32,51 36,56 32,60.5 28,56" fill="#c084fc" stroke="#2e1065" stroke-width="1.8" stroke-linejoin="round"/>`
+  ),
+
+  // Emerald Velvet Thai Spirit Amulet Pouch
+  pocket: encodeSvgDataUri(
+    `<circle cx="32" cy="35" r="22" fill="#34d399" opacity="0.22"/>` +
+      `<path d="M22 10 L26 21 H38 L42 10 C38 13, 35 9.5, 32 13 C29 9.5, 26 13, 22 10 Z" fill="#10b981" stroke="#064e3b" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<path d="M12 41 C12 28, 20 21, 32 21 C44 21, 52 28, 52 41 C52 53, 44 58.5, 32 58.5 C20 58.5, 12 53, 12 41 Z" fill="#059669" stroke="#d1fae5" stroke-width="2"/>` +
+      `<rect x="20" y="19" width="24" height="5.5" rx="2.7" fill="#fbbf24" stroke="#064e3b" stroke-width="1.9"/>` +
+      `<path d="M44 22 C49 23, 52 28, 50 33" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>` +
+      `<circle cx="50" cy="34.5" r="2.8" fill="#fbbf24" stroke="#064e3b" stroke-width="1.5"/>` +
+      `<polygon points="32,29 44,41 32,53 20,41" fill="#fef3c7" stroke="#f59e0b" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<circle cx="28.4" cy="40" r="2" fill="#064e3b"/>` +
+      `<circle cx="35.6" cy="40" r="2" fill="#064e3b"/>` +
+      `<circle cx="27.7" cy="39.3" r="0.8" fill="#ffffff"/>` +
+      `<circle cx="34.9" cy="39.3" r="0.8" fill="#ffffff"/>` +
+      `<ellipse cx="25.5" cy="42.8" rx="1.6" ry="0.9" fill="#fb7185" opacity="0.72"/>` +
+      `<ellipse cx="38.5" cy="42.8" rx="1.6" ry="0.9" fill="#fb7185" opacity="0.72"/>` +
+      `<path d="M29.8 43.2 Q32 45.2 34.2 43.2" stroke="#064e3b" stroke-width="1.7" stroke-linecap="round"/>` +
+      `<path d="M14 14 L15.4 10.5 L16.8 14 L20.2 15.4 L16.8 16.8 L15.4 20.2 L14 16.8 L10.5 15.4 Z" fill="#fef08a"/>`
+  ),
+
+  // Sacred Herb Healing Potion (+1 Heart)
+  potion: encodeSvgDataUri(
+    `<circle cx="32" cy="37" r="22" fill="#10b981" opacity="0.26"/>` +
+      `<rect x="26.5" y="7.5" width="11" height="8" rx="2.5" fill="#d97706" stroke="#052e16" stroke-width="2.1"/>` +
+      `<rect x="23.5" y="14" width="17" height="5.5" rx="2.7" fill="#ecfdf5" stroke="#052e16" stroke-width="2"/>` +
+      `<path d="M26 19.5 V25 C16 28.5, 13.5 37.5, 14.5 45.5 C15.8 54, 23 58.5, 32 58.5 C41 58.5, 48.2 54, 49.5 45.5 C50.5 37.5, 48 28.5, 38 25 V19.5 Z" fill="#d1fae5" stroke="#052e16" stroke-width="2.3" stroke-linejoin="round"/>` +
+      `<path d="M17.2 39.5 C22 36.5, 28 42, 32 39.5 C36 37, 42 42, 46.8 39.5 C48.2 47.5, 42.5 55.5, 32 55.5 C21.5 55.5, 15.8 47.5, 17.2 39.5 Z" fill="#10b981"/>` +
+      `<path d="M20 44 C24 41.8, 30 45.2, 44 43.2" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round"/>` +
+      `<path d="M32 45.5 C32 42.5, 26.8 41.8, 26.8 45 C26.8 48.2, 32 51.6, 32 51.6 C32 51.6, 37.2 48.2, 37.2 45 C37.2 41.8, 32 42.5, 32 45.5 Z" fill="#fb7185" stroke="#052e16" stroke-width="1.6"/>` +
+      `<rect x="24" y="20.5" width="16" height="4.2" rx="2" fill="#f43f5e" stroke="#052e16" stroke-width="1.5"/>` +
+      `<path d="M40 22 C47 16, 53 19, 49 26 C45 28, 41 25, 40 22 Z" fill="#84cc16" stroke="#052e16" stroke-width="1.8" stroke-linejoin="round"/>` +
+      `<path d="M21 31 C19.5 34.5, 19.5 38.5, 21.5 41.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/>` +
+      `<circle cx="38" cy="34.5" r="2.2" fill="#a7f3d0"/>` +
+      `<circle cx="29" cy="32" r="1.5" fill="#ffffff"/>`
+  ),
+
+  // Moonlight High Potion (+3 Full Hearts)
+  highPotion: encodeSvgDataUri(
+    `<circle cx="32" cy="37" r="23" fill="#e879f9" opacity="0.28"/>` +
+      `<path d="M35 6 C28.5 6.5, 25 12, 28 17 C31.5 19.5, 37.5 18.5, 39.5 14 C35.5 15.2, 32 13, 32.5 9.5 C32.8 7.8, 33.8 6.8, 35 6 Z" fill="#fde047" stroke="#3b0764" stroke-width="1.9" stroke-linejoin="round"/>` +
+      `<rect x="24" y="17.5" width="16" height="5" rx="2.4" fill="#fbbf24" stroke="#3b0764" stroke-width="1.9"/>` +
+      `<path d="M26.5 22.5 V26 L13.5 37.5 L19.5 55.5 C21 57.8, 26 59, 32 59 C38 59, 43 57.8, 44.5 55.5 L50.5 37.5 L37.5 26 V22.5 Z" fill="#fae8ff" stroke="#3b0764" stroke-width="2.3" stroke-linejoin="round"/>` +
+      `<path d="M17.2 39 L46.8 39 L42.4 53.5 C41 55.5, 36.8 56.4, 32 56.4 C27.2 56.4, 23 55.5, 21.6 53.5 Z" fill="#c026d3"/>` +
+      `<path d="M19 39.5 C24 37.5, 30 41.5, 35 39.2 C40 37.2, 43 39.8, 45.5 39.2" stroke="#f0abfc" stroke-width="2.2" stroke-linecap="round"/>` +
+      `<path d="M32 44.8 C32 41.4, 26 40.6, 26 44.4 C26 48, 32 52.2, 32 52.2 C32 52.2, 38 48, 38 44.4 C38 40.6, 32 41.4, 32 44.8 Z" fill="#fde047" stroke="#3b0764" stroke-width="1.8"/>` +
+      `<path d="M21 34 L18.5 38.5 L20.5 45" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.9"/>` +
+      `<path d="M12 19 L13.6 15 L15.2 19 L19.2 20.6 L15.2 22.2 L13.6 26.2 L12 22.2 L8 20.6 Z" fill="#fde047"/>` +
+      `<path d="M51 22 L52.2 18.8 L53.4 22 L56.6 23.2 L53.4 24.4 L52.2 27.6 L51 24.4 L47.8 23.2 Z" fill="#f5d0fe"/>`
+  ),
+};
+
 const ITEM_ART_MAP: Record<
   VisualItemKind,
-  { src: string; alt: string; glow: string; fallbackBg: string }
+  {
+    src: string;
+    alt: string;
+    bgTop: string;
+    bgBottom: string;
+    aura: string;
+  }
 > = {
   rewind: {
-    src: cuteItemRewindImg,
-    alt: 'Cute Thai Golden Spirit Pocket Watch (Rewind)',
-    glow: 'rgba(251, 191, 36, 0.25)',
-    fallbackBg: 'radial-gradient(circle at 50% 35%, #472814 0%, #1a0d24 100%)',
+    src: CHIBI_ITEM_SVG_URIS.rewind,
+    alt: 'Chibi Thai Golden Spirit Pocket Watch (Rewind)',
+    bgTop: '#4a2a0b',
+    bgBottom: '#1c0e06',
+    aura: 'rgba(251, 191, 36, 0.34)',
   },
   shuffle: {
-    src: cuteItemShuffleImg,
-    alt: 'Cute Thai Spirit Wind Lotus Fan (Shuffle)',
-    glow: 'rgba(103, 232, 249, 0.25)',
-    fallbackBg: 'radial-gradient(circle at 50% 35%, #123b45 0%, #160a24 100%)',
+    src: CHIBI_ITEM_SVG_URIS.shuffle,
+    alt: 'Chibi Thai Spirit Wind Lotus Fan (Shuffle)',
+    bgTop: '#083b4a',
+    bgBottom: '#051924',
+    aura: 'rgba(34, 211, 238, 0.34)',
   },
   thirdEye: {
-    src: cuteItemThirdEyeImg,
-    alt: 'Cute Thai Mystic Third Eye Lotus Amulet',
-    glow: 'rgba(192, 132, 252, 0.28)',
-    fallbackBg: 'radial-gradient(circle at 50% 35%, #371654 0%, #160a24 100%)',
+    src: CHIBI_ITEM_SVG_URIS.thirdEye,
+    alt: 'Chibi Thai Mystic Third Eye Lotus Amulet',
+    bgTop: '#3b1263',
+    bgBottom: '#16072b',
+    aura: 'rgba(192, 132, 252, 0.36)',
   },
   pocket: {
-    src: cuteItemPocketImg,
-    alt: 'Cute Thai Velvet Spirit Amulet Pouch',
-    glow: 'rgba(110, 231, 183, 0.26)',
-    fallbackBg: 'radial-gradient(circle at 50% 35%, #10382c 0%, #160a24 100%)',
+    src: CHIBI_ITEM_SVG_URIS.pocket,
+    alt: 'Chibi Thai Velvet Spirit Amulet Pouch',
+    bgTop: '#0b3d30',
+    bgBottom: '#051a16',
+    aura: 'rgba(52, 211, 153, 0.34)',
   },
   potion: {
-    src: cuteItemPotionImg,
-    alt: 'Cute Thai Holy-Water Spirit Healing Potion',
-    glow: 'rgba(52, 211, 153, 0.3)',
-    fallbackBg: 'radial-gradient(circle at 50% 35%, #0f3c2f 0%, #160a24 100%)',
+    src: CHIBI_ITEM_SVG_URIS.potion,
+    alt: 'Chibi Thai Sacred Herb Healing Potion',
+    bgTop: '#0a422e',
+    bgBottom: '#041b14',
+    aura: 'rgba(16, 185, 129, 0.38)',
   },
   highPotion: {
-    src: cuteItemHighPotionImg,
-    alt: 'Cute Thai Royal Crown Heart Elixir',
-    glow: 'rgba(232, 121, 249, 0.3)',
-    fallbackBg: 'radial-gradient(circle at 50% 35%, #3e1454 0%, #160a24 100%)',
+    src: CHIBI_ITEM_SVG_URIS.highPotion,
+    alt: 'Chibi Thai Moonlight High Potion Elixir',
+    bgTop: '#4b1359',
+    bgBottom: '#190729',
+    aura: 'rgba(232, 121, 249, 0.38)',
   },
 };
+
+const ITEM_CARD_STYLE_CACHE: Record<VisualItemKind, React.CSSProperties> = (
+  Object.keys(ITEM_ART_MAP) as VisualItemKind[]
+).reduce(
+  (acc, key) => {
+    const art = ITEM_ART_MAP[key];
+    acc[key] = {
+      background: `radial-gradient(circle at 50% 42%, ${art.aura} 0%, ${art.bgTop} 46%, ${art.bgBottom} 100%)`,
+      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.24)',
+    };
+    return acc;
+  },
+  {} as Record<VisualItemKind, React.CSSProperties>
+);
 
 interface ItemIconProps {
   itemId: VisualItemKind;
@@ -734,20 +854,268 @@ export const ItemIcon: React.FC<ItemIconProps> = React.memo(
     return (
       <div
         className={`relative overflow-hidden rounded-[inherit] select-none flex items-center justify-center ${className}`}
-        style={{
-          background: art.fallbackBg,
-          boxShadow: `inset 0 0 10px ${art.glow}`,
-        }}
+        style={ITEM_CARD_STYLE_CACHE[itemId]}
       >
         <img
           src={art.src}
           alt={art.alt}
-          referrerPolicy="no-referrer"
           draggable={false}
           decoding="async"
-          className="w-full h-full object-cover pointer-events-none select-none"
+          className="w-[92%] h-[92%] object-contain pointer-events-none select-none"
         />
       </div>
     );
   }
 );
+
+export type StatusEmblemKind =
+  | 'died'
+  | 'victory'
+  | 'bossVictory'
+  | 'dailyVictory'
+  | 'brokenHeart'
+  | 'endless'
+  | 'coins'
+  | 'pvpVictory'
+  | 'shrineUpdate';
+
+const CHIBI_EMBLEM_SVG_URIS: Record<StatusEmblemKind, string> = {
+  // Adorable teary-eyed chibi Thai spirit skull with a melting berry-crimson ritual candle on top
+  died: encodeSvgDataUri(
+    `<circle cx="32" cy="36" r="23" fill="#f43f5e" opacity="0.24"/>` +
+      // Floating little spirit wisps
+      `<path d="M9 36 C7 31, 10 27, 13 30 C14 33, 12 37, 9 36 Z" fill="#fda4af" opacity="0.72"/>` +
+      `<path d="M55 34 C57 29, 54 25, 51 28 C50 31, 52 35, 55 34 Z" fill="#fda4af" opacity="0.72"/>` +
+      // Candle flame
+      `<path d="M32 3 C36.8 8.2, 36.8 14.2, 32 14.2 C27.2 14.2, 27.2 8.2, 32 3 Z" fill="#fbbf24" stroke="#2b0611" stroke-width="1.8"/>` +
+      `<path d="M32 6.8 C34 9.2, 34 12.6, 32 12.6 C30 12.6, 30 9.2, 32 6.8 Z" fill="#fef9c3"/>` +
+      // Tiny melting berry candle sitting on skull crown
+      `<rect x="26.5" y="13.5" width="11" height="10" rx="3" fill="#e11d48" stroke="#2b0611" stroke-width="2"/>` +
+      `<path d="M26.5 16.5 C26.5 13.5, 37.5 13.5, 37.5 16.5 L37.5 19.5 C36 19.5, 35.5 22.5, 34 22.5 C32.5 22.5, 32.5 19, 30.5 19.5 C29 19.8, 28.5 21.8, 27.2 21.5 C26.6 21.2, 26.5 19.5, 26.5 16.5 Z" fill="#ffe4e6" stroke="#2b0611" stroke-width="1.3"/>` +
+      // Plump chibi skull cranium + jaw
+      `<path d="M15 37 C14 25, 22 20, 32 20 C42 20, 50 25, 49 37 C48.5 43, 44.5 46, 42 47.5 V53 C42 56.5, 38.5 58.5, 32 58.5 C25.5 58.5, 22 56.5, 22 53 V47.5 C19.5 46, 15.5 43, 15 37 Z" fill="#fff1f2" stroke="#2b0611" stroke-width="2.4" stroke-linejoin="round"/>` +
+      // Melting berry wax drip onto forehead
+      `<path d="M23 22 C26 24, 28 28, 30 28 C31.5 28, 32 24.5, 34 25 C36 25.5, 36.5 29.5, 38.5 29.5 C40 29.5, 40.5 25, 42 23.5" stroke="#f43f5e" stroke-width="2.6" stroke-linecap="round"/>` +
+      // Cute big dizzy/teary eye sockets
+      `<circle cx="24.8" cy="37.5" r="5.6" fill="#2b0611"/>` +
+      `<circle cx="39.2" cy="37.5" r="5.6" fill="#2b0611"/>` +
+      `<path d="M22.2 35.2 L27.4 39.8 M27.4 35.2 L22.2 39.8" stroke="#fda4af" stroke-width="2.1" stroke-linecap="round"/>` +
+      `<path d="M36.6 35.2 L41.8 39.8 M41.8 35.2 L36.6 39.8" stroke="#fda4af" stroke-width="2.1" stroke-linecap="round"/>` +
+      // Little shimmering tear drop + rosy cheeks
+      `<path d="M20.5 43.2 C22.4 45.8, 22.4 48.5, 20.5 48.5 C18.6 48.5, 18.6 45.8, 20.5 43.2 Z" fill="#67e8f9" stroke="#082f49" stroke-width="1.2"/>` +
+      `<ellipse cx="44" cy="43" rx="2.4" ry="1.3" fill="#fb7185" opacity="0.7"/>` +
+      // Cute heart-shaped skull nose + stitched teeth
+      `<path d="M32 42.5 L34.2 46 H29.8 Z" fill="#4c0519"/>` +
+      `<path d="M26 51.5 H38 M29 50 V55.5 M32 50 V56 M35 50 V55.5" stroke="#2b0611" stroke-width="1.9" stroke-linecap="round"/>`
+  ),
+
+  // Glowing golden Thai lotus spirit seal for stage victory
+  victory: encodeSvgDataUri(
+    `<circle cx="32" cy="33" r="24" fill="#34d399" opacity="0.24"/>` +
+      `<path d="M32 7 C40 16, 43 30, 32 43 C21 30, 24 16, 32 7 Z" fill="#fde047" stroke="#064e3b" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<path d="M12 20 C23 19, 31 30, 31 44 C18 42, 10 32, 12 20 Z" fill="#34d399" stroke="#064e3b" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<path d="M52 20 C41 19, 33 30, 33 44 C46 42, 54 32, 52 20 Z" fill="#34d399" stroke="#064e3b" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<path d="M18 45 H46 L42 54 H22 Z" fill="#f59e0b" stroke="#064e3b" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<rect x="16" y="53" width="32" height="5.5" rx="2.5" fill="#fde047" stroke="#064e3b" stroke-width="2"/>` +
+      `<circle cx="32" cy="33" r="8.2" fill="#fffbeb" stroke="#064e3b" stroke-width="2"/>` +
+      `<path d="M28.2 32.5 Q29.6 30.5 31 32.5 M33 32.5 Q34.4 30.5 35.8 32.5" stroke="#064e3b" stroke-width="1.9" stroke-linecap="round"/>` +
+      `<path d="M30 35.8 Q32 37.6 34 35.8" stroke="#064e3b" stroke-width="1.7" stroke-linecap="round"/>` +
+      `<path d="M13 11 L14.6 7 L16.2 11 L20.2 12.6 L16.2 14.2 L14.6 18.2 L13 14.2 L9 12.6 Z" fill="#fef08a"/>` +
+      `<path d="M50 10 L51.4 6.5 L52.8 10 L56.2 11.4 L52.8 12.8 L51.4 16.2 L50 12.8 L46.6 11.4 Z" fill="#a7f3d0"/>`
+  ),
+
+  // Golden Thai Chada Royal Crown for Boss Victory
+  bossVictory: encodeSvgDataUri(
+    `<circle cx="32" cy="34" r="24" fill="#fbbf24" opacity="0.26"/>` +
+      `<path d="M32 5 L39 24 L53 19 L47 45 H17 L11 19 L25 24 Z" fill="#fbbf24" stroke="#290f05" stroke-width="2.4" stroke-linejoin="round"/>` +
+      `<path d="M25 24 L32 10 L39 24 L36 45 H28 Z" fill="#fef08a" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/>` +
+      `<rect x="14.5" y="44" width="35" height="9" rx="4" fill="#f59e0b" stroke="#290f05" stroke-width="2.3"/>` +
+      `<polygon points="32,27 37,33 32,39 27,33" fill="#f43f5e" stroke="#290f05" stroke-width="1.9" stroke-linejoin="round"/>` +
+      `<circle cx="21.5" cy="48.5" r="2.2" fill="#34d399" stroke="#290f05" stroke-width="1.2"/>` +
+      `<circle cx="32" cy="48.5" r="2.6" fill="#fb7185" stroke="#290f05" stroke-width="1.2"/>` +
+      `<circle cx="42.5" cy="48.5" r="2.2" fill="#34d399" stroke="#290f05" stroke-width="1.2"/>` +
+      `<circle cx="11" cy="18" r="2.6" fill="#fef08a" stroke="#290f05" stroke-width="1.6"/>` +
+      `<circle cx="53" cy="18" r="2.6" fill="#fef08a" stroke="#290f05" stroke-width="1.6"/>` +
+      `<path d="M12 10 L13.4 6.5 L14.8 10 L18.2 11.4 L14.8 12.8 L13.4 16.2 L12 12.8 L8.6 11.4 Z" fill="#fef08a"/>` +
+      `<path d="M51 34 L52.3 30.5 L53.6 34 L57 35.3 L53.6 36.6 L52.3 40 L51 36.6 L47.6 35.3 Z" fill="#fda4af"/>`
+  ),
+
+  // Mystic Moonlit Shrine Amulet for Daily Cursed Shrine
+  dailyVictory: encodeSvgDataUri(
+    `<circle cx="32" cy="33" r="23" fill="#d946ef" opacity="0.26"/>` +
+      `<path d="M11 32 L32 9 L53 32 L46 53 H18 Z" fill="#7e22ce" stroke="#f5d0fe" stroke-width="2" stroke-linejoin="round"/>` +
+      `<path d="M17 33 L32 16 L47 33 L42 49 H22 Z" fill="#3b0764" stroke="#fde047" stroke-width="1.9" stroke-linejoin="round"/>` +
+      `<path d="M35.5 23.5 C27.5 24, 23 30.5, 25 37.5 C27 44, 34.5 46.5, 40.5 42.5 C35 42.8, 31 39.2, 30.5 34 C30.1 29.5, 32.2 25.8, 35.5 23.5 Z" fill="#fde047" stroke="#2e1065" stroke-width="1.9" stroke-linejoin="round"/>` +
+      `<path d="M39.5 29 L41 25 L42.5 29 L46.5 30.5 L42.5 32 L41 36 L39.5 32 L35.5 30.5 Z" fill="#f5d0fe"/>` +
+      `<path d="M14 14 L15.4 10.5 L16.8 14 L20.2 15.4 L16.8 16.8 L15.4 20.2 L14 16.8 L10.6 15.4 Z" fill="#fde047"/>` +
+      `<circle cx="51" cy="17" r="2.2" fill="#f0abfc"/>`
+  ),
+
+  // Cute cracked glowing crimson spirit heart with tiny golden yant band-aid
+  brokenHeart: encodeSvgDataUri(
+    `<circle cx="32" cy="34" r="23" fill="#f43f5e" opacity="0.24"/>` +
+      `<path d="M32 23 C28 13, 12 13, 11 26 C10 38, 22 47, 32 55 C42 47, 54 38, 53 26 C52 13, 36 13, 32 23 Z" fill="#e11d48" stroke="#2b0611" stroke-width="2.5" stroke-linejoin="round"/>` +
+      `<path d="M19 22 C16 24, 15.5 28, 17 31" stroke="#ffe4e6" stroke-width="2.8" stroke-linecap="round" opacity="0.8"/>` +
+      `<path d="M32 23 L28 31 L35 36 L29.5 44 L32 54" stroke="#2b0611" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path d="M32 23 L28 31 L35 36 L29.5 44" stroke="#fda4af" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<g transform="rotate(-18 33 36)">` +
+      `<rect x="23" y="32" width="20" height="8" rx="3.5" fill="#fef3c7" stroke="#451a03" stroke-width="1.9"/>` +
+      `<rect x="29.5" y="32.5" width="7" height="7" fill="#fde047" stroke="#92400e" stroke-width="1.2"/>` +
+      `</g>` +
+      `<path d="M46 42 C48.2 45.2, 48.2 48.2, 46 48.2 C43.8 48.2, 43.8 45.2, 46 42 Z" fill="#67e8f9" stroke="#082f49" stroke-width="1.4"/>`
+  ),
+
+  // Golden Infinity Spirit Flame Ring with Thai Spirit Coin for Endless Mode
+  endless: encodeSvgDataUri(
+    `<circle cx="32" cy="33" r="24" fill="#fbbf24" opacity="0.24"/>` +
+      `<path d="M21 23 C12 23, 8 28.5, 8 34 C8 39.5, 12 45, 21 45 C27 45, 31 39, 32 34 C33 29, 37 23, 43 23 C52 23, 56 28.5, 56 34 C56 39.5, 52 45, 43 45 C37 45, 33 39, 32 34 C31 29, 27 23, 21 23 Z" stroke="#290f05" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path d="M21 23 C12 23, 8 28.5, 8 34 C8 39.5, 12 45, 21 45 C27 45, 31 39, 32 34 C33 29, 37 23, 43 23 C52 23, 56 28.5, 56 34 C56 39.5, 52 45, 43 45 C37 45, 33 39, 32 34 C31 29, 27 23, 21 23 Z" stroke="#fbbf24" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path d="M21 23 C12 23, 8 28.5, 8 34 C8 39.5, 12 45, 21 45 C27 45, 31 39, 32 34 C33 29, 37 23, 43 23" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round"/>` +
+      `<circle cx="32" cy="34" r="7.5" fill="#f59e0b" stroke="#290f05" stroke-width="2.1"/>` +
+      `<polygon points="32,29 36.5,34 32,39 27.5,34" fill="#fef08a" stroke="#92400e" stroke-width="1.2"/>` +
+      `<path d="M32 8 L33.8 12.2 L38 14 L33.8 15.8 L32 20 L30.2 15.8 L26 14 L30.2 12.2 Z" fill="#34d399"/>` +
+      `<path d="M49 12 L50.4 8.5 L51.8 12 L55.2 13.4 L51.8 14.8 L50.4 18.2 L49 14.8 L45.6 13.4 Z" fill="#fef08a"/>`
+  ),
+
+  // Gleaming Thai Spirit Coins stack
+  coins: encodeSvgDataUri(
+    `<circle cx="32" cy="35" r="23" fill="#fbbf24" opacity="0.24"/>` +
+      `<ellipse cx="26" cy="48" rx="15" ry="7" fill="#b45309" stroke="#290f05" stroke-width="2.2"/>` +
+      `<ellipse cx="26" cy="43" rx="15" ry="7" fill="#f59e0b" stroke="#290f05" stroke-width="2.2"/>` +
+      `<ellipse cx="26" cy="38" rx="15" ry="7" fill="#fbbf24" stroke="#290f05" stroke-width="2.2"/>` +
+      `<circle cx="39" cy="30" r="15" fill="#fbbf24" stroke="#290f05" stroke-width="2.4"/>` +
+      `<circle cx="39" cy="30" r="10.5" fill="#fef08a" stroke="#b45309" stroke-width="1.8"/>` +
+      `<polygon points="39,23 45,30 39,37 33,30" fill="#f59e0b" stroke="#92400e" stroke-width="1.5"/>` +
+      `<path d="M14 17 L15.6 12.5 L17.2 17 L21.5 18.6 L17.2 20.2 L15.6 24.5 L14 20.2 L9.5 18.6 Z" fill="#fef08a"/>` +
+      `<circle cx="52" cy="47" r="2.2" fill="#fde047"/>`
+  ),
+
+  // Crossed Thai Kris Ritual Daggers with Golden Crown for PvP Arena & Victory
+  pvpVictory: encodeSvgDataUri(
+    `<circle cx="32" cy="33" r="23" fill="#f43f5e" opacity="0.26"/>` +
+      // Left-to-right dagger
+      `<path d="M12 12 C21 15, 25 22, 32 29 C38 35, 44 41, 49 46 L44 51 C39 46, 33 40, 27 34 C20 27, 14 22, 12 12 Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>` +
+      // Right-to-left dagger
+      `<path d="M52 12 C43 15, 39 22, 32 29 C26 35, 20 41, 15 46 L20 51 C25 46, 31 40, 37 34 C44 27, 50 22, 52 12 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>` +
+      // Golden hilts
+      `<path d="M10 43 L22 55 M54 43 L42 55" stroke="#fbbf24" stroke-width="5" stroke-linecap="round"/>` +
+      `<circle cx="13.5" cy="51.5" r="3.4" fill="#f43f5e" stroke="#290f05" stroke-width="1.6"/>` +
+      `<circle cx="50.5" cy="51.5" r="3.4" fill="#f43f5e" stroke="#290f05" stroke-width="1.6"/>` +
+      // Center golden crown medallion
+      `<path d="M21 26 L26 32 L32 21 L38 32 L43 26 L41 39 H23 Z" fill="#fbbf24" stroke="#290f05" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<circle cx="32" cy="34" r="2.6" fill="#f43f5e" stroke="#290f05" stroke-width="1.3"/>` +
+      `<path d="M32 7 L33.5 11 L37.5 12.5 L33.5 14 L32 18 L30.5 14 L26.5 12.5 L30.5 11 Z" fill="#fef08a"/>`
+  ),
+
+  // Golden Thai Shrine Bell for App Update Gate
+  shrineUpdate: encodeSvgDataUri(
+    `<circle cx="32" cy="34" r="23" fill="#fbbf24" opacity="0.24"/>` +
+      `<circle cx="32" cy="12" r="4" fill="#fde047" stroke="#290f05" stroke-width="2"/>` +
+      `<path d="M18 44 C18 28, 22 17, 32 17 C42 17, 46 28, 46 44 L51 50 H13 Z" fill="#fbbf24" stroke="#290f05" stroke-width="2.4" stroke-linejoin="round"/>` +
+      `<circle cx="32" cy="52" r="4.5" fill="#f59e0b" stroke="#290f05" stroke-width="2.1"/>` +
+      `<path d="M22 44 H42" stroke="#fef08a" stroke-width="2.4" stroke-linecap="round"/>` +
+      `<circle cx="28" cy="34" r="2.2" fill="#290f05"/>` +
+      `<circle cx="36" cy="34" r="2.2" fill="#290f05"/>` +
+      `<path d="M29.5 38 Q32 40.5 34.5 38" stroke="#290f05" stroke-width="1.8" stroke-linecap="round"/>` +
+      `<path d="M12 18 L13.5 14 L15 18 L19 19.5 L15 21 L13.5 25 L12 21 L8 19.5 Z" fill="#fef08a"/>` +
+      `<path d="M51 20 L52.3 16.5 L53.6 20 L57 21.3 L53.6 22.6 L52.3 26 L51 22.6 L47.6 21.3 Z" fill="#6ee7b7"/>`
+  ),
+};
+
+const EMBLEM_STYLE_META: Record<
+  StatusEmblemKind,
+  { alt: string; bgTop: string; bgBottom: string; aura: string }
+> = {
+  died: {
+    alt: 'Chibi teary spirit skull with melting berry candle',
+    bgTop: '#4c0d24',
+    bgBottom: '#1a0611',
+    aura: 'rgba(244, 63, 94, 0.42)',
+  },
+  victory: {
+    alt: 'Chibi golden Thai lotus victory chalice',
+    bgTop: '#0d4736',
+    bgBottom: '#061f18',
+    aura: 'rgba(52, 211, 153, 0.36)',
+  },
+  bossVictory: {
+    alt: 'Chibi golden Thai Chada royal crown',
+    bgTop: '#542a0e',
+    bgBottom: '#1e0b0a',
+    aura: 'rgba(251, 191, 36, 0.42)',
+  },
+  dailyVictory: {
+    alt: 'Chibi mystic moonlit Thai shrine talisman',
+    bgTop: '#471569',
+    bgBottom: '#19072b',
+    aura: 'rgba(217, 70, 239, 0.4)',
+  },
+  brokenHeart: {
+    alt: 'Chibi cracked spirit heart with golden yant bandage',
+    bgTop: '#4f1028',
+    bgBottom: '#1c0713',
+    aura: 'rgba(244, 63, 94, 0.38)',
+  },
+  endless: {
+    alt: 'Chibi golden infinity spirit ring',
+    bgTop: '#4c2b0e',
+    bgBottom: '#1c0e06',
+    aura: 'rgba(251, 191, 36, 0.38)',
+  },
+  coins: {
+    alt: 'Chibi stack of Thai Spirit Coins',
+    bgTop: '#4f300d',
+    bgBottom: '#1c1005',
+    aura: 'rgba(251, 191, 36, 0.38)',
+  },
+  pvpVictory: {
+    alt: 'Chibi crossed Thai Kris daggers and golden crown',
+    bgTop: '#521129',
+    bgBottom: '#1d0712',
+    aura: 'rgba(244, 63, 94, 0.42)',
+  },
+  shrineUpdate: {
+    alt: 'Chibi golden Thai temple spirit bell',
+    bgTop: '#4c2c0f',
+    bgBottom: '#1c0f06',
+    aura: 'rgba(251, 191, 36, 0.36)',
+  },
+};
+
+const EMBLEM_CARD_STYLE_CACHE: Record<StatusEmblemKind, React.CSSProperties> = (
+  Object.keys(EMBLEM_STYLE_META) as StatusEmblemKind[]
+).reduce(
+  (acc, key) => {
+    const meta = EMBLEM_STYLE_META[key];
+    acc[key] = {
+      background: `radial-gradient(circle at 50% 42%, ${meta.aura} 0%, ${meta.bgTop} 46%, ${meta.bgBottom} 100%)`,
+      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.24)',
+    };
+    return acc;
+  },
+  {} as Record<StatusEmblemKind, React.CSSProperties>
+);
+
+interface StatusEmblemProps {
+  kind: StatusEmblemKind;
+  className?: string;
+}
+
+export const StatusEmblem: React.FC<StatusEmblemProps> = React.memo(
+  ({ kind, className = 'w-full h-full' }) => (
+    <div
+      className={`relative overflow-hidden rounded-[inherit] select-none flex items-center justify-center ${className}`}
+      style={EMBLEM_CARD_STYLE_CACHE[kind]}
+    >
+      <img
+        src={CHIBI_EMBLEM_SVG_URIS[kind]}
+        alt={EMBLEM_STYLE_META[kind].alt}
+        draggable={false}
+        decoding="async"
+        className="w-[92%] h-[92%] object-contain pointer-events-none select-none"
+      />
+    </div>
+  )
+);
+
+

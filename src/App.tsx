@@ -23,13 +23,13 @@ import {
   Infinity as InfinityIcon,
   Package,
   Store,
-  Swords,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
   HeroTileTrio,
   ItemIcon,
   RitualCandle,
+  StatusEmblem,
   TILE_ACCENT_COLORS,
   TileIcon,
   type GhostBadge,
@@ -64,6 +64,7 @@ import {
   getTodayDateKey,
   isTileCovered,
   isTilePlayable,
+  rollEndlessLoot,
   rollStageLoot,
   shroudUncoveredTiles,
   shuffleBoardTiles,
@@ -353,6 +354,7 @@ export default function App() {
   const [endlessWaveBonusGold, setEndlessWaveBonusGold] = useState<number>(0);
   const [endlessFinalGold, setEndlessFinalGold] = useState<number>(0);
   const [endlessEndReason, setEndlessEndReason] = useState<'tray' | 'timeout'>('timeout');
+  const [endlessDroppedLoot, setEndlessDroppedLoot] = useState<InventoryItemId[]>([]);
 
   // Refs for geometry, direct-DOM timer bar, isolated FX overlay & race-free interval access
   const boardStageRef = useRef<HTMLDivElement | null>(null);
@@ -388,6 +390,7 @@ export default function App() {
   const endlessSurvivedSecRef = useRef<number>(0);
   const endlessWaveBonusGoldRef = useRef<number>(0);
   const endlessWavesClearedRef = useRef<number>(0);
+  const endlessDroppedLootRef = useRef<InventoryItemId[]>([]);
   const endlessEndedRef = useRef<boolean>(false);
 
   const initialTileCountRef = useRef<number>(levelData.tiles.length);
@@ -891,10 +894,12 @@ export default function App() {
     setEndlessWaveBonusGold(0);
     setEndlessFinalGold(0);
     setEndlessEndReason('timeout');
+    setEndlessDroppedLoot([]);
     endlessSurvivedMsRef.current = 0;
     endlessSurvivedSecRef.current = 0;
     endlessWaveBonusGoldRef.current = 0;
     endlessWavesClearedRef.current = 0;
+    endlessDroppedLootRef.current = [];
     endlessEndedRef.current = false;
     const initTimeMs = generated.config.timeLimitSec * 1000;
     timeRemainingRef.current = initTimeMs;
@@ -1356,7 +1361,7 @@ export default function App() {
     }
   }, [boardTiles.length, levelData.config.bossKind, levelData.config.isBoss, screen, triggerJumpscare]);
 
-  // Finish Endless Survival Run (0 Hearts lost, awards Gold only, no loot drops)
+  // Finish Endless Survival Run (0 Hearts lost, awards Gold + any wave-clear loot drops)
   const finishEndlessRun = useCallback(
     (reason: 'tray' | 'timeout') => {
       if (endlessEndedRef.current) return;
@@ -1753,11 +1758,42 @@ export default function App() {
         const clearedWave = levelData.config.endlessWave ?? levelData.config.level;
         const nextWave = clearedWave + 1;
         const waveGold = getEndlessWaveClearBonus(clearedWave);
+        const waveDrops = rollEndlessLoot();
 
         endlessWavesClearedRef.current += 1;
         endlessWaveBonusGoldRef.current += waveGold;
         setEndlessWavesCleared(endlessWavesClearedRef.current);
         setEndlessWaveBonusGold(endlessWaveBonusGoldRef.current);
+
+        if (waveDrops.length > 0) {
+          endlessDroppedLootRef.current = [...endlessDroppedLootRef.current, ...waveDrops];
+          setEndlessDroppedLoot(endlessDroppedLootRef.current);
+
+          let addRewind = 0;
+          let addShuffle = 0;
+          let addThirdEye = 0;
+          let addPocket = 0;
+          let addPotion = 0;
+          let addHighPotion = 0;
+          for (const itemId of waveDrops) {
+            if (itemId === 'rewind') addRewind += 1;
+            else if (itemId === 'shuffle') addShuffle += 1;
+            else if (itemId === 'thirdEye') addThirdEye += 1;
+            else if (itemId === 'pocket') addPocket += 1;
+            else if (itemId === 'potion') addPotion += 1;
+            else if (itemId === 'highPotion') addHighPotion += 1;
+          }
+
+          commitProgress((prev) => ({
+            ...prev,
+            rewindCount: Math.min(999, prev.rewindCount + addRewind),
+            shuffleCount: Math.min(999, prev.shuffleCount + addShuffle),
+            thirdEyeCount: Math.min(999, prev.thirdEyeCount + addThirdEye),
+            pocketCount: Math.min(999, prev.pocketCount + addPocket),
+            potionCount: Math.min(999, prev.potionCount + addPotion),
+            highPotionCount: Math.min(999, prev.highPotionCount + addHighPotion),
+          }));
+        }
 
         applyTimeBonusMs(ENDLESS_WAVE_BONUS_SEC * 1000, ENDLESS_COUNTDOWN_SEC);
 
@@ -1802,13 +1838,15 @@ export default function App() {
         audioEngine.playHolyBlessing();
         audioEngine.playTimeGain();
         triggerHaptic('unlock');
-        showEventToast(
-          i18n[lang].endlessWaveClearToast
-            .replace('{wave}', String(clearedWave))
-            .replace('{sec}', String(ENDLESS_WAVE_BONUS_SEC))
-            .replace('{gold}', String(waveGold)),
-          2400
-        );
+        const baseWaveToast = i18n[lang].endlessWaveClearToast
+          .replace('{wave}', String(clearedWave))
+          .replace('{sec}', String(ENDLESS_WAVE_BONUS_SEC))
+          .replace('{gold}', String(waveGold));
+        const lootSuffix =
+          waveDrops.length > 0
+            ? ` · +${waveDrops.map((id) => i18n[lang].items[id].name).join(', ')}`
+            : '';
+        showEventToast(`${baseWaveToast}${lootSuffix}`, waveDrops.length > 0 ? 3000 : 2400);
         return;
       }
 
@@ -2770,16 +2808,19 @@ export default function App() {
                   )}
                 </button>
 
-                {/* 3 Compact Game Mode Cards (Icon + Short Title + Concise Description) */}
+                {/* 3 Compact Game Mode Cards (Chibi Emblem + Short Title + Concise Description) */}
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => void attemptStartDailyShrine()}
                     disabled={isCheckingUpdate}
                     aria-label={t.dailyShrine}
-                    className="min-h-[84px] rounded-2xl bg-[#1a102b]/90 hover:bg-[#24163c] border border-purple-300/22 border-b-[3px] border-b-[#0a0514] px-2 py-2.5 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer"
+                    className="min-h-[90px] rounded-2xl bg-[#1a102b]/90 hover:bg-[#24163c] border border-fuchsia-300/28 border-b-[3px] border-b-[#0a0514] px-2 py-2 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer"
                   >
-                    <Calendar className="w-5 h-5 text-fuchsia-300 shrink-0" />
+                    <StatusEmblem
+                      kind="dailyVictory"
+                      className="w-9 h-9 rounded-xl border border-fuchsia-300/50 shrink-0"
+                    />
                     <span className="text-xs font-bold text-purple-50 leading-tight whitespace-nowrap">
                       {t.dailyModeShort}
                     </span>
@@ -2795,13 +2836,16 @@ export default function App() {
                     onClick={() => void attemptStartEndlessMode()}
                     disabled={isCheckingUpdate}
                     aria-label={t.endlessMode}
-                    className={`min-h-[84px] rounded-2xl bg-[#1f122a]/90 hover:bg-[#2a1838] px-2 py-2.5 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer border-b-[3px] border-b-[#0a0514] ${
+                    className={`min-h-[90px] rounded-2xl bg-[#1f122a]/90 hover:bg-[#2a1838] px-2 py-2 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer border-b-[3px] border-b-[#0a0514] ${
                       heartStatus.hearts <= 0
                         ? 'border-2 border-amber-300/90'
                         : 'border border-amber-300/28 hover:border-amber-300/50'
                     }`}
                   >
-                    <InfinityIcon className="w-5 h-5 text-amber-300 shrink-0" />
+                    <StatusEmblem
+                      kind="endless"
+                      className="w-9 h-9 rounded-xl border border-amber-300/50 shrink-0"
+                    />
                     <span className="text-xs font-bold text-amber-50 leading-tight whitespace-nowrap">
                       {t.endlessModeShort}
                     </span>
@@ -2818,9 +2862,12 @@ export default function App() {
                     }}
                     disabled={isCheckingUpdate}
                     aria-label={t.pvpTitle}
-                    className="min-h-[84px] rounded-2xl bg-[#24112c]/90 hover:bg-[#30163b] border border-rose-400/32 hover:border-rose-300/55 border-b-[3px] border-b-[#0a0514] px-2 py-2.5 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer"
+                    className="min-h-[90px] rounded-2xl bg-[#24112c]/90 hover:bg-[#30163b] border border-rose-400/32 hover:border-rose-300/55 border-b-[3px] border-b-[#0a0514] px-2 py-2 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer"
                   >
-                    <Swords className="w-5 h-5 text-rose-400 shrink-0" />
+                    <StatusEmblem
+                      kind="pvpVictory"
+                      className="w-9 h-9 rounded-xl border border-rose-300/50 shrink-0"
+                    />
                     <span className="text-xs font-bold text-rose-50 leading-tight whitespace-nowrap">
                       {t.pvpModeShort}
                     </span>
@@ -3601,6 +3648,7 @@ export default function App() {
             survivedMs={endlessSurvivedMs}
             wavesCleared={endlessWavesCleared}
             maxCombo={maxCombo}
+            droppedItems={endlessDroppedLoot}
             onPlayAgain={() => void attemptStartEndlessMode()}
             onOpenMarket={handleOpenMarket}
             onMenu={() => resetToScreen('MENU')}

@@ -1154,3 +1154,31 @@ export function rollStageLoot(isBoss: boolean = false): InventoryItemId[] {
   return dropped;
 }
 
+/**
+ * Roll Endless Mode wave-clear loot:
+ * - All 6 items can drop per cleared wave, at half (-100% relative / 2x lower)
+ *   the normal stage drop rate and with no boss bonus:
+ *   - Rewind, Spirit Wind, Third Eye, Pocket share a 12.5% roll (max 1 drops).
+ *   - Potion has a 10% drop chance.
+ *   - High Potion has a 2.5% drop chance.
+ */
+export function rollEndlessLoot(): InventoryItemId[] {
+  const dropped: InventoryItemId[] = [];
+
+  if (Math.random() < 0.125) {
+    const picked = TOOL_DROP_ITEMS[Math.floor(Math.random() * TOOL_DROP_ITEMS.length)];
+    dropped.push(picked);
+  }
+
+  if (Math.random() < 0.1) {
+    dropped.push('potion');
+  }
+
+  if (Math.random() < 0.025) {
+    dropped.push('highPotion');
+  }
+
+  return dropped;
+}
+
+

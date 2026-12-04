@@ -9,12 +9,8 @@ import {
   Flag,
   KeyRound,
   Loader2,
-  RefreshCw,
-  ShieldAlert,
   Sparkles,
   Swords,
-  Trophy,
-  Users,
   WifiOff,
   Zap,
 } from 'lucide-react';
@@ -54,7 +50,15 @@ import {
   type PvpMatchDoc,
   type PvpRole,
 } from '../pvpFirebase';
-import { ItemIcon, TILE_ACCENT_COLORS, TileIcon, type GhostBadge, type TileType } from '../tileArt';
+import {
+  ItemIcon,
+  ShadowSpiritFace,
+  StatusEmblem,
+  TILE_ACCENT_COLORS,
+  TileIcon,
+  type GhostBadge,
+  type TileType,
+} from '../tileArt';
 import { GameBoard } from './GameBoard';
 import { MatchFxOverlay, type MatchFxHandle } from './MatchFxOverlay';
 
@@ -1082,8 +1086,8 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
               </div>
 
               <div className="flex flex-col items-center gap-1">
-                <div className="w-14 h-14 rounded-2xl bg-[#271842] border-2 border-purple-300/35 flex items-center justify-center text-purple-300/75">
-                  <Users className="w-6 h-6" />
+                <div className="w-14 h-14 rounded-2xl bg-[#271842] border-2 border-purple-300/45 p-1 overflow-hidden">
+                  <ShadowSpiritFace className="w-full h-full rounded-xl" />
                 </div>
                 <span className="text-[11px] font-semibold text-purple-200/75">
                   {t.pvpRivalLabel}
@@ -1321,13 +1325,13 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
         <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
           <div className="my-auto w-full space-y-4">
             <div
-              className={`mx-auto w-20 h-20 rounded-3xl flex items-center justify-center border-2 border-b-[5px] border-b-[#0a0514] ${
+              className={`mx-auto w-22 h-22 rounded-3xl overflow-hidden border-2 border-b-[5px] border-b-[#0a0514] ${
                 didWin
-                  ? 'bg-gradient-to-b from-amber-400/35 to-amber-700/35 border-amber-300/80 text-amber-200 shadow-[0_0_32px_rgba(251,191,36,0.35)]'
-                  : 'bg-gradient-to-b from-rose-500/30 to-purple-950/70 border-rose-400/60 text-rose-300'
+                  ? 'border-amber-300/80 shadow-[0_0_32px_rgba(251,191,36,0.38)]'
+                  : 'border-rose-300/75 shadow-[0_0_28px_rgba(244,63,94,0.38)]'
               }`}
             >
-              {didWin ? <Trophy className="w-10 h-10" /> : <ShieldAlert className="w-10 h-10" />}
+              <StatusEmblem kind={didWin ? 'pvpVictory' : 'died'} className="w-full h-full" />
             </div>
 
             <div>
@@ -1630,7 +1634,10 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
               </div>
             </div>
 
-            <div className="font-display text-6xl font-extrabold text-amber-200 drop-shadow-[0_0_24px_rgba(251,191,36,0.65)] tabular-nums">
+            <div
+              className="font-display text-6xl font-extrabold text-amber-200 tabular-nums"
+              style={{ textShadow: '0 0 24px rgba(251,191,36,0.65), 0 3px 0 #78350f' }}
+            >
               {countdownNum}
             </div>
             <p className="text-xs font-semibold text-purple-100/90">{t.pvpCountdownTip}</p>
@@ -1717,9 +1724,9 @@ export const PvpArena: React.FC<PvpArenaProps> = ({
             type="button"
             onClick={handlePvpShuffle}
             disabled={phase !== 'PLAYING' || shuffleLeft <= 0}
-            className="min-h-[34px] px-3 rounded-xl bg-[#24153d] hover:bg-[#311d52] disabled:opacity-40 border border-purple-300/30 border-b-[3px] border-b-[#0a0514] text-amber-100 font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[34px] px-2.5 rounded-xl bg-[#24153d] hover:bg-[#311d52] disabled:opacity-40 border border-cyan-300/35 border-b-[3px] border-b-[#0a0514] text-amber-100 font-bold flex items-center gap-1.5 transition cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-teal-300" />
+            <ItemIcon itemId="shuffle" className="w-5 h-5 rounded-md shrink-0" />
             <span>{t.spiritWind}</span>
             <span className="font-mono text-amber-300">({shuffleLeft})</span>
           </button>

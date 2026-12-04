@@ -3361,12 +3361,12 @@ export default function App() {
                               ? `5px solid ${accent.edgeBottom}`
                               : '4px solid #090412',
                         boxShadow: playable
-                          ? `0 7px 14px rgba(8,4,16,0.84), 0 0 10px ${accent.glow}`
-                          : '0 4px 10px rgba(8,4,16,0.75)',
+                          ? `0 8px 16px rgba(6,2,14,0.9), 0 0 13px ${accent.glow}`
+                          : '0 4px 10px rgba(6,2,14,0.8)',
                         filter: covered
-                          ? 'brightness(0.42) saturate(0.5)'
+                          ? 'brightness(0.4) saturate(0.42)'
                           : tile.bound
-                            ? 'brightness(0.76)'
+                            ? 'brightness(0.78)'
                             : 'none',
                       }}
                     >

@@ -9,6 +9,10 @@ const COMBO_SCALE = [440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99, 880.
 
 export function triggerHaptic(type: 'tap' | 'match' | 'danger' | 'unlock' | 'jumpscare'): void {
   try {
+    if (typeof document !== 'undefined') {
+      if (document.hidden || document.visibilityState !== 'visible') return;
+      if (typeof document.hasFocus === 'function' && !document.hasFocus()) return;
+    }
     if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
     if (type === 'tap') navigator.vibrate(12);
     else if (type === 'match') navigator.vibrate([15, 30, 20]);
@@ -35,6 +39,10 @@ class SpiritAudioEngine {
   private bgmFadeGain: GainNode | null = null;
   private fallbackAudioEl: HTMLAudioElement | null = null;
 
+  private appInFocus: boolean = true;
+  private pausedByFocus: boolean = false;
+  private focusListenersAttached: boolean = false;
+
   constructor() {
     try {
       const m = localStorage.getItem(MUSIC_KEY);
@@ -44,6 +52,138 @@ class SpiritAudioEngine {
     } catch {
       // Ignore storage errors
     }
+    this.initFocusListeners();
+  }
+
+  private checkAppInFocus(): boolean {
+    if (typeof document === 'undefined') return true;
+    if (document.hidden || document.visibilityState !== 'visible') return false;
+    if (typeof document.hasFocus === 'function' && !document.hasFocus()) return false;
+    return true;
+  }
+
+  private initFocusListeners(): void {
+    if (
+      this.focusListenersAttached ||
+      typeof window === 'undefined' ||
+      typeof document === 'undefined'
+    ) {
+      return;
+    }
+    this.focusListenersAttached = true;
+    this.appInFocus = this.checkAppInFocus();
+    this.pausedByFocus = !this.appInFocus;
+
+    const onBlur = () => {
+      this.handleFocusLoss();
+    };
+
+    const onFocus = () => {
+      if (!document.hidden && document.visibilityState === 'visible') {
+        this.handleFocusGain();
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (this.checkAppInFocus()) {
+        this.handleFocusGain();
+      } else {
+        this.handleFocusLoss();
+      }
+    };
+
+    const onPageHide = () => {
+      this.handleFocusLoss();
+    };
+
+    const onPageShow = () => {
+      if (this.checkAppInFocus()) {
+        this.handleFocusGain();
+      }
+    };
+
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('freeze', onBlur);
+  }
+
+  private handleFocusLoss(): void {
+    this.appInFocus = false;
+    this.pausedByFocus = true;
+
+    if (this.ctx && this.ctx.state !== 'closed') {
+      try {
+        if (this.masterGain) {
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setValueAtTime(0.0001, now);
+        }
+        if (this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    if (this.fallbackAudioEl) {
+      try {
+        if (!this.fallbackAudioEl.paused) {
+          this.fallbackAudioEl.pause();
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private handleFocusGain(): void {
+    if (typeof document !== 'undefined' && (document.hidden || document.visibilityState !== 'visible')) {
+      return;
+    }
+    const wasOutOfFocus = !this.appInFocus || this.pausedByFocus;
+    this.appInFocus = true;
+    this.pausedByFocus = false;
+
+    if (!wasOutOfFocus) return;
+
+    if (this.ctx && this.ctx.state !== 'closed') {
+      try {
+        if (this.masterGain) {
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setValueAtTime(0.0001, now);
+          this.masterGain.gain.setTargetAtTime(0.88, now, 0.04);
+        }
+        this.ctx.resume().catch(() => {});
+      } catch {
+        // ignore
+      }
+    }
+
+    if (this.musicEnabled && this.bgmRunning) {
+      if (this.fallbackAudioEl && !this.bgmSource) {
+        this.fallbackAudioEl.play().catch(() => {});
+      } else if (this.ctx && !this.bgmSource && !this.fallbackAudioEl) {
+        this.bgmRunning = false;
+        this.startAmbientLoop();
+      }
+    } else if (this.musicEnabled && this.ctx && !this.bgmRunning) {
+      this.startAmbientLoop();
+    }
+  }
+
+  private isSfxActive(): boolean {
+    return (
+      this.appInFocus &&
+      !this.pausedByFocus &&
+      this.sfxEnabled &&
+      !!this.ctx &&
+      !!this.sfxGain
+    );
   }
 
   public setMusicEnabled(enabled: boolean): void {
@@ -58,7 +198,7 @@ class SpiritAudioEngine {
       this.musicGain.gain.cancelScheduledValues(now);
       this.musicGain.gain.setTargetAtTime(enabled ? 0.52 : 0.0001, now, 0.22);
     }
-    if (enabled && this.ctx && !this.bgmRunning) {
+    if (enabled && this.ctx && !this.bgmRunning && this.appInFocus && !this.pausedByFocus) {
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
@@ -82,6 +222,13 @@ class SpiritAudioEngine {
 
   public unlock(): void {
     if (typeof window === 'undefined') return;
+    if (!this.appInFocus || this.pausedByFocus) {
+      if (this.checkAppInFocus()) {
+        this.handleFocusGain();
+      } else {
+        return;
+      }
+    }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -155,7 +302,15 @@ class SpiritAudioEngine {
   }
 
   private startFallbackAudioElement(): void {
-    if (typeof window === 'undefined' || !this.musicEnabled || !this.bgmRunning) return;
+    if (
+      typeof window === 'undefined' ||
+      !this.musicEnabled ||
+      !this.bgmRunning ||
+      !this.appInFocus ||
+      this.pausedByFocus
+    ) {
+      return;
+    }
     try {
       if (!this.fallbackAudioEl) {
         const el = new Audio(thaiHorrorBgmUrl);
@@ -172,12 +327,18 @@ class SpiritAudioEngine {
   }
 
   private startAmbientLoop(): void {
-    if (!this.ctx || !this.musicGain || this.bgmRunning) return;
+    if (!this.ctx || !this.musicGain || this.bgmRunning || !this.appInFocus || this.pausedByFocus) {
+      return;
+    }
     this.bgmRunning = true;
 
     this.loadBgmBuffer().then((buffer) => {
-      // Re-check state in case user muted while track was decoding
+      // Re-check state in case user muted or unfocused while track was decoding
       if (!this.bgmRunning || !this.musicEnabled || !this.ctx || !this.musicGain) return;
+      if (!this.appInFocus || this.pausedByFocus) {
+        this.bgmRunning = false;
+        return;
+      }
 
       if (!buffer) {
         this.startFallbackAudioElement();
@@ -267,7 +428,7 @@ class SpiritAudioEngine {
   /** Crisp hollow wooden / bone clack when tapping a free tile */
   public playTileTap(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
     const osc = this.ctx.createOscillator();
@@ -303,7 +464,7 @@ class SpiritAudioEngine {
   /** Dull thud when tapping a locked or bound tile */
   public playBlockedTap(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
     const osc = this.ctx.createOscillator();
@@ -323,7 +484,7 @@ class SpiritAudioEngine {
 
   /** Soft wooden settle when a flying tile snaps into the altar tray */
   public playTrayLand(): void {
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
@@ -344,7 +505,7 @@ class SpiritAudioEngine {
   /** Pitch-escalating ghostly temple bell/chime + combo chord flourish on 3-match */
   public playMatchCombo(comboLevel: number): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const idx = Math.min(Math.max(0, comboLevel - 1), COMBO_SCALE.length - 1);
     const freq = COMBO_SCALE[idx];
@@ -430,7 +591,7 @@ class SpiritAudioEngine {
   /** Spine-tingling Thai Horror Jumpscare Screech + Chest-Thumping Sub Impact */
   public playJumpscare(intensity: 'medium' | 'high' = 'high'): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const vol = intensity === 'high' ? 1.0 : 0.72;
 
@@ -504,7 +665,7 @@ class SpiritAudioEngine {
   /** Eerie spectral whisper breath when Krasue roams or Phi Ta Khon swaps tiles */
   public playSpiritWhisper(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
     const buf = this.createNoiseBuffer(0.55, false);
@@ -548,7 +709,7 @@ class SpiritAudioEngine {
   /** Sharp mirror-shatter burst when tapping a Cursed Mirror Mirage tile */
   public playMirageShatter(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
     [1950, 2480, 3120, 3980].forEach((freq, i) => {
@@ -588,7 +749,7 @@ class SpiritAudioEngine {
   /** Sacred water splash + singing bowl chime on Lotus / Yant Holy Seal wave */
   public playHolyBlessing(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
     [587.33, 880.0, 1174.66, 1760.0].forEach((freq, i) => {
@@ -611,7 +772,7 @@ class SpiritAudioEngine {
   /** Molten gold fanfare when entering Combo Overdrive Fever (x5+) */
   public playFeverStart(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
     [440, 587.33, 659.25, 880, 1174.66].forEach((freq, i) => {
@@ -634,7 +795,7 @@ class SpiritAudioEngine {
   /** Tactile talisman pocket store & recall */
   public playPocketStore(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
@@ -651,7 +812,7 @@ class SpiritAudioEngine {
 
   public playPocketRecall(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
@@ -668,7 +829,7 @@ class SpiritAudioEngine {
 
   /** Deep rhythmic horror lub-dub heartbeat during danger tray or final seconds */
   public playHeartbeatPulse(urgent: boolean = false): void {
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     const vol = urgent ? 0.34 : 0.22;
 
@@ -695,7 +856,7 @@ class SpiritAudioEngine {
   /** Ascending golden star chime on Victory modal & chest claims */
   public playStarChime(starIndex: number): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const freqs = [587.33, 783.99, 1046.5];
     const freq = freqs[Math.min(2, Math.max(0, starIndex - 1))];
@@ -714,7 +875,7 @@ class SpiritAudioEngine {
 
   public playChestClaim(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
       if (!this.ctx || !this.sfxGain) return;
@@ -736,7 +897,7 @@ class SpiritAudioEngine {
   /** Crystalline snap when a Sai Sin sacred thread releases */
   public playSaiSinBreak(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
@@ -753,7 +914,7 @@ class SpiritAudioEngine {
 
   /** Airy mist shimmer when a shadowed tile is unveiled */
   public playShadowReveal(): void {
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
@@ -771,7 +932,7 @@ class SpiritAudioEngine {
 
   /** Crisp ritual clock tick in final 10 seconds */
   public playTimerTick(secondsLeft: number): void {
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const isFinalThree = secondsLeft <= 3;
 
@@ -797,7 +958,7 @@ class SpiritAudioEngine {
 
   /** Eerie ritual bell alert when entering low-time warning zone */
   public playTimerWarning(): void {
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     [392.0, 415.3].forEach((freq, i) => {
       if (!this.ctx || !this.sfxGain) return;
@@ -819,7 +980,7 @@ class SpiritAudioEngine {
   /** Power-up SFX */
   public playPowerUp(kind: 'rewind' | 'shuffle' | 'thirdEye'): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
     if (kind === 'rewind') {
@@ -876,7 +1037,7 @@ class SpiritAudioEngine {
   /** Victory eerie golden temple chime arpeggio (extra grand on Boss clears) */
   public playVictory(isBoss: boolean = false): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const notes = isBoss
       ? [293.66, 440, 523.25, 659.25, 880, 1046.5]
@@ -916,7 +1077,7 @@ class SpiritAudioEngine {
   /** Dramatic ominous temple gong & spectral rise on entering a Boss stage */
   public playBossIntro(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
     const sub = this.ctx.createOscillator();
@@ -960,7 +1121,7 @@ class SpiritAudioEngine {
   /** Uplifting golden crystal chime when matching 3 tiles restores time */
   public playTimeGain(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     [659.25, 880.0, 1174.66].forEach((freq, i) => {
       if (!this.ctx || !this.sfxGain) return;
@@ -982,7 +1143,7 @@ class SpiritAudioEngine {
   /** Crystalline frost barrier lock sound when fast combo freezes Boss timer reduction */
   public playBossFreeze(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
     [1318.5, 1760.0, 2093.0, 2637.0].forEach((freq, i) => {
@@ -1023,7 +1184,7 @@ class SpiritAudioEngine {
 
   /** Eerie rhythmic soul-siphon pulse when a Boss stage actively drains the timer */
   public playBossDrainPulse(drainMultiplier: number = 1.5): void {
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     const intensity = Math.min(1.25, Math.max(0.85, drainMultiplier / 1.45));
 
@@ -1069,7 +1230,7 @@ class SpiritAudioEngine {
   /** Heavy cursed slam when failing a Boss stage */
   public playBossPenalty(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     this.playJumpscare('high');
     const now = this.ctx.currentTime;
     [220.0, 164.81, 110.0, 73.42].forEach((freq, i) => {
@@ -1100,7 +1261,7 @@ class SpiritAudioEngine {
   /** Game Over deep temple gong toll + sudden scare sting */
   public playGameOver(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     this.playJumpscare('medium');
     const now = this.ctx.currentTime;
     [98.0, 146.83, 155.56].forEach((freq, i) => {
@@ -1130,7 +1291,7 @@ class SpiritAudioEngine {
   /** Timeout Game Over: midnight candle snuff + jumpscare shriek */
   public playTimeout(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     this.playJumpscare('high');
     const now = this.ctx.currentTime;
 
@@ -1162,7 +1323,7 @@ class SpiritAudioEngine {
   /** Warm soothing herbal/elixir chime when drinking a Potion or High Potion */
   public playHealPotion(isHigh: boolean = false): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     const freqs = isHigh
       ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
@@ -1188,7 +1349,7 @@ class SpiritAudioEngine {
   /** Crisp metallic coin clink when buying, listing, or claiming Spirit Market trades */
   public playMarketTrade(): void {
     this.unlock();
-    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     [1318.5, 1760.0, 2349.3].forEach((freq, i) => {
       if (!this.ctx || !this.sfxGain) return;

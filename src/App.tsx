@@ -253,6 +253,80 @@ export default function App() {
       !cloudSyncError
   );
 
+  const historyDepthRef = useRef<number>(0);
+  const suppressPopCountRef = useRef<number>(0);
+
+  // Sync mobile/browser hardware Back button with in-app navigation stack
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const existingState =
+      window.history.state && typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : {};
+    window.history.replaceState({ ...existingState, spiritNavDepth: 0 }, '');
+    historyDepthRef.current = 0;
+
+    const handlePopState = (event: PopStateEvent) => {
+      if (suppressPopCountRef.current > 0) {
+        suppressPopCountRef.current -= 1;
+        return;
+      }
+
+      const state = event.state as { spiritNavDepth?: unknown } | null;
+      const nextDepth =
+        typeof state?.spiritNavDepth === 'number' && Number.isFinite(state.spiritNavDepth)
+          ? Math.max(0, state.spiritNavDepth)
+          : 0;
+
+      const prevDepth = historyDepthRef.current;
+
+      // Prevent browser Forward navigation into stale history entries
+      if (nextDepth > prevDepth) {
+        suppressPopCountRef.current += 1;
+        window.history.go(prevDepth - nextDepth);
+        return;
+      }
+
+      historyDepthRef.current = nextDepth;
+
+      setNavStack((prev) => {
+        const current = prev[prev.length - 1] ?? 'MENU';
+        if (current === 'MENU') return prev;
+        if (prev.length > 1) return prev.slice(0, -1);
+        return ['MENU'];
+      });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const targetDepth = !isAuthenticatedAndSynced
+      ? 0
+      : screen === 'MENU'
+        ? 0
+        : Math.max(1, navStack.length - (navStack[0] === 'MENU' ? 1 : 0));
+
+    if (historyDepthRef.current < targetDepth) {
+      while (historyDepthRef.current < targetDepth) {
+        const nextDepth = historyDepthRef.current + 1;
+        window.history.pushState({ spiritNavDepth: nextDepth }, '');
+        historyDepthRef.current = nextDepth;
+      }
+    } else if (historyDepthRef.current > targetDepth) {
+      const delta = historyDepthRef.current - targetDepth;
+      suppressPopCountRef.current += 1;
+      historyDepthRef.current = targetDepth;
+      window.history.go(-delta);
+    }
+  }, [isAuthenticatedAndSynced, navStack, screen]);
+
   // === PWA Hooks ===
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const isOnline = useOnlineStatus();

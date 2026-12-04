@@ -679,28 +679,18 @@
   }
 }
 
-.animate-horror-breathe {
-  animation: horrorBreathe 22s ease-in-out infinite;
-}
-
 .animate-candle-ambience {
   animation: candleAmbience 5.4s ease-in-out infinite;
 }
 
-.animate-smoke-drift-slow {
-  animation: smokeDriftSlow 18s ease-in-out infinite;
-}
-
-.animate-smoke-drift-reverse {
-  animation: smokeDriftReverse 24s ease-in-out infinite;
-}
-
 .animate-ember-rise {
   animation: emberRise 12s linear infinite;
+  will-change: transform, opacity;
 }
 
 .animate-ghost-hover {
   animation: ghostHover 4.6s ease-in-out infinite;
+  will-change: transform;
 }
 
 .animate-you-died-slam {

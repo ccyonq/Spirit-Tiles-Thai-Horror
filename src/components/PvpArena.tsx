@@ -1,0 +1,1733 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
+import {
+  ChevronLeft,
+  Clock,
+  Coins,
+  Copy,
+  Check,
+  Flag,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Swords,
+  Trophy,
+  Users,
+  WifiOff,
+  Zap,
+} from 'lucide-react';
+import { audioEngine, triggerHaptic } from '../audio';
+import {
+  MAX_TRAY_SLOTS,
+  PVP_COMBO3_TIME_BONUS_MS,
+  PVP_INITIAL_TIME_SEC,
+  PVP_LOSE_COINS,
+  PVP_MATCH_TIME_BONUS_MS,
+  PVP_MAX_TIME_SEC,
+  PVP_WIN_COINS,
+  findTrayMatchIndices,
+  generatePvpBoard,
+  getSortedTrayInsertIndex,
+  shuffleBoardTiles,
+  spawnIncomingPvpTiles,
+  type BoardTile,
+  type GeneratedLevel,
+  type TrayTile,
+} from '../game';
+import { i18n, type Lang } from '../i18n';
+import {
+  cancelWaitingPvpMatch,
+  createPrivatePvpRoom,
+  findOrCreateQuickPvpMatch,
+  finishPvpMatch,
+  joinPrivatePvpRoom,
+  sanitizeRoomCodeInput,
+  sendPvpTileAttack,
+  sendWaitingHeartbeat,
+  subscribeToIncomingPvpAttacks,
+  subscribeToPvpMatch,
+  syncPvpLiveState,
+  tryReconcileSimultaneousQuickMatch,
+  type PvpAttackEvent,
+  type PvpMatchDoc,
+  type PvpRole,
+} from '../pvpFirebase';
+import { ItemIcon, TILE_ACCENT_COLORS, TileIcon, type GhostBadge, type TileType } from '../tileArt';
+import { GameBoard } from './GameBoard';
+import { MatchFxOverlay, type MatchFxHandle } from './MatchFxOverlay';
+
+interface PvpArenaProps {
+  lang: Lang;
+  currentUser: User;
+  displayName: string;
+  avatarBadge: GhostBadge;
+  isOnline: boolean;
+  onExit: () => void;
+  onRewardCoins: (coins: number, won: boolean) => void;
+}
+
+type PvpPhase = 'LOBBY' | 'WAITING' | 'COUNTDOWN' | 'PLAYING' | 'RESULT';
+
+const COMBO_WINDOW_MS = 4000;
+const COUNTDOWN_TOTAL_MS = 3000;
+const OPPONENT_DISCONNECT_TIMEOUT_MS = 22_000;
+const EMPTY_ID_SET = new Set<string>();
+
+function formatPvpClock(ms: number): string {
+  const clamped = Math.max(0, ms);
+  if (clamped < 10_000) {
+    return `${(clamped / 1000).toFixed(1)}s`;
+  }
+  const sec = Math.ceil(clamped / 1000);
+  return `${sec}s`;
+}
+
+function formatQueueElapsed(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export const PvpArena: React.FC<PvpArenaProps> = ({
+  lang,
+  currentUser,
+  displayName,
+  avatarBadge,
+  isOnline,
+  onExit,
+  onRewardCoins,
+}) => {
+  const t = i18n[lang];
+
+  // === Matchmaking & Remote State ===
+  const [phase, setPhase] = useState<PvpPhase>('LOBBY');
+  const [matchId, setMatchId] = useState<string | null>(null);
+  const [role, setRole] = useState<PvpRole>('host');
+  const [matchDoc, setMatchDoc] = useState<PvpMatchDoc | null>(null);
+  const [roomCodeInput, setRoomCodeInput] = useState('');
+  const [lobbyBusy, setLobbyBusy] = useState(false);
+  const [lobbyError, setLobbyError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [queueElapsedSec, setQueueElapsedSec] = useState(0);
+  const [countdownNum, setCountdownNum] = useState(3);
+  const [confirmSurrender, setConfirmSurrender] = useState(false);
+
+  // === Active Duel Local Gameplay State ===
+  const [levelData, setLevelData] = useState<GeneratedLevel>(() => generatePvpBoard('init_preview'));
+  const [boardTiles, setBoardTiles] = useState<BoardTile[]>([]);
+  const [tray, setTray] = useState<TrayTile[]>([]);
+  const [pocketTile, setPocketTile] = useState<TrayTile | null>(null);
+  const [matchingIndices, setMatchingIndices] = useState<number[]>([]);
+  const [isResolvingMatch, setIsResolvingMatch] = useState(false);
+  const [shuffleLeft, setShuffleLeft] = useState(1);
+  const [isSwirling, setIsSwirling] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
+  const [isEnteringBoard, setIsEnteringBoard] = useState(false);
+  const [incomingFlashIds, setIncomingFlashIds] = useState<Set<string>>(EMPTY_ID_SET);
+  const [combo, setCombo] = useState(0);
+  const [mySentCount, setMySentCount] = useState(0);
+  const [myReceivedCount, setMyReceivedCount] = useState(0);
+  const [displayTimeMs, setDisplayTimeMs] = useState(PVP_INITIAL_TIME_SEC * 1000);
+  const [bannerText, setBannerText] = useState<{ text: string; tone: 'attack' | 'incoming' | 'info' } | null>(
+    null
+  );
+  const [rewardClaimedForMatch, setRewardClaimedForMatch] = useState<string | null>(null);
+
+  // === Refs for zero-lag loop & async callbacks ===
+  const phaseRef = useRef<PvpPhase>('LOBBY');
+  phaseRef.current = phase;
+  const matchIdRef = useRef<string | null>(null);
+  matchIdRef.current = matchId;
+  const roleRef = useRef<PvpRole>('host');
+  roleRef.current = role;
+  const matchDocRef = useRef<PvpMatchDoc | null>(null);
+  matchDocRef.current = matchDoc;
+
+  const boardTilesRef = useRef<BoardTile[]>([]);
+  boardTilesRef.current = boardTiles;
+  const trayRef = useRef<TrayTile[]>([]);
+  trayRef.current = tray;
+  const pocketRef = useRef<TrayTile | null>(null);
+  pocketRef.current = pocketTile;
+  const isResolvingRef = useRef(false);
+  isResolvingRef.current = isResolvingMatch;
+  const timeMsRef = useRef(PVP_INITIAL_TIME_SEC * 1000);
+  const comboRef = useRef(0);
+  const lastMatchAtRef = useRef(0);
+  const sentCountRef = useRef(0);
+  const lastSyncAtRef = useRef(0);
+  const duelStartedAtRef = useRef(0);
+  const finishedSentRef = useRef(false);
+  const initializedSeedRef = useRef<string | null>(null);
+  const processedAttackIdsRef = useRef<Set<string>>(new Set());
+  const pendingTimersRef = useRef<number[]>([]);
+  const bannerTimerRef = useRef<number | null>(null);
+
+  // DOM measurement & imperative FX refs
+  const boardStageRef = useRef<HTMLDivElement | null>(null);
+  const tileDomRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const traySlotRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const timerBarFillRef = useRef<HTMLDivElement | null>(null);
+  const fxRef = useRef<MatchFxHandle | null>(null);
+  const [boardBounds, setBoardBounds] = useState({ width: 340, height: 340 });
+
+  const clearPendingTimers = useCallback(() => {
+    for (const id of pendingTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    pendingTimersRef.current = [];
+  }, []);
+
+  const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      pendingTimersRef.current = pendingTimersRef.current.filter((tId) => tId !== id);
+      fn();
+    }, ms);
+    pendingTimersRef.current.push(id);
+    return id;
+  }, []);
+
+  const showBanner = useCallback((text: string, tone: 'attack' | 'incoming' | 'info') => {
+    setBannerText({ text, tone });
+    if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
+    bannerTimerRef.current = window.setTimeout(() => {
+      setBannerText(null);
+      bannerTimerRef.current = null;
+    }, 2000);
+  }, []);
+
+  // Measure board container responsively
+  useEffect(() => {
+    const el = boardStageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 40 && rect.height > 40) {
+        setBoardBounds({ width: rect.width, height: rect.height });
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [phase]);
+
+  // Cleanup waiting room if component unmounts while waiting
+  useEffect(() => {
+    return () => {
+      clearPendingTimers();
+      if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
+      if (phaseRef.current === 'WAITING' && matchIdRef.current && roleRef.current === 'host') {
+        void cancelWaitingPvpMatch(matchIdRef.current);
+      }
+    };
+  }, [clearPendingTimers]);
+
+  // Initialize deterministic board from shared match seed when duel begins
+  const initializeDuelFromMatch = useCallback(
+    (docData: PvpMatchDoc) => {
+      clearPendingTimers();
+      fxRef.current?.clearAll();
+      const generated = generatePvpBoard(docData.seed);
+      setLevelData(generated);
+      setBoardTiles(generated.tiles);
+      boardTilesRef.current = generated.tiles;
+      setTray([]);
+      trayRef.current = [];
+      setPocketTile(null);
+      pocketRef.current = null;
+      setMatchingIndices([]);
+      setIsResolvingMatch(false);
+      isResolvingRef.current = false;
+      setShuffleLeft(1);
+      setCombo(0);
+      comboRef.current = 0;
+      lastMatchAtRef.current = 0;
+      setMySentCount(0);
+      sentCountRef.current = 0;
+      setMyReceivedCount(0);
+      setIncomingFlashIds(EMPTY_ID_SET);
+      setConfirmSurrender(false);
+      setBannerText(null);
+      finishedSentRef.current = false;
+      processedAttackIdsRef.current.clear();
+
+      const startMs = docData.durationSec * 1000;
+      timeMsRef.current = startMs;
+      setDisplayTimeMs(startMs);
+      if (timerBarFillRef.current) {
+        timerBarFillRef.current.style.transform = `scaleX(${Math.min(1, startMs / (PVP_MAX_TIME_SEC * 1000))})`;
+      }
+
+      setIsEnteringBoard(true);
+      scheduleTimeout(() => setIsEnteringBoard(false), 380);
+    },
+    [clearPendingTimers, scheduleTimeout]
+  );
+
+  // Helper to get opponent info from matchDoc
+  const opponentInfo = useMemo(() => {
+    if (!matchDoc) {
+      return {
+        uid: '',
+        name: '...',
+        badge: 'lantern' as GhostBadge,
+        tilesLeft: 36,
+        timeMs: PVP_INITIAL_TIME_SEC * 1000,
+        sentCount: 0,
+        combo: 0,
+        heartbeatMs: 0,
+      };
+    }
+    if (role === 'host') {
+      return {
+        uid: matchDoc.guestUid,
+        name: matchDoc.guestName || 'Rival',
+        badge: matchDoc.guestBadge,
+        tilesLeft: matchDoc.guestTilesLeft,
+        timeMs: matchDoc.guestTimeMs,
+        sentCount: matchDoc.guestSentCount,
+        combo: matchDoc.guestCombo,
+        heartbeatMs: matchDoc.guestHeartbeatMs,
+      };
+    }
+    return {
+      uid: matchDoc.hostUid,
+      name: matchDoc.hostName || 'Rival',
+      badge: matchDoc.hostBadge,
+      tilesLeft: matchDoc.hostTilesLeft,
+      timeMs: matchDoc.hostTimeMs,
+      sentCount: matchDoc.hostSentCount,
+      combo: matchDoc.hostCombo,
+      heartbeatMs: matchDoc.hostHeartbeatMs,
+    };
+  }, [matchDoc, role]);
+
+  const myTilesLeft = boardTiles.length + tray.length + (pocketTile ? 1 : 0);
+
+  // Throttled live telemetry sync to Firestore
+  const pushLiveState = useCallback((force = false) => {
+    const id = matchIdRef.current;
+    if (!id || phaseRef.current !== 'PLAYING') return;
+    const now = Date.now();
+    if (!force && now - lastSyncAtRef.current < 650) return;
+    lastSyncAtRef.current = now;
+
+    const totalLeft =
+      boardTilesRef.current.length + trayRef.current.length + (pocketRef.current ? 1 : 0);
+    void syncPvpLiveState(
+      id,
+      roleRef.current,
+      totalLeft,
+      Math.round(timeMsRef.current),
+      sentCountRef.current,
+      comboRef.current
+    );
+  }, []);
+
+  // Subscribe to match document whenever matchId is active
+  useEffect(() => {
+    if (!matchId) return;
+
+    const unsub = subscribeToPvpMatch(
+      matchId,
+      (docData) => {
+        if (!docData) {
+          if (phaseRef.current === 'WAITING') {
+            setPhase('LOBBY');
+            setMatchId(null);
+          }
+          return;
+        }
+        setMatchDoc(docData);
+
+        if (docData.status === 'cancelled' && phaseRef.current === 'WAITING') {
+          setPhase('LOBBY');
+          setMatchId(null);
+          return;
+        }
+
+        // Transition WAITING -> COUNTDOWN when opponent joins
+        if (docData.status === 'active' && initializedSeedRef.current !== docData.id) {
+          initializedSeedRef.current = docData.id;
+          initializeDuelFromMatch(docData);
+          setPhase('COUNTDOWN');
+          setCountdownNum(3);
+          audioEngine.playBossIntro();
+          triggerHaptic('unlock');
+        }
+
+        // Transition to RESULT when match finishes (either side)
+        if (docData.status === 'finished' && phaseRef.current !== 'RESULT') {
+          finishedSentRef.current = true;
+          setPhase('RESULT');
+          const didWin = docData.winnerUid === currentUser.uid;
+          if (didWin) {
+            audioEngine.playVictory(true);
+            triggerHaptic('match');
+          } else {
+            audioEngine.playGameOver();
+            triggerHaptic('danger');
+          }
+        }
+      },
+      () => {
+        setLobbyError(t.pvpSyncError);
+      }
+    );
+
+    return () => unsub();
+  }, [matchId, currentUser.uid, initializeDuelFromMatch, t.pvpSyncError]);
+
+  // Grant Spirit Coin reward once per finished match
+  useEffect(() => {
+    if (phase !== 'RESULT' || !matchDoc || matchDoc.status !== 'finished') return;
+    if (rewardClaimedForMatch === matchDoc.id) return;
+    setRewardClaimedForMatch(matchDoc.id);
+    const won = matchDoc.winnerUid === currentUser.uid;
+    onRewardCoins(won ? PVP_WIN_COINS : PVP_LOSE_COINS, won);
+  }, [phase, matchDoc, rewardClaimedForMatch, currentUser.uid, onRewardCoins]);
+
+  // Waiting queue timer, heartbeat, and simultaneous quick-match reconciler
+  useEffect(() => {
+    if (phase !== 'WAITING' || !matchId) return;
+
+    setQueueElapsedSec(0);
+    const secTimer = window.setInterval(() => {
+      setQueueElapsedSec((s) => s + 1);
+    }, 1000);
+
+    const hbTimer = window.setInterval(() => {
+      if (roleRef.current === 'host') {
+        void sendWaitingHeartbeat(matchId);
+      }
+    }, 10_000);
+
+    const reconcileTimer = window.setInterval(() => {
+      const m = matchDocRef.current;
+      if (roleRef.current === 'host' && (!m || m.mode === 'quick')) {
+        void tryReconcileSimultaneousQuickMatch(
+          currentUser,
+          displayName,
+          avatarBadge,
+          matchId
+        ).then((joined) => {
+          if (joined && phaseRef.current === 'WAITING') {
+            setRole(joined.role);
+            setMatchId(joined.matchId);
+          }
+        });
+      }
+    }, 3500);
+
+    return () => {
+      window.clearInterval(secTimer);
+      window.clearInterval(hbTimer);
+      window.clearInterval(reconcileTimer);
+    };
+  }, [phase, matchId, currentUser, displayName, avatarBadge]);
+
+  // 3-2-1 Duel Countdown
+  useEffect(() => {
+    if (phase !== 'COUNTDOWN') return;
+    const startAt = performance.now();
+    setCountdownNum(3);
+
+    const tick = window.setInterval(() => {
+      const elapsed = performance.now() - startAt;
+      const remaining = COUNTDOWN_TOTAL_MS - elapsed;
+      if (remaining <= 0) {
+        window.clearInterval(tick);
+        duelStartedAtRef.current = Date.now();
+        setPhase('PLAYING');
+        audioEngine.playFeverStart();
+        triggerHaptic('match');
+        return;
+      }
+      const nextNum = Math.ceil(remaining / 1000);
+      setCountdownNum((prev) => {
+        if (prev !== nextNum) {
+          audioEngine.playTimerTick(nextNum);
+        }
+        return nextNum;
+      });
+    }, 100);
+
+    return () => window.clearInterval(tick);
+  }, [phase]);
+
+  // Subscribe to incoming 3-tile attacks during active duel
+  useEffect(() => {
+    if (!matchId || (phase !== 'PLAYING' && phase !== 'COUNTDOWN')) return;
+
+    const unsub = subscribeToIncomingPvpAttacks(matchId, currentUser.uid, (attacks: PvpAttackEvent[]) => {
+      if (phaseRef.current !== 'PLAYING') return;
+      const fresh = attacks.filter((a) => !processedAttackIdsRef.current.has(a.id));
+      if (fresh.length === 0) return;
+
+      let nextBoard = boardTilesRef.current;
+      const allSpawnedIds: string[] = [];
+      let lastTileType: TileType = fresh[fresh.length - 1].tileType;
+
+      for (const atk of fresh) {
+        processedAttackIdsRef.current.add(atk.id);
+        lastTileType = atk.tileType;
+        const result = spawnIncomingPvpTiles(
+          nextBoard,
+          atk.tileType,
+          atk.id,
+          levelData.gridCols,
+          levelData.gridRows
+        );
+        nextBoard = result.tiles;
+        allSpawnedIds.push(...result.spawnedIds);
+      }
+
+      boardTilesRef.current = nextBoard;
+      setBoardTiles(nextBoard);
+      setMyReceivedCount((c) => c + fresh.length * 3);
+
+      // Dramatic incoming attack feedback
+      audioEngine.playSpiritWhisper();
+      triggerHaptic('danger');
+      setIsShaking(true);
+      scheduleTimeout(() => setIsShaking(false), 260);
+      setIncomingFlashIds(new Set(allSpawnedIds));
+      scheduleTimeout(() => setIncomingFlashIds(EMPTY_ID_SET), 750);
+
+      const totalDropped = fresh.length * 3;
+      const tileName = t.tiles[lastTileType];
+      showBanner(
+        t.pvpIncomingBanner
+          .replace('{count}', String(totalDropped))
+          .replace('{tile}', tileName),
+        'incoming'
+      );
+
+      pushLiveState(true);
+    });
+
+    return () => unsub();
+  }, [
+    matchId,
+    phase,
+    currentUser.uid,
+    levelData.gridCols,
+    levelData.gridRows,
+    scheduleTimeout,
+    showBanner,
+    pushLiveState,
+    t.pvpIncomingBanner,
+    t.tiles,
+  ]);
+
+  // End duel helper (atomic finish)
+  const triggerDuelEnd = useCallback(
+    (winnerUid: string, winReason: 'cleared' | 'timer' | 'tray_full' | 'forfeit') => {
+      if (finishedSentRef.current || !matchIdRef.current) return;
+      finishedSentRef.current = true;
+      const totalLeft =
+        boardTilesRef.current.length + trayRef.current.length + (pocketRef.current ? 1 : 0);
+      void finishPvpMatch(
+        matchIdRef.current,
+        roleRef.current,
+        winnerUid,
+        winReason,
+        totalLeft,
+        Math.round(timeMsRef.current),
+        sentCountRef.current
+      );
+    },
+    []
+  );
+
+  // High-FPS personal survival countdown timer + periodic heartbeat/disconnect watchdog
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+
+    let lastTick = performance.now();
+    let lastDisplayedSec = Math.ceil(timeMsRef.current / 1000);
+    let lastDisplayedTenth = Math.ceil(timeMsRef.current / 100);
+    let lastWarningBeepSec = 11;
+
+    const timer = window.setInterval(() => {
+      if (phaseRef.current !== 'PLAYING' || finishedSentRef.current) return;
+      const now = performance.now();
+      const dt = Math.min(250, now - lastTick);
+      lastTick = now;
+
+      // Reset combo if window expired
+      if (comboRef.current > 0 && Date.now() - lastMatchAtRef.current > COMBO_WINDOW_MS) {
+        comboRef.current = 0;
+        setCombo(0);
+      }
+
+      const nextMs = Math.max(0, timeMsRef.current - dt);
+      timeMsRef.current = nextMs;
+
+      // Direct GPU scaleX update (zero React re-render per 80ms tick)
+      if (timerBarFillRef.current) {
+        const pct = Math.max(0, Math.min(1, nextMs / (PVP_MAX_TIME_SEC * 1000)));
+        timerBarFillRef.current.style.transform = `scaleX(${pct})`;
+      }
+
+      if (nextMs <= 10_000) {
+        const tenth = Math.ceil(nextMs / 100);
+        if (tenth !== lastDisplayedTenth) {
+          lastDisplayedTenth = tenth;
+          setDisplayTimeMs(nextMs);
+        }
+        const wholeSec = Math.ceil(nextMs / 1000);
+        if (wholeSec > 0 && wholeSec < lastWarningBeepSec) {
+          lastWarningBeepSec = wholeSec;
+          audioEngine.playTimerTick(wholeSec);
+        }
+      } else {
+        const wholeSec = Math.ceil(nextMs / 1000);
+        if (wholeSec !== lastDisplayedSec) {
+          lastDisplayedSec = wholeSec;
+          setDisplayTimeMs(nextMs);
+        }
+      }
+
+      // Personal survival timer ran out -> opponent survived longer and wins!
+      if (nextMs <= 0) {
+        setDisplayTimeMs(0);
+        const oppUid =
+          roleRef.current === 'host'
+            ? matchDocRef.current?.guestUid
+            : matchDocRef.current?.hostUid;
+        if (oppUid) {
+          triggerDuelEnd(oppUid, 'timer');
+        }
+      }
+    }, 80);
+
+    // Sync live state & check opponent disconnect every 2.5s
+    const syncTimer = window.setInterval(() => {
+      if (phaseRef.current !== 'PLAYING' || finishedSentRef.current) return;
+      pushLiveState(true);
+
+      const docData = matchDocRef.current;
+      if (docData && Date.now() - duelStartedAtRef.current > 10_000) {
+        const oppHb = roleRef.current === 'host' ? docData.guestHeartbeatMs : docData.hostHeartbeatMs;
+        if (oppHb > 0 && Date.now() - oppHb > OPPONENT_DISCONNECT_TIMEOUT_MS) {
+          triggerDuelEnd(currentUser.uid, 'forfeit');
+        }
+      }
+    }, 2500);
+
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(syncTimer);
+    };
+  }, [phase, currentUser.uid, pushLiveState, triggerDuelEnd]);
+
+  // === Match-3 Resolution + Send 3 Tiles to Opponent + Win/Loss Check ===
+  useEffect(() => {
+    if (phase !== 'PLAYING' || isResolvingMatch || finishedSentRef.current) return;
+
+    const match = findTrayMatchIndices(tray);
+    if (match) {
+      setIsResolvingMatch(true);
+      isResolvingRef.current = true;
+      setMatchingIndices(match.indices);
+
+      const now = Date.now();
+      const nextCombo =
+        lastMatchAtRef.current > 0 && now - lastMatchAtRef.current <= COMBO_WINDOW_MS
+          ? comboRef.current + 1
+          : 1;
+      comboRef.current = nextCombo;
+      lastMatchAtRef.current = now;
+      setCombo(nextCombo);
+
+      audioEngine.playMatchCombo(nextCombo);
+      triggerHaptic('match');
+
+      // Burst FX at middle matched tray slot
+      const midIdx = match.indices[1];
+      const slotEl = traySlotRefs.current[midIdx];
+      if (slotEl) {
+        const rect = slotEl.getBoundingClientRect();
+        fxRef.current?.spawnMatchBurst(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+          match.type,
+          nextCombo,
+          nextCombo >= 2 ? `x${nextCombo}` : ''
+        );
+      }
+
+      // Grant personal survival time bonus (+2.5s per match, +2s bonus on x3 combos)
+      const bonusMs =
+        PVP_MATCH_TIME_BONUS_MS + (nextCombo % 3 === 0 ? PVP_COMBO3_TIME_BONUS_MS : 0);
+      const nextTimeMs = Math.min(PVP_MAX_TIME_SEC * 1000, timeMsRef.current + bonusMs);
+      timeMsRef.current = nextTimeMs;
+      setDisplayTimeMs(nextTimeMs);
+      if (timerBarFillRef.current) {
+        timerBarFillRef.current.style.transform = `scaleX(${Math.min(
+          1,
+          nextTimeMs / (PVP_MAX_TIME_SEC * 1000)
+        )})`;
+      }
+
+      // Launch 3 matched tiles to opponent's board!
+      sentCountRef.current += 3;
+      setMySentCount(sentCountRef.current);
+
+      const mId = matchIdRef.current;
+      const oppUid =
+        roleRef.current === 'host'
+          ? matchDocRef.current?.guestUid
+          : matchDocRef.current?.hostUid;
+      if (mId && oppUid) {
+        void sendPvpTileAttack(mId, currentUser.uid, oppUid, match.type, nextCombo);
+      }
+
+      const bonusSecText = (bonusMs / 1000).toFixed(1).replace(/\.0$/, '');
+      showBanner(
+        t.pvpSentBanner
+          .replace('{tile}', t.tiles[match.type])
+          .replace('{sec}', bonusSecText),
+        'attack'
+      );
+
+      scheduleTimeout(() => {
+        const idxSet = new Set(match.indices);
+        const remainingTray = trayRef.current.filter((_, idx) => !idxSet.has(idx));
+        trayRef.current = remainingTray;
+        setTray(remainingTray);
+        setMatchingIndices([]);
+        setIsResolvingMatch(false);
+        isResolvingRef.current = false;
+
+        // Check immediate Board Clear Victory!
+        if (
+          boardTilesRef.current.length === 0 &&
+          remainingTray.length === 0 &&
+          !pocketRef.current
+        ) {
+          triggerDuelEnd(currentUser.uid, 'cleared');
+        } else {
+          pushLiveState(true);
+        }
+      }, 210);
+      return;
+    }
+
+    // Check Tray Full Loss (opponent survives longer!)
+    if (tray.length >= MAX_TRAY_SLOTS) {
+      const oppUid =
+        roleRef.current === 'host'
+          ? matchDocRef.current?.guestUid
+          : matchDocRef.current?.hostUid;
+      if (oppUid) {
+        triggerDuelEnd(oppUid, 'tray_full');
+      }
+    }
+  }, [
+    tray,
+    phase,
+    isResolvingMatch,
+    currentUser.uid,
+    scheduleTimeout,
+    showBanner,
+    pushLiveState,
+    triggerDuelEnd,
+    t.pvpSentBanner,
+    t.tiles,
+  ]);
+
+  // Compute sorted board tiles + cover detection (same fast O(n^2/2) pass as GameBoard)
+  const renderedBoardTiles = useMemo(() => {
+    const sorted = [...boardTiles].sort((a, b) => {
+      if (a.layer !== b.layer) return a.layer - b.layer;
+      if (a.row !== b.row) return a.row - b.row;
+      return a.col - b.col;
+    });
+    const len = sorted.length;
+    const result = new Array<{ tile: BoardTile; covered: boolean; playable: boolean }>(len);
+    for (let i = 0; i < len; i++) {
+      const tile = sorted[i];
+      let covered = false;
+      for (let j = i + 1; j < len; j++) {
+        const other = sorted[j];
+        if (
+          other.layer > tile.layer &&
+          Math.abs(tile.col - other.col) < 2 &&
+          Math.abs(tile.row - other.row) < 2
+        ) {
+          covered = true;
+          break;
+        }
+      }
+      result[i] = { tile, covered, playable: !covered && !tile.bound };
+    }
+    return result;
+  }, [boardTiles]);
+
+  // Board geometry
+  const { unitSize, tilePx, boardWidthPx, boardHeightPx } = useMemo(() => {
+    const availW = Math.max(220, boardBounds.width - 12);
+    const availH = Math.max(220, boardBounds.height - 12);
+    const u = Math.max(
+      18,
+      Math.min(34, Math.floor(Math.min(availW / levelData.gridCols, availH / levelData.gridRows)))
+    );
+    return {
+      unitSize: u,
+      tilePx: u * 2,
+      boardWidthPx: levelData.gridCols * u,
+      boardHeightPx: levelData.gridRows * u,
+    };
+  }, [boardBounds.width, boardBounds.height, levelData.gridCols, levelData.gridRows]);
+
+  // Referentially stable tap handler for memoized GameBoard
+  const handleTapTileId = useCallback(
+    (tileId: string) => {
+      if (phaseRef.current !== 'PLAYING' || isResolvingRef.current || finishedSentRef.current) return;
+      const curBoard = boardTilesRef.current;
+      const curTray = trayRef.current;
+      if (curTray.length >= MAX_TRAY_SLOTS) return;
+
+      const tile = curBoard.find((b) => b.id === tileId);
+      if (!tile) return;
+
+      // Verify tile is uncovered
+      for (let i = 0; i < curBoard.length; i++) {
+        const other = curBoard[i];
+        if (
+          other.layer > tile.layer &&
+          Math.abs(tile.col - other.col) < 2 &&
+          Math.abs(tile.row - other.row) < 2
+        ) {
+          audioEngine.playBlockedTap();
+          return;
+        }
+      }
+
+      audioEngine.playTileTap();
+      triggerHaptic('tap');
+
+      const insertIdx = getSortedTrayInsertIndex(curTray, tile.type);
+      const fromEl = tileDomRefs.current.get(tile.id);
+      const toEl = traySlotRefs.current[Math.min(insertIdx, MAX_TRAY_SLOTS - 1)];
+
+      if (fromEl && toEl) {
+        const fromRect = fromEl.getBoundingClientRect();
+        const toRect = toEl.getBoundingClientRect();
+        const targetX = toRect.left + (toRect.width - fromRect.width) / 2;
+        const targetY = toRect.top + (toRect.height - fromRect.height) / 2;
+        fxRef.current?.spawnFlyingTile(
+          {
+            id: `pvp_fly_${tile.id}_${Date.now()}`,
+            type: tile.type,
+            startX: fromRect.left,
+            startY: fromRect.top,
+            width: fromRect.width,
+            height: fromRect.height,
+            dx: targetX - fromRect.left,
+            dy: targetY - fromRect.top,
+            scaleEnd: Math.max(0.55, Math.min(1, toRect.width / Math.max(1, fromRect.width))),
+          },
+          200
+        );
+      }
+
+      const nextBoard = curBoard.filter((b) => b.id !== tile.id);
+      const nextTray = [...curTray];
+      nextTray.splice(insertIdx, 0, {
+        id: tile.id,
+        type: tile.type,
+        originTile: tile,
+      });
+
+      boardTilesRef.current = nextBoard;
+      trayRef.current = nextTray;
+      setBoardTiles(nextBoard);
+      setTray(nextTray);
+      pushLiveState(false);
+    },
+    [pushLiveState]
+  );
+
+  // Fair PvP built-in Spirit Pocket (hold 1 tile from tray, tap to recall)
+  const handlePocketTap = useCallback(() => {
+    if (phaseRef.current !== 'PLAYING' || isResolvingRef.current || finishedSentRef.current) return;
+    if (pocketRef.current) {
+      if (trayRef.current.length >= MAX_TRAY_SLOTS) {
+        audioEngine.playBlockedTap();
+        return;
+      }
+      const recalled = pocketRef.current;
+      const insertIdx = getSortedTrayInsertIndex(trayRef.current, recalled.type);
+      const nextTray = [...trayRef.current];
+      nextTray.splice(insertIdx, 0, recalled);
+      pocketRef.current = null;
+      trayRef.current = nextTray;
+      setPocketTile(null);
+      setTray(nextTray);
+      audioEngine.playPocketRecall();
+      triggerHaptic('tap');
+    } else if (trayRef.current.length > 0) {
+      const nextTray = [...trayRef.current];
+      const stored = nextTray.pop()!;
+      pocketRef.current = stored;
+      trayRef.current = nextTray;
+      setPocketTile(stored);
+      setTray(nextTray);
+      audioEngine.playPocketStore();
+      triggerHaptic('tap');
+    }
+  }, []);
+
+  // Fair PvP built-in 1x Spirit Wind (Shuffle)
+  const handlePvpShuffle = useCallback(() => {
+    if (
+      phaseRef.current !== 'PLAYING' ||
+      isResolvingRef.current ||
+      finishedSentRef.current ||
+      shuffleLeft <= 0 ||
+      boardTilesRef.current.length < 2
+    ) {
+      return;
+    }
+    setShuffleLeft((n) => Math.max(0, n - 1));
+    audioEngine.playPowerUp('shuffle');
+    triggerHaptic('unlock');
+    setIsSwirling(true);
+    const shuffled = shuffleBoardTiles(boardTilesRef.current);
+    boardTilesRef.current = shuffled;
+    setBoardTiles(shuffled);
+    scheduleTimeout(() => setIsSwirling(false), 380);
+  }, [shuffleLeft, scheduleTimeout]);
+
+  // === Lobby Actions ===
+  const handleQuickMatch = useCallback(async () => {
+    if (!isOnline) {
+      setLobbyError(t.pvpOffline);
+      return;
+    }
+    audioEngine.unlock();
+    setLobbyError(null);
+    setLobbyBusy(true);
+    initializedSeedRef.current = null;
+    setRewardClaimedForMatch(null);
+    try {
+      const res = await findOrCreateQuickPvpMatch(currentUser, displayName, avatarBadge);
+      setRole(res.role);
+      setMatchId(res.matchId);
+      setPhase('WAITING');
+    } catch {
+      setLobbyError(t.pvpMatchmakeError);
+    } finally {
+      setLobbyBusy(false);
+    }
+  }, [isOnline, currentUser, displayName, avatarBadge, t.pvpOffline, t.pvpMatchmakeError]);
+
+  const handleCreatePrivateRoom = useCallback(async () => {
+    if (!isOnline) {
+      setLobbyError(t.pvpOffline);
+      return;
+    }
+    audioEngine.unlock();
+    setLobbyError(null);
+    setLobbyBusy(true);
+    initializedSeedRef.current = null;
+    setRewardClaimedForMatch(null);
+    try {
+      const res = await createPrivatePvpRoom(currentUser, displayName, avatarBadge);
+      setRole(res.role);
+      setMatchId(res.matchId);
+      setPhase('WAITING');
+    } catch {
+      setLobbyError(t.pvpMatchmakeError);
+    } finally {
+      setLobbyBusy(false);
+    }
+  }, [isOnline, currentUser, displayName, avatarBadge, t.pvpOffline, t.pvpMatchmakeError]);
+
+  const handleJoinPrivateRoom = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!isOnline) {
+        setLobbyError(t.pvpOffline);
+        return;
+      }
+      const clean = sanitizeRoomCodeInput(roomCodeInput);
+      if (clean.length < 4) {
+        setLobbyError(t.pvpInvalidCode);
+        return;
+      }
+      audioEngine.unlock();
+      setLobbyError(null);
+      setLobbyBusy(true);
+      initializedSeedRef.current = null;
+      setRewardClaimedForMatch(null);
+      try {
+        const res = await joinPrivatePvpRoom(currentUser, displayName, avatarBadge, clean);
+        setRole(res.role);
+        setMatchId(res.matchId);
+        setPhase('WAITING');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg === 'ROOM_NOT_FOUND') setLobbyError(t.pvpRoomNotFound);
+        else if (msg === 'ROOM_FULL') setLobbyError(t.pvpRoomFull);
+        else if (msg === 'CANNOT_JOIN_SELF') setLobbyError(t.pvpCannotJoinSelf);
+        else setLobbyError(t.pvpMatchmakeError);
+      } finally {
+        setLobbyBusy(false);
+      }
+    },
+    [
+      isOnline,
+      roomCodeInput,
+      currentUser,
+      displayName,
+      avatarBadge,
+      t.pvpOffline,
+      t.pvpInvalidCode,
+      t.pvpRoomNotFound,
+      t.pvpRoomFull,
+      t.pvpCannotJoinSelf,
+      t.pvpMatchmakeError,
+    ]
+  );
+
+  const handleCancelSearch = useCallback(async () => {
+    const curId = matchIdRef.current;
+    setPhase('LOBBY');
+    setMatchId(null);
+    setMatchDoc(null);
+    initializedSeedRef.current = null;
+    if (curId && roleRef.current === 'host') {
+      await cancelWaitingPvpMatch(curId);
+    }
+  }, []);
+
+  const handleCopyRoomCode = useCallback(() => {
+    if (!matchDoc?.roomCode) return;
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(matchDoc.roomCode);
+    }
+    setCopiedCode(true);
+    scheduleTimeout(() => setCopiedCode(false), 1800);
+  }, [matchDoc?.roomCode, scheduleTimeout]);
+
+  const handleSurrender = useCallback(() => {
+    setConfirmSurrender(false);
+    const oppUid =
+      roleRef.current === 'host'
+        ? matchDocRef.current?.guestUid
+        : matchDocRef.current?.hostUid;
+    if (oppUid) {
+      triggerDuelEnd(oppUid, 'forfeit');
+    } else {
+      setPhase('LOBBY');
+      setMatchId(null);
+    }
+  }, [triggerDuelEnd]);
+
+  // === RENDER: LOBBY ===
+  if (phase === 'LOBBY') {
+    return (
+      <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
+        <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/96 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onExit}
+            className="min-w-[44px] min-h-[44px] -ml-1 rounded-2xl flex items-center justify-center text-purple-100 hover:text-amber-200 hover:bg-[#25173d] transition cursor-pointer shrink-0"
+            aria-label={t.menu}
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+
+          <div className="flex items-center gap-2 min-w-0">
+            <Swords className="w-4 h-4 text-rose-400 shrink-0" />
+            <h1 className="font-display text-lg font-bold text-amber-50 truncate">{t.pvpTitle}</h1>
+          </div>
+
+          <div className="min-w-[44px] flex justify-end">
+            <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 whitespace-nowrap">
+              0 ♥
+            </span>
+          </div>
+        </header>
+
+        <main className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3.5">
+          {!isOnline && (
+            <div className="p-3 rounded-2xl bg-rose-950/85 border border-rose-400/40 flex items-center gap-2.5 text-xs text-rose-200">
+              <WifiOff className="w-4 h-4 shrink-0" />
+              <span>{t.pvpOffline}</span>
+            </div>
+          )}
+
+          {/* Hero VS Showcase Card */}
+          <section className="p-4 rounded-2xl bg-[#1c122e]/95 border border-rose-300/30 border-b-[4px] border-b-[#0a0514] text-center space-y-3">
+            <div className="flex items-center justify-center gap-4">
+              <div className="flex flex-col items-center gap-1">
+                <div className="w-14 h-14 rounded-2xl bg-[#271842] border-2 border-amber-300/60 p-1 overflow-hidden">
+                  <TileIcon type={avatarBadge} className="w-full h-full rounded-xl" />
+                </div>
+                <span className="text-[11px] font-semibold text-amber-100 truncate max-w-[96px]">
+                  {displayName}
+                </span>
+              </div>
+
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-800 border border-rose-300/60 flex items-center justify-center shadow-[0_0_24px_rgba(244,63,94,0.45)]">
+                <span className="font-display text-sm font-extrabold text-amber-50">VS</span>
+              </div>
+
+              <div className="flex flex-col items-center gap-1">
+                <div className="w-14 h-14 rounded-2xl bg-[#271842] border-2 border-purple-300/35 flex items-center justify-center text-purple-300/75">
+                  <Users className="w-6 h-6" />
+                </div>
+                <span className="text-[11px] font-semibold text-purple-200/75">
+                  {t.pvpRivalLabel}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs text-purple-100/85 leading-relaxed">{t.pvpSubtitle}</p>
+
+            {/* Primary Auto-Matchmaking CTA */}
+            <button
+              type="button"
+              onClick={() => void handleQuickMatch()}
+              disabled={lobbyBusy || !isOnline}
+              className="w-full min-h-[54px] rounded-2xl bg-gradient-to-b from-[#f43f5e] via-[#be123c] to-[#881337] disabled:opacity-60 border border-rose-300/55 border-b-[5px] border-b-[#4c0519] text-amber-50 font-display font-bold text-base tracking-wide shadow-[0_10px_28px_rgba(190,18,60,0.42)] active:translate-y-0.5 transition cursor-pointer flex items-center justify-center gap-2"
+            >
+              {lobbyBusy ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Swords className="w-5 h-5 text-amber-200" />
+              )}
+              <span>{lobbyBusy ? t.pvpConnecting : t.pvpFindMatchBtn}</span>
+            </button>
+
+            <div className="flex items-center justify-center gap-3 text-[11px] text-amber-200/90 font-semibold">
+              <span className="inline-flex items-center gap-1">
+                <Coins className="w-3.5 h-3.5 text-amber-300" />
+                {t.pvpWinRewardLabel.replace('{coins}', String(PVP_WIN_COINS))}
+              </span>
+              <span className="text-purple-300/40">·</span>
+              <span>{t.pvpTimerTag.replace('{sec}', String(PVP_INITIAL_TIME_SEC))}</span>
+            </div>
+          </section>
+
+          {lobbyError && (
+            <div className="p-3 rounded-2xl bg-rose-950/90 border border-rose-400/50 text-xs font-medium text-rose-200 text-center">
+              {lobbyError}
+            </div>
+          )}
+
+          {/* Private Friend Room Card */}
+          <section className="p-4 rounded-2xl bg-[#1c122e]/95 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
+                <KeyRound className="w-4 h-4 text-fuchsia-300 shrink-0" />
+                <span>{t.pvpPrivateRoomTitle}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCreatePrivateRoom()}
+                disabled={lobbyBusy || !isOnline}
+                className="px-3 py-1.5 rounded-xl bg-purple-600/35 hover:bg-purple-600/55 border border-purple-300/40 text-xs font-bold text-purple-100 transition cursor-pointer disabled:opacity-50"
+              >
+                {t.pvpCreateRoomBtn}
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleJoinPrivateRoom(e)} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={roomCodeInput}
+                onChange={(e) => setRoomCodeInput(sanitizeRoomCodeInput(e.target.value))}
+                placeholder={t.pvpRoomCodePlaceholder}
+                maxLength={8}
+                className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl bg-[#120a20] border border-purple-300/25 text-sm font-mono font-bold tracking-widest text-amber-100 placeholder:text-purple-300/35 placeholder:tracking-normal placeholder:font-sans focus:outline-none focus:border-amber-300/65"
+              />
+              <button
+                type="submit"
+                disabled={lobbyBusy || !isOnline || roomCodeInput.length < 4}
+                className="min-h-[44px] px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-45 border border-amber-300/45 text-xs font-bold text-amber-200 transition cursor-pointer whitespace-nowrap"
+              >
+                {t.pvpJoinRoomBtn}
+              </button>
+            </form>
+          </section>
+
+          {/* How PvP Works Rules Card */}
+          <section className="p-4 rounded-2xl bg-[#1c122e]/95 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-2.5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-purple-200/80">
+              {t.pvpRulesTitle}
+            </h2>
+            <div className="space-y-2 text-xs text-purple-100/85 leading-relaxed">
+              <div className="flex items-start gap-2.5">
+                <Swords className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{t.pvpRule1}</span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <span>{t.pvpRule2}</span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <Clock className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+                <span>{t.pvpRule3}</span>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  // === RENDER: WAITING (MATCHMAKING QUEUE / PRIVATE ROOM) ===
+  if (phase === 'WAITING') {
+    const isPrivate = matchDoc?.mode === 'private' || Boolean(matchDoc?.roomCode);
+    return (
+      <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
+        <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/96 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => void handleCancelSearch()}
+            className="min-w-[44px] min-h-[44px] -ml-1 rounded-2xl flex items-center justify-center text-purple-100 hover:text-amber-200 hover:bg-[#25173d] transition cursor-pointer shrink-0"
+            aria-label={t.pvpCancelSearch}
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <Swords className="w-4 h-4 text-rose-400 shrink-0" />
+            <h1 className="font-display text-lg font-bold text-amber-50 truncate">
+              {isPrivate ? t.pvpPrivateRoomTitle : t.pvpSearchingTitle}
+            </h1>
+          </div>
+          <div className="min-w-[44px]" />
+        </header>
+
+        <main className="flex-1 min-h-0 px-5 py-6 flex flex-col items-center justify-center text-center space-y-6">
+          <div className="flex items-center justify-center gap-5">
+            <div className="flex flex-col items-center gap-2">
+              <div className="w-20 h-20 rounded-3xl bg-[#271842] border-2 border-amber-300/75 p-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.65)]">
+                <TileIcon type={avatarBadge} className="w-full h-full rounded-2xl" />
+              </div>
+              <span className="text-xs font-bold text-amber-100 truncate max-w-[110px]">
+                {displayName}
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center gap-1.5">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-800 border border-rose-300/60 flex items-center justify-center animate-pulse">
+                <Swords className="w-6 h-6 text-amber-100" />
+              </div>
+              <span className="font-mono text-xs font-bold text-purple-200 tabular-nums">
+                {formatQueueElapsed(queueElapsedSec)}
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center gap-2">
+              <div className="w-20 h-20 rounded-3xl bg-[#1b102d] border-2 border-dashed border-purple-300/45 flex items-center justify-center">
+                <Loader2 className="w-8 h-8 text-rose-300 animate-spin" />
+              </div>
+              <span className="text-xs font-semibold text-purple-200/70">
+                {t.pvpWaitingOpponent}
+              </span>
+            </div>
+          </div>
+
+          {isPrivate && matchDoc?.roomCode ? (
+            <div className="w-full max-w-[320px] p-4 rounded-2xl bg-[#1c122e]/95 border border-amber-300/45 border-b-[4px] border-b-[#0a0514] space-y-2.5">
+              <div className="text-xs font-semibold text-purple-200/80">
+                {t.pvpShareCodeHint}
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <span className="font-mono text-2xl font-extrabold tracking-[0.22em] text-amber-200">
+                  {matchDoc.roomCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyRoomCode}
+                  className="min-w-[40px] min-h-[40px] rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 flex items-center justify-center text-amber-200 transition cursor-pointer"
+                  aria-label="Copy room code"
+                >
+                  {copiedCode ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-purple-200/80 max-w-[290px] leading-relaxed">
+              {t.pvpSearchingDesc}
+            </p>
+          )}
+        </main>
+
+        <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95">
+          <button
+            type="button"
+            onClick={() => void handleCancelSearch()}
+            className="w-full min-h-[48px] rounded-2xl bg-[#1c122e] hover:bg-[#291a42] border border-purple-300/25 border-b-[4px] border-b-[#0a0514] text-sm font-bold text-purple-100 transition cursor-pointer"
+          >
+            {t.pvpCancelSearch}
+          </button>
+        </footer>
+      </div>
+    );
+  }
+
+  // === RENDER: RESULT (VICTORY / DEFEAT) ===
+  if (phase === 'RESULT' && matchDoc) {
+    const didWin = matchDoc.winnerUid === currentUser.uid;
+    const coinsEarned = didWin ? PVP_WIN_COINS : PVP_LOSE_COINS;
+    const myFinalTiles = role === 'host' ? matchDoc.hostTilesLeft : matchDoc.guestTilesLeft;
+    const oppFinalTiles = role === 'host' ? matchDoc.guestTilesLeft : matchDoc.hostTilesLeft;
+    const myFinalSent = Math.max(
+      mySentCount,
+      role === 'host' ? matchDoc.hostSentCount : matchDoc.guestSentCount
+    );
+    const oppFinalSent = role === 'host' ? matchDoc.guestSentCount : matchDoc.hostSentCount;
+
+    let reasonText = '';
+    if (matchDoc.winReason === 'cleared') {
+      reasonText = didWin ? t.pvpReasonClearedWin : t.pvpReasonClearedLose;
+    } else if (matchDoc.winReason === 'timer') {
+      reasonText = didWin ? t.pvpReasonTimerWin : t.pvpReasonTimerLose;
+    } else if (matchDoc.winReason === 'tray_full') {
+      reasonText = didWin ? t.pvpReasonTrayWin : t.pvpReasonTrayLose;
+    } else {
+      reasonText = didWin ? t.pvpReasonForfeitWin : t.pvpReasonForfeitLose;
+    }
+
+    return (
+      <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
+        <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/96 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onExit}
+            className="min-w-[44px] min-h-[44px] -ml-1 rounded-2xl flex items-center justify-center text-purple-100 hover:text-amber-200 hover:bg-[#25173d] transition cursor-pointer shrink-0"
+            aria-label={t.menu}
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <Swords className="w-4 h-4 text-rose-400 shrink-0" />
+            <h1 className="font-display text-lg font-bold text-amber-50 truncate">{t.pvpTitle}</h1>
+          </div>
+          <div className="min-w-[44px]" />
+        </header>
+
+        <main className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col items-center text-center">
+          <div className="my-auto w-full space-y-4">
+            <div
+              className={`mx-auto w-20 h-20 rounded-3xl flex items-center justify-center border-2 border-b-[5px] border-b-[#0a0514] ${
+                didWin
+                  ? 'bg-gradient-to-b from-amber-400/35 to-amber-700/35 border-amber-300/80 text-amber-200 shadow-[0_0_32px_rgba(251,191,36,0.35)]'
+                  : 'bg-gradient-to-b from-rose-500/30 to-purple-950/70 border-rose-400/60 text-rose-300'
+              }`}
+            >
+              {didWin ? <Trophy className="w-10 h-10" /> : <ShieldAlert className="w-10 h-10" />}
+            </div>
+
+            <div>
+              <h2
+                className={`font-display text-3xl font-extrabold tracking-tight ${
+                  didWin ? 'text-amber-200' : 'text-rose-300'
+                }`}
+              >
+                {didWin ? t.pvpVictoryHeadline : t.pvpDefeatHeadline}
+              </h2>
+              <p className="mt-1 text-xs sm:text-sm text-purple-100/85">{reasonText}</p>
+            </div>
+
+            {/* Spirit Coins Reward */}
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-500/15 border border-amber-300/45 text-sm font-bold text-amber-200">
+              <Coins className="w-4 h-4 text-amber-300" />
+              <span>+{coinsEarned} {t.spiritCoinsLabel}</span>
+            </div>
+
+            {/* Duel Comparison Card */}
+            <div className="grid grid-cols-2 gap-2.5 text-left">
+              <div
+                className={`p-3.5 rounded-2xl bg-[#1c122e]/95 border border-b-[4px] border-b-[#0a0514] space-y-2 ${
+                  didWin ? 'border-amber-300/60' : 'border-purple-300/20'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-[#271842] p-0.5 shrink-0">
+                    <TileIcon type={avatarBadge} className="w-full h-full rounded-lg" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase text-amber-300">{t.lbYou}</div>
+                    <div className="text-xs font-bold text-amber-50 truncate">{displayName}</div>
+                  </div>
+                </div>
+                <div className="text-xs text-purple-200/80 space-y-1 tabular-nums">
+                  <div className="flex justify-between">
+                    <span>{t.tilesLeft}</span>
+                    <span className="font-mono font-bold text-amber-100">{myFinalTiles}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>{t.pvpTilesSentStat}</span>
+                    <span className="font-mono font-bold text-rose-300">+{myFinalSent}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className={`p-3.5 rounded-2xl bg-[#1c122e]/95 border border-b-[4px] border-b-[#0a0514] space-y-2 ${
+                  !didWin ? 'border-amber-300/60' : 'border-purple-300/20'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-[#271842] p-0.5 shrink-0">
+                    <TileIcon type={opponentInfo.badge} className="w-full h-full rounded-lg" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase text-rose-300">
+                      {t.pvpRivalLabel}
+                    </div>
+                    <div className="text-xs font-bold text-amber-50 truncate">
+                      {opponentInfo.name}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-xs text-purple-200/80 space-y-1 tabular-nums">
+                  <div className="flex justify-between">
+                    <span>{t.tilesLeft}</span>
+                    <span className="font-mono font-bold text-amber-100">{oppFinalTiles}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>{t.pvpTilesSentStat}</span>
+                    <span className="font-mono font-bold text-rose-300">+{oppFinalSent}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
+          <button
+            type="button"
+            onClick={() => void handleQuickMatch()}
+            disabled={lobbyBusy || !isOnline}
+            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-[#f43f5e] via-[#be123c] to-[#881337] border border-rose-300/50 border-b-[4px] border-b-[#4c0519] text-amber-50 font-display font-bold text-base transition active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-2"
+          >
+            <Swords className="w-4 h-4 text-amber-200" />
+            <span>{t.pvpPlayAgainBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onExit}
+            className="w-full min-h-[44px] rounded-2xl bg-[#1c122e] hover:bg-[#291a42] border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-sm font-bold text-purple-100 transition cursor-pointer"
+          >
+            {t.menu}
+          </button>
+        </footer>
+      </div>
+    );
+  }
+
+  // === RENDER: LIVE ARENA (COUNTDOWN + PLAYING) ===
+  const isTimerLow = displayTimeMs <= 10_000;
+  const isTrayDanger = tray.length >= MAX_TRAY_SLOTS - 1;
+  const totalTug = Math.max(1, myTilesLeft + opponentInfo.tilesLeft);
+  const myLeadPct = Math.round((opponentInfo.tilesLeft / totalTug) * 100);
+
+  return (
+    <div className="relative z-10 flex-1 flex flex-col min-h-0 select-none">
+      {/* Compact Top PvP VS HUD */}
+      <header className="shrink-0 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 bg-[#160d26]/95 border-b border-purple-300/20 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          {/* Surrender / Exit trigger */}
+          <button
+            type="button"
+            onClick={() => setConfirmSurrender((v) => !v)}
+            className="min-w-[36px] min-h-[36px] rounded-xl bg-[#24153c] border border-purple-300/25 flex items-center justify-center text-purple-200 hover:text-rose-300 transition cursor-pointer shrink-0"
+            aria-label={t.pvpSurrenderBtn}
+          >
+            <Flag className="w-4 h-4" />
+          </button>
+
+          {/* YOU vs RIVAL Live Scoreboard */}
+          <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+            {/* YOU */}
+            <div className="flex items-center gap-1.5 min-w-0 bg-[#23143b] rounded-xl px-2 py-1 border border-amber-300/35">
+              <div className="w-6 h-6 rounded-lg overflow-hidden shrink-0">
+                <TileIcon type={avatarBadge} className="w-full h-full" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[10px] font-bold text-amber-200 truncate leading-tight">
+                  {t.lbYou}
+                </div>
+                <div className="flex items-center gap-1 text-[11px] font-mono font-extrabold text-amber-50 tabular-nums leading-tight">
+                  <span>{myTilesLeft}</span>
+                  {mySentCount > 0 && (
+                    <span className="text-[9px] text-rose-300">⚔{mySentCount}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* VS Center Pill */}
+            <div className="flex flex-col items-center">
+              <span className="px-1.5 py-0.5 rounded-lg bg-rose-600/85 text-[10px] font-display font-extrabold text-amber-50">
+                VS
+              </span>
+              {combo >= 2 && (
+                <span className="text-[9px] font-mono font-extrabold text-amber-300">
+                  x{combo}
+                </span>
+              )}
+            </div>
+
+            {/* RIVAL */}
+            <div className="flex items-center justify-end gap-1.5 min-w-0 bg-[#27122b] rounded-xl px-2 py-1 border border-rose-400/40">
+              <div className="min-w-0 flex-1 text-right">
+                <div className="text-[10px] font-bold text-rose-200 truncate leading-tight">
+                  {opponentInfo.name}
+                </div>
+                <div className="flex items-center justify-end gap-1.5 text-[11px] font-mono font-extrabold text-amber-50 tabular-nums leading-tight">
+                  <span className="text-[10px] text-purple-200/80">
+                    {formatPvpClock(opponentInfo.timeMs)}
+                  </span>
+                  <span className="text-rose-200">{opponentInfo.tilesLeft}</span>
+                </div>
+              </div>
+              <div className="w-6 h-6 rounded-lg overflow-hidden shrink-0">
+                <TileIcon type={opponentInfo.badge} className="w-full h-full" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Tug-of-war Tile Lead Bar + Personal Survival Timer */}
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 shrink-0 min-w-[56px]">
+            <Clock
+              className={`w-3.5 h-3.5 ${isTimerLow ? 'text-rose-400 animate-pulse' : 'text-amber-300'}`}
+            />
+            <span
+              className={`font-mono text-xs font-extrabold tabular-nums ${
+                isTimerLow ? 'text-rose-300' : 'text-amber-100'
+              }`}
+            >
+              {formatPvpClock(displayTimeMs)}
+            </span>
+          </div>
+
+          <div className="flex-1 h-2 rounded-full bg-[#0e071a] overflow-hidden border border-purple-300/20">
+            <div
+              ref={timerBarFillRef}
+              className={`h-full w-full origin-left ${
+                isTimerLow
+                  ? 'bg-gradient-to-r from-rose-600 to-rose-400'
+                  : 'bg-gradient-to-r from-amber-500 via-rose-400 to-emerald-400'
+              }`}
+              style={{
+                transform: `scaleX(${Math.min(1, displayTimeMs / (PVP_MAX_TIME_SEC * 1000))})`,
+                willChange: 'transform',
+              }}
+            />
+          </div>
+
+          {/* Mini Rival Pressure Indicator */}
+          <div
+            className="w-14 h-2 rounded-full bg-rose-500/40 overflow-hidden border border-purple-300/20 shrink-0"
+            title={`${t.lbYou} vs ${opponentInfo.name}`}
+          >
+            <div
+              className="h-full bg-emerald-400 transition-all duration-300"
+              style={{ width: `${Math.max(8, Math.min(92, myLeadPct))}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Inline Surrender Confirmation Strip */}
+        {confirmSurrender && (
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-rose-950/95 border border-rose-400/50 text-xs">
+            <span className="font-semibold text-rose-100">{t.pvpSurrenderConfirm}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmSurrender(false)}
+                className="px-2.5 py-1 rounded-lg bg-[#25173d] text-purple-100 font-bold cursor-pointer"
+              >
+                {t.marketCancelBtn}
+              </button>
+              <button
+                type="button"
+                onClick={handleSurrender}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer"
+              >
+                {t.pvpSurrenderBtn}
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Main Playable PvP Board Stage */}
+      <div
+        ref={boardStageRef}
+        className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden px-1 py-1"
+      >
+        {/* Live Attack / Incoming Toast */}
+        {bannerText && (
+          <div
+            className={`pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-xl border text-[11px] font-bold whitespace-nowrap shadow-lg animate-fade-in ${
+              bannerText.tone === 'incoming'
+                ? 'bg-rose-950/95 border-rose-400/80 text-rose-100'
+                : 'bg-emerald-950/95 border-emerald-400/75 text-emerald-100'
+            }`}
+          >
+            {bannerText.text}
+          </div>
+        )}
+
+        <GameBoard
+          renderedBoardTiles={renderedBoardTiles}
+          unitSize={unitSize}
+          tilePx={tilePx}
+          boardWidthPx={boardWidthPx}
+          boardHeightPx={boardHeightPx}
+          isSwirling={isSwirling}
+          isShaking={isShaking}
+          isEnteringBoard={isEnteringBoard}
+          unboundFlashIds={EMPTY_ID_SET}
+          revealedFlashIds={EMPTY_ID_SET}
+          shroudedFlashIds={EMPTY_ID_SET}
+          swappedFlashIds={EMPTY_ID_SET}
+          incomingFlashIds={incomingFlashIds}
+          shadowTitle={t.shadowTitle}
+          tileLabels={t.tiles}
+          onTapTileId={handleTapTileId}
+          tileDomRefs={tileDomRefs}
+        />
+
+        {/* 3-2-1 Duel Countdown Overlay */}
+        {phase === 'COUNTDOWN' && (
+          <div className="absolute inset-0 z-50 bg-[#0d0618]/82 flex flex-col items-center justify-center text-center px-6 space-y-4">
+            <div className="flex items-center justify-center gap-4">
+              <div className="flex flex-col items-center gap-1">
+                <div className="w-16 h-16 rounded-2xl bg-[#271842] border-2 border-amber-300/75 p-1">
+                  <TileIcon type={avatarBadge} className="w-full h-full rounded-xl" />
+                </div>
+                <span className="text-xs font-bold text-amber-100 truncate max-w-[100px]">
+                  {displayName}
+                </span>
+              </div>
+              <span className="font-display text-xl font-extrabold text-rose-400">VS</span>
+              <div className="flex flex-col items-center gap-1">
+                <div className="w-16 h-16 rounded-2xl bg-[#271842] border-2 border-rose-400/75 p-1">
+                  <TileIcon type={opponentInfo.badge} className="w-full h-full rounded-xl" />
+                </div>
+                <span className="text-xs font-bold text-rose-100 truncate max-w-[100px]">
+                  {opponentInfo.name}
+                </span>
+              </div>
+            </div>
+
+            <div className="font-display text-6xl font-extrabold text-amber-200 drop-shadow-[0_0_24px_rgba(251,191,36,0.65)] tabular-nums">
+              {countdownNum}
+            </div>
+            <p className="text-xs font-semibold text-purple-100/90">{t.pvpCountdownTip}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Altar Tray + Fair PvP Tools (1 Pocket + 1 Free Shuffle) */}
+      <footer className="shrink-0 px-3 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#140b24]/96 border-t border-purple-300/20 space-y-2">
+        <div className="flex items-center gap-2">
+          {/* 7-Slot Spirit Altar Tray */}
+          <div
+            className={`flex-1 grid grid-cols-7 gap-1 p-1.5 rounded-2xl bg-[#0d0618] border ${
+              isTrayDanger ? 'border-rose-400/80 animate-danger-pulse' : 'border-purple-300/25'
+            }`}
+          >
+            {Array.from({ length: MAX_TRAY_SLOTS }).map((_, idx) => {
+              const item = tray[idx];
+              const isMatching = matchingIndices.includes(idx);
+              const accent = item ? TILE_ACCENT_COLORS[item.type] : null;
+              return (
+                <div
+                  key={idx}
+                  ref={(el) => {
+                    traySlotRefs.current[idx] = el;
+                  }}
+                  className="aspect-square rounded-xl bg-[#1a0f2e] border border-purple-300/15 flex items-center justify-center p-0.5 overflow-hidden"
+                >
+                  {item && accent && (
+                    <div
+                      className={`w-full h-full rounded-[9px] p-[1.5px] flex items-center justify-center ${
+                        isMatching ? 'animate-match-flash scale-105' : 'animate-tray-pop'
+                      }`}
+                      style={{
+                        background: accent.bgBottom,
+                        border: `1.5px solid ${accent.rim}`,
+                      }}
+                    >
+                      <TileIcon type={item.type} className="w-full h-full rounded-[7px]" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Fair Built-in Spirit Pocket Slot */}
+          <button
+            type="button"
+            onClick={handlePocketTap}
+            disabled={phase !== 'PLAYING' || (!pocketTile && tray.length === 0)}
+            className={`w-12 h-12 rounded-2xl border-2 border-b-[4px] border-b-[#0a0514] flex flex-col items-center justify-center shrink-0 transition cursor-pointer disabled:opacity-45 ${
+              pocketTile
+                ? 'bg-[#2a1746] border-amber-300/80'
+                : 'bg-[#1a102c] border-purple-300/30 hover:border-amber-300/50'
+            }`}
+            aria-label={t.spiritPocket}
+          >
+            {pocketTile ? (
+              <div className="w-9 h-9 rounded-lg overflow-hidden p-0.5">
+                <TileIcon type={pocketTile.type} className="w-full h-full rounded-md" />
+              </div>
+            ) : (
+              <ItemIcon itemId="pocket" className="w-7 h-7 rounded-lg" />
+            )}
+          </button>
+        </div>
+
+        {/* Bottom Status + Free PvP Spirit Wind Button */}
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2 text-purple-200/80 font-semibold tabular-nums">
+            <span className="inline-flex items-center gap-1 text-emerald-300">
+              <Zap className="w-3.5 h-3.5" />
+              {t.pvpSentShort}: {mySentCount}
+            </span>
+            <span className="text-purple-400/40">·</span>
+            <span className="inline-flex items-center gap-1 text-rose-300">
+              <Swords className="w-3.5 h-3.5" />
+              {t.pvpReceivedShort}: {myReceivedCount}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handlePvpShuffle}
+            disabled={phase !== 'PLAYING' || shuffleLeft <= 0}
+            className="min-h-[34px] px-3 rounded-xl bg-[#24153d] hover:bg-[#311d52] disabled:opacity-40 border border-purple-300/30 border-b-[3px] border-b-[#0a0514] text-amber-100 font-bold flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-teal-300" />
+            <span>{t.spiritWind}</span>
+            <span className="font-mono text-amber-300">({shuffleLeft})</span>
+          </button>
+        </div>
+      </footer>
+
+      {/* Imperative FX Overlay (flying tiles, particles, combo popups) */}
+      <MatchFxOverlay ref={fxRef} />
+    </div>
+  );
+};

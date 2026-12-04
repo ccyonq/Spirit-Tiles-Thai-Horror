@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Volume2,
   VolumeX,
@@ -23,11 +23,11 @@ import {
   Infinity as InfinityIcon,
   Package,
   Store,
+  Swords,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
-  CUTE_KRASUE_HERO_IMG,
-  CUTE_PHITAKHON_HERO_IMG,
+  HeroTileTrio,
   ItemIcon,
   RitualCandle,
   TILE_ACCENT_COLORS,
@@ -118,14 +118,23 @@ import {
   formatDurationMs,
   formatRecoveryCountdown,
 } from './components/PortraitScreens';
-import { SpiritMarket } from './components/SpiritMarket';
 import { HorrorMistAtmosphere } from './components/HorrorMistAtmosphere';
 import { GameBoard } from './components/GameBoard';
 import { MatchFxOverlay, type FlyingTileAnim, type MatchFxHandle } from './components/MatchFxOverlay';
 
+const SpiritMarket = lazy(() =>
+  import('./components/SpiritMarket').then((m) => ({ default: m.SpiritMarket }))
+);
+const PvpArena = lazy(() =>
+  import('./components/PvpArena').then((m) => ({ default: m.PvpArena }))
+);
+
+const EMPTY_ID_SET = new Set<string>();
+
 type ScreenState =
   | 'MENU'
   | 'PLAYING'
+  | 'PVP'
   | 'VICTORY'
   | 'GAME_OVER'
   | 'ENDLESS_OVER'
@@ -318,11 +327,11 @@ export default function App() {
 
   // === Juice, Horror & Visual Feedback State ===
   const [flyingIds, setFlyingIds] = useState<string[]>([]);
-  const [matchingIds, setMatchingIds] = useState<Set<string>>(new Set());
-  const [unboundFlashIds, setUnboundFlashIds] = useState<Set<string>>(new Set());
-  const [revealedFlashIds, setRevealedFlashIds] = useState<Set<string>>(new Set());
-  const [shroudedFlashIds, setShroudedFlashIds] = useState<Set<string>>(new Set());
-  const [swappedFlashIds, setSwappedFlashIds] = useState<Set<string>>(new Set());
+  const [matchingIds, setMatchingIds] = useState<Set<string>>(EMPTY_ID_SET);
+  const [unboundFlashIds, setUnboundFlashIds] = useState<Set<string>>(EMPTY_ID_SET);
+  const [revealedFlashIds, setRevealedFlashIds] = useState<Set<string>>(EMPTY_ID_SET);
+  const [shroudedFlashIds, setShroudedFlashIds] = useState<Set<string>>(EMPTY_ID_SET);
+  const [swappedFlashIds, setSwappedFlashIds] = useState<Set<string>>(EMPTY_ID_SET);
   const [activeCombo, setActiveCombo] = useState<number>(0);
   const [comboAnimKey, setComboAnimKey] = useState<number>(0);
   const [maxCombo, setMaxCombo] = useState<number>(1);
@@ -521,7 +530,7 @@ export default function App() {
     setMoveHistory([]);
     setFlyingIds([]);
     fxRef.current?.clearAll();
-    setMatchingIds(new Set());
+    setMatchingIds(EMPTY_ID_SET);
     setTimeGainPopups([]);
     setJumpscareFlash(null);
     setEventToast(null);
@@ -707,9 +716,15 @@ export default function App() {
     }
   }, [screen]);
 
-  // === 3 Hearts Recovery Live Ticker (paused while PLAYING so it doesn't force 1Hz board re-renders) ===
+  // === 3 Hearts Recovery Live Ticker (only runs on screens displaying recovery countdown) ===
+  const showsHeartCountdown =
+    screen === 'MENU' ||
+    screen === 'GAME_OVER' ||
+    screen === 'INVENTORY' ||
+    screen === 'OUT_OF_HEARTS';
+
   useEffect(() => {
-    if (!isAuthenticatedAndSynced || progress.hearts >= MAX_HEARTS || screen === 'PLAYING') return;
+    if (!isAuthenticatedAndSynced || progress.hearts >= MAX_HEARTS || !showsHeartCountdown) return;
     setHeartNowMs(Date.now());
     const id = window.setInterval(() => {
       const now = Date.now();
@@ -728,7 +743,7 @@ export default function App() {
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [commitProgress, isAuthenticatedAndSynced, progress.hearts, screen]);
+  }, [commitProgress, isAuthenticatedAndSynced, progress.hearts, showsHeartCountdown]);
 
   const heartStatus = useMemo(
     () => computeHeartState(progress.hearts, progress.heartsUpdatedAtMs, heartNowMs),
@@ -853,11 +868,11 @@ export default function App() {
     setMoveHistory([]);
     setFlyingIds([]);
     fxRef.current?.clearAll();
-    setMatchingIds(new Set());
-    setUnboundFlashIds(new Set());
-    setRevealedFlashIds(new Set());
-    setShroudedFlashIds(new Set());
-    setSwappedFlashIds(new Set());
+    setMatchingIds(EMPTY_ID_SET);
+    setUnboundFlashIds(EMPTY_ID_SET);
+    setRevealedFlashIds(EMPTY_ID_SET);
+    setShroudedFlashIds(EMPTY_ID_SET);
+    setSwappedFlashIds(EMPTY_ID_SET);
     setTimeGainPopups([]);
     setActiveCombo(0);
     setComboAnimKey(0);
@@ -1121,7 +1136,7 @@ export default function App() {
                 if (shroudedIds.length > 0) {
                   setBoardTiles(nextBoard);
                   setShroudedFlashIds(new Set(shroudedIds));
-                  window.setTimeout(() => setShroudedFlashIds(new Set()), 480);
+                  window.setTimeout(() => setShroudedFlashIds(EMPTY_ID_SET), 480);
                   triggerJumpscare('krasue', 'medium');
                   showEventToast(dict.bossAttackKrasue);
                 }
@@ -1133,7 +1148,7 @@ export default function App() {
                 setSwappedFlashIds(new Set(swappedIds));
                 setIsSwirling(true);
                 window.setTimeout(() => {
-                  setSwappedFlashIds(new Set());
+                  setSwappedFlashIds(EMPTY_ID_SET);
                   setIsSwirling(false);
                 }, 400);
                 audioEngine.playSpiritWhisper();
@@ -1184,7 +1199,7 @@ export default function App() {
           if (swappedIds.length > 0) {
             setBoardTiles(roamed);
             setSwappedFlashIds(new Set(swappedIds));
-            window.setTimeout(() => setSwappedFlashIds(new Set()), 420);
+            window.setTimeout(() => setSwappedFlashIds(EMPTY_ID_SET), 420);
             audioEngine.playSpiritWhisper();
             showEventToast(i18n[lang].krasueRoamToast, 2000);
           }
@@ -1309,7 +1324,7 @@ export default function App() {
     setBoardTiles(shrouded);
     if (shroudedIds.length > 0) {
       setShroudedFlashIds(new Set(shroudedIds));
-      window.setTimeout(() => setShroudedFlashIds(new Set()), 480);
+      window.setTimeout(() => setShroudedFlashIds(EMPTY_ID_SET), 480);
     }
     triggerJumpscare('crow', 'high');
     showEventToast(t.cursedEruptToast);
@@ -1627,11 +1642,11 @@ export default function App() {
           setBoardTiles(blessedBoard);
           if (unboundIds.length > 0) {
             setUnboundFlashIds(new Set(unboundIds));
-            window.setTimeout(() => setUnboundFlashIds(new Set()), 360);
+            window.setTimeout(() => setUnboundFlashIds(EMPTY_ID_SET), 360);
           }
           if (revealedIds.length > 0) {
             setRevealedFlashIds(new Set(revealedIds));
-            window.setTimeout(() => setRevealedFlashIds(new Set()), 360);
+            window.setTimeout(() => setRevealedFlashIds(EMPTY_ID_SET), 360);
           }
           showEventToast(i18n[lang].holySealToast);
         }
@@ -1678,7 +1693,7 @@ export default function App() {
           if (feverUnbound.length > 0) {
             setBoardTiles(feverBoard);
             setUnboundFlashIds(new Set(feverUnbound));
-            window.setTimeout(() => setUnboundFlashIds(new Set()), 360);
+            window.setTimeout(() => setUnboundFlashIds(EMPTY_ID_SET), 360);
           }
         }
       }
@@ -1721,7 +1736,7 @@ export default function App() {
         matchingInProgressRef.current = false;
         setTray((prevTray) => prevTray.filter((item) => !idSet.has(item.id)));
         setMoveHistory((prevHist) => prevHist.filter((id) => !idSet.has(id)));
-        setMatchingIds(new Set());
+        setMatchingIds(EMPTY_ID_SET);
       }, 155);
 
       return;
@@ -1871,7 +1886,7 @@ export default function App() {
           prev.map((b) => (b.id === tile.id ? { ...b, mirageType: undefined } : b))
         );
         setRevealedFlashIds(new Set([tile.id]));
-        window.setTimeout(() => setRevealedFlashIds(new Set()), 320);
+        window.setTimeout(() => setRevealedFlashIds(EMPTY_ID_SET), 320);
         showEventToast(i18n[langRef.current].mirageShatterToast, 1800);
         return;
       }
@@ -1921,13 +1936,13 @@ export default function App() {
         audioEngine.playSaiSinBreak();
         triggerHaptic('unlock');
         setUnboundFlashIds(new Set(unboundIds));
-        window.setTimeout(() => setUnboundFlashIds(new Set()), 340);
+        window.setTimeout(() => setUnboundFlashIds(EMPTY_ID_SET), 340);
       }
 
       if (revealedIds.length > 0) {
         audioEngine.playShadowReveal();
         setRevealedFlashIds(new Set(revealedIds));
-        window.setTimeout(() => setRevealedFlashIds(new Set()), 320);
+        window.setTimeout(() => setRevealedFlashIds(EMPTY_ID_SET), 320);
       }
 
       setBoardTiles(updatedBoard);
@@ -2583,308 +2598,305 @@ export default function App() {
           />
         )}
 
-        {/* === MAIN MENU SCREEN (CUTE DARK-FANTASY THAI HORROR) === */}
+        {/* === MAIN MENU SCREEN (CLEAN SINGLE-VIEWPORT LAYOUT) === */}
         {isAuthenticatedAndSynced && screen === 'MENU' && (
-          <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))]">
-            <div className="min-h-full flex flex-col justify-between gap-3">
-            <header className="flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleSetLang(lang === 'th' ? 'en' : 'th')}
-                  className="min-h-[40px] px-3.5 rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-bold text-amber-200 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer whitespace-nowrap"
-                >
-                  {lang === 'th' ? 'ไทย · EN' : 'EN · ไทย'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleMusic}
-                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-200 hover:border-rose-300/50 active:translate-y-0.5 transition cursor-pointer"
-                  aria-label={t.music}
-                >
-                  <Music
-                    className={`w-4 h-4 ${
-                      progress.musicEnabled ? 'text-rose-300' : 'text-purple-400/40'
-                    }`}
-                  />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleSfx}
-                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-200 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer"
-                  aria-label={t.sfx}
-                >
-                  {progress.sfxEnabled ? (
-                    <Volume2 className="w-4 h-4 text-amber-300" />
-                  ) : (
-                    <VolumeX className="w-4 h-4 text-purple-400/40" />
+          <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-[max(0.9rem,env(safe-area-inset-top))] pb-[max(1.1rem,calc(env(safe-area-inset-bottom)+0.4rem))]">
+            <div className="min-h-full flex flex-col justify-between gap-4">
+              {/* Minimal Icon-Only Top Bar */}
+              <header className="flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSetLang(lang === 'th' ? 'en' : 'th')}
+                    className="min-h-[40px] px-3 rounded-xl bg-[#1a102b]/82 border border-purple-300/20 text-xs font-bold text-amber-200 hover:border-amber-300/45 active:scale-95 transition cursor-pointer whitespace-nowrap"
+                    aria-label={t.language}
+                  >
+                    {lang === 'th' ? 'ไทย' : 'EN'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleMusic}
+                    title={t.music}
+                    className="min-w-[40px] min-h-[40px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center hover:border-rose-300/45 active:scale-95 transition cursor-pointer"
+                    aria-label={t.music}
+                  >
+                    <Music
+                      className={`w-4 h-4 ${
+                        progress.musicEnabled ? 'text-rose-300' : 'text-purple-400/35'
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleSfx}
+                    title={t.sfx}
+                    className="min-w-[40px] min-h-[40px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center hover:border-amber-300/45 active:scale-95 transition cursor-pointer"
+                    aria-label={t.sfx}
+                  >
+                    {progress.sfxEnabled ? (
+                      <Volume2 className="w-4 h-4 text-amber-300" />
+                    ) : (
+                      <VolumeX className="w-4 h-4 text-purple-400/35" />
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {!isInstalled && isInstallable && (
+                    <button
+                      type="button"
+                      onClick={() => void install()}
+                      title={t.installApp}
+                      aria-label={t.installApp}
+                      className="min-w-[40px] min-h-[40px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center text-amber-300 hover:border-amber-300/45 active:scale-95 transition cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
                   )}
-                </button>
+                  {!isInstalled && !isInstallable && isIOS && (
+                    <button
+                      type="button"
+                      onClick={() => pushScreen('IOS_INSTALL')}
+                      title={t.installIOS}
+                      aria-label={t.installIOS}
+                      className="min-w-[40px] min-h-[40px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center text-amber-300 hover:border-amber-300/45 active:scale-95 transition cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => pushScreen('HOW_TO_PLAY')}
+                    title={t.howToPlay}
+                    className="min-w-[40px] min-h-[40px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center text-amber-200 hover:border-amber-300/45 active:scale-95 transition cursor-pointer"
+                    aria-label={t.howToPlay}
+                  >
+                    <BookOpen className="w-4 h-4" />
+                  </button>
+                </div>
+              </header>
+
+              {/* Hero Authentic Game-Tile Trio & Title */}
+              <div className="my-auto py-3 flex flex-col items-center text-center">
+                <HeroTileTrio className="mb-4" />
+
+                <h1
+                  className="font-display text-[34px] sm:text-4xl font-bold tracking-tight text-amber-50 text-balance leading-tight"
+                  style={{
+                    textShadow: '0 4px 16px rgba(10,5,20,0.95)',
+                  }}
+                >
+                  {t.appTitle}
+                </h1>
+                <p className="mt-1 text-sm font-medium text-rose-200/85 tracking-wide">
+                  {t.appSubtitle}
+                </p>
+
+                {/* Clean Unboxed Player Metadata & 3 Hearts Row */}
+                <div className="mt-4 flex flex-col items-center gap-1.5">
+                  <div className="flex items-center justify-center gap-2 text-xs text-purple-100/90 tabular-nums flex-wrap">
+                    <span>
+                      {t.bestLevel} {progress.highestLevel}
+                    </span>
+                    <span aria-hidden="true" className="text-purple-300/40">
+                      ·
+                    </span>
+                    <span className="text-amber-300 font-semibold">{progress.totalStars} ★</span>
+                    <span aria-hidden="true" className="text-purple-300/40">
+                      ·
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                      <Coins className="w-3.5 h-3.5 text-amber-300" />
+                      <span>{progress.spiritCoins}</span>
+                    </span>
+                    <span aria-hidden="true" className="text-purple-300/40">
+                      ·
+                    </span>
+                    <span className="truncate max-w-[120px]">
+                      {progress.displayName || currentUser?.displayName}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-center gap-1.5 text-xs tabular-nums">
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
+                        const filled = idx < heartStatus.hearts;
+                        return (
+                          <Heart
+                            key={idx}
+                            className={`w-4 h-4 ${
+                              filled
+                                ? 'text-rose-400 fill-rose-500'
+                                : 'text-purple-900/90 fill-purple-950/60'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                    <span className="text-purple-100 font-semibold">
+                      {heartStatus.hearts}/{MAX_HEARTS}
+                    </span>
+                    {heartStatus.hearts < MAX_HEARTS && heartStatus.nextHeartInMs > 0 && (
+                      <span className="font-mono text-[11px] text-rose-200/90">
+                        · {formatRecoveryCountdown(heartStatus.nextHeartInMs)}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {!isInstalled && isInstallable && (
-                  <button
-                    type="button"
-                    onClick={() => void install()}
-                    className="min-h-[40px] px-3 rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-semibold text-purple-100 flex items-center gap-1.5 hover:border-amber-300/50 transition cursor-pointer whitespace-nowrap"
-                  >
-                    <Download className="w-3.5 h-3.5 text-amber-300" />
-                    <span>{t.installApp}</span>
-                  </button>
-                )}
-                {!isInstalled && !isInstallable && isIOS && (
-                  <button
-                    type="button"
-                    onClick={() => pushScreen('IOS_INSTALL')}
-                    className="min-h-[40px] px-3 rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-semibold text-purple-100 flex items-center gap-1.5 hover:border-amber-300/50 transition cursor-pointer whitespace-nowrap"
-                  >
-                    <Download className="w-3.5 h-3.5 text-amber-300" />
-                    <span>{t.installIOS}</span>
-                  </button>
-                )}
+              {/* Clean Game Modes & Icon-Only Utility Dock */}
+              <div className="space-y-3 shrink-0">
+                {/* Dominant Primary Play CTA */}
                 <button
                   type="button"
-                  onClick={() => pushScreen('HOW_TO_PLAY')}
-                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-100 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer"
-                  aria-label={t.howToPlay}
+                  onClick={() => void attemptStartLevel(progress.currentLevel)}
+                  disabled={isCheckingUpdate}
+                  className="w-full min-h-[54px] rounded-2xl bg-gradient-to-b from-[#f43f5e] via-[#be123c] to-[#881337] disabled:opacity-80 border border-rose-300/50 border-b-[4px] border-b-[#4c0519] text-amber-50 font-display font-bold text-lg tracking-wide shadow-[0_10px_26px_rgba(190,18,60,0.4)] hover:brightness-110 active:translate-y-0.5 transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
                 >
-                  <BookOpen className="w-4 h-4 text-amber-200" />
-                </button>
-              </div>
-            </header>
-
-            {/* Hero Chibi Spirit Charm Trio & Storybook Title */}
-            <div className="my-auto py-2 flex flex-col items-center text-center">
-              <div className="relative flex items-end justify-center gap-2.5 mb-3.5">
-                {/* Soft moonbeam lavender & rose halo behind chibi mascots (radial gradient, zero GPU blur filter) */}
-                <div
-                  className="pointer-events-none absolute -inset-x-12 -inset-y-6 rounded-full opacity-85"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 50% 55%, rgba(244, 114, 182, 0.3), rgba(168, 85, 247, 0.18) 45%, rgba(16, 9, 28, 0) 72%)',
-                  }}
-                />
-                {/* Left Charm: Cute Chibi Phi Ta Khon */}
-                <div className="relative w-[62px] h-[68px] rounded-[20px] bg-[#1e1233] border-2 border-purple-300/65 border-b-[5px] border-b-[#0b0516] p-[2px] overflow-hidden shadow-[0_14px_28px_rgba(0,0,0,0.75)] -rotate-8">
-                  <img
-                    src={CUTE_PHITAKHON_HERO_IMG}
-                    alt="Chibi Phi Ta Khon spirit"
-                    referrerPolicy="no-referrer"
-                    draggable={false}
-                    className="w-full h-full object-cover rounded-[16px]"
-                  />
-                </div>
-                {/* Center Hero Charm: Cute Chibi Krasue */}
-                <div className="relative w-[86px] h-[94px] rounded-[24px] bg-[#17282b] border-2 border-emerald-300/80 border-b-[6px] border-b-[#081214] p-[2.5px] overflow-hidden shadow-[0_0_38px_rgba(110,231,183,0.42),0_18px_36px_rgba(0,0,0,0.85)] animate-ghost-hover">
-                  <img
-                    src={CUTE_KRASUE_HERO_IMG}
-                    alt="Chibi Krasue ghost girl"
-                    referrerPolicy="no-referrer"
-                    draggable={false}
-                    className="w-full h-full object-cover rounded-[20px]"
-                  />
-                </div>
-                {/* Right Charm: Cute Chibi Spirit Lantern */}
-                <div className="relative w-[62px] h-[68px] rounded-[20px] bg-[#1e1233] border-2 border-amber-300/65 border-b-[5px] border-b-[#0b0516] p-[2px] overflow-hidden shadow-[0_14px_28px_rgba(0,0,0,0.75)] rotate-8">
-                  <TileIcon type="sanphraphum" className="w-full h-full rounded-[16px]" />
-                </div>
-              </div>
-
-              <h1
-                className="font-display text-[34px] sm:text-4xl font-bold tracking-tight text-amber-50 text-balance leading-tight"
-                style={{
-                  textShadow:
-                    '0 4px 18px rgba(10,5,20,0.96), 0 0 26px rgba(244,114,182,0.42)',
-                }}
-              >
-                {t.appTitle}
-              </h1>
-              <p className="mt-1 text-sm font-medium text-rose-200/90 tracking-wide drop-shadow-[0_2px_10px_rgba(10,5,20,0.95)]">
-                {t.appSubtitle}
-              </p>
-
-              {/* Marigold & Moonbeam Ornamental Divider */}
-              <div className="mt-3 flex items-center justify-center gap-2">
-                <div className="h-px w-12 bg-gradient-to-r from-transparent to-amber-300/75" />
-                <span aria-hidden="true" className="w-1.5 h-1.5 rotate-45 bg-amber-300 shadow-[0_0_8px_#fde047]" />
-                <div className="h-px w-12 bg-gradient-to-l from-transparent to-amber-300/75" />
-              </div>
-
-              {/* Clean unboxed player metadata + 3 Hearts Bar */}
-              <div className="mt-3 flex flex-col items-center gap-1.5">
-                <div className="flex items-center justify-center gap-2 text-xs text-purple-100/90 tabular-nums flex-wrap drop-shadow-[0_2px_6px_rgba(10,5,20,0.95)]">
+                  <Flame className="w-5 h-5 text-amber-200 shrink-0" />
                   <span>
-                    {t.bestLevel} {progress.highestLevel}
+                    {isCheckingUpdate
+                      ? t.checkingUpdateLabel
+                      : progress.currentLevel > 1
+                        ? `${t.playContinue} · ${t.level} ${progress.currentLevel}`
+                        : t.playStart}
                   </span>
-                  <span aria-hidden="true" className="text-purple-300/45">
-                    ·
-                  </span>
-                  <span className="text-amber-300 font-semibold">{progress.totalStars} ★</span>
-                  <span aria-hidden="true" className="text-purple-300/45">
-                    ·
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                    <Coins className="w-3.5 h-3.5 text-amber-300" />
-                    <span>{progress.spiritCoins}</span>
-                  </span>
-                  <span aria-hidden="true" className="text-purple-300/45">
-                    ·
-                  </span>
-                  <span className="truncate max-w-[130px]">
-                    {progress.displayName || currentUser?.displayName}
-                  </span>
-                </div>
-
-                {/* 3 Plump Berry Hearts Indicator & Recovery Countdown */}
-                <div className="flex items-center justify-center gap-1.5 text-xs tabular-nums">
-                  <div className="flex items-center gap-1">
-                    {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
-                      const filled = idx < heartStatus.hearts;
-                      return (
-                        <Heart
-                          key={idx}
-                          className={`w-4 h-4 transition-transform ${
-                            filled
-                              ? 'text-rose-400 fill-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.75)]'
-                              : 'text-purple-900/90 fill-purple-950/60'
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
-                  <span className="text-purple-100 font-semibold">
-                    {heartStatus.hearts}/{MAX_HEARTS}
-                  </span>
-                  {heartStatus.hearts < MAX_HEARTS && heartStatus.nextHeartInMs > 0 && (
-                    <span className="font-mono text-[11px] text-rose-200/90">
-                      · {formatRecoveryCountdown(heartStatus.nextHeartInMs)}
+                  {!isCheckingUpdate && getBossEntryCost(progress.currentLevel) > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/30 text-xs font-mono font-extrabold text-amber-200 tabular-nums">
+                      <Coins className="w-3.5 h-3.5" />
+                      {getBossEntryCost(progress.currentLevel)}
                     </span>
                   )}
+                </button>
+
+                {/* 3 Compact Game Mode Cards (Icon + Short Title + Concise Description) */}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void attemptStartDailyShrine()}
+                    disabled={isCheckingUpdate}
+                    aria-label={t.dailyShrine}
+                    className="min-h-[84px] rounded-2xl bg-[#1a102b]/90 hover:bg-[#24163c] border border-purple-300/22 border-b-[3px] border-b-[#0a0514] px-2 py-2.5 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer"
+                  >
+                    <Calendar className="w-5 h-5 text-fuchsia-300 shrink-0" />
+                    <span className="text-xs font-bold text-purple-50 leading-tight whitespace-nowrap">
+                      {t.dailyModeShort}
+                    </span>
+                    <span className="text-[10px] text-fuchsia-200/80 leading-tight truncate max-w-full tabular-nums">
+                      {progress.dailyBestDate === todayDateKey && progress.dailyBestTimeMs > 0
+                        ? formatDurationMs(progress.dailyBestTimeMs)
+                        : t.dailyModeDesc}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void attemptStartEndlessMode()}
+                    disabled={isCheckingUpdate}
+                    aria-label={t.endlessMode}
+                    className={`min-h-[84px] rounded-2xl bg-[#1f122a]/90 hover:bg-[#2a1838] px-2 py-2.5 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer border-b-[3px] border-b-[#0a0514] ${
+                      heartStatus.hearts <= 0
+                        ? 'border-2 border-amber-300/90'
+                        : 'border border-amber-300/28 hover:border-amber-300/50'
+                    }`}
+                  >
+                    <InfinityIcon className="w-5 h-5 text-amber-300 shrink-0" />
+                    <span className="text-xs font-bold text-amber-50 leading-tight whitespace-nowrap">
+                      {t.endlessModeShort}
+                    </span>
+                    <span className="text-[10px] text-amber-200/80 leading-tight truncate max-w-full tabular-nums">
+                      {t.endlessModeDesc}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.unlock();
+                      pushScreen('PVP');
+                    }}
+                    disabled={isCheckingUpdate}
+                    aria-label={t.pvpTitle}
+                    className="min-h-[84px] rounded-2xl bg-[#24112c]/90 hover:bg-[#30163b] border border-rose-400/32 hover:border-rose-300/55 border-b-[3px] border-b-[#0a0514] px-2 py-2.5 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer"
+                  >
+                    <Swords className="w-5 h-5 text-rose-400 shrink-0" />
+                    <span className="text-xs font-bold text-rose-50 leading-tight whitespace-nowrap">
+                      {t.pvpModeShort}
+                    </span>
+                    <span className="text-[10px] text-rose-200/80 leading-tight truncate max-w-full tabular-nums">
+                      {t.pvpModeDesc}
+                    </span>
+                  </button>
                 </div>
+
+                {/* Clean Icon-Only Utility Dock (Chapters, Bestiary, Inventory, Market, Rankings, Settings) */}
+                <nav
+                  aria-label="Utility menu"
+                  className="grid grid-cols-6 gap-1.5 p-1.5 rounded-2xl bg-[#160d26]/90 border border-purple-300/18"
+                >
+                  <button
+                    type="button"
+                    onClick={() => pushScreen('CHAPTER_MAP')}
+                    title={t.chapterMap}
+                    aria-label={t.chapterMap}
+                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-emerald-300 transition cursor-pointer"
+                  >
+                    <MapIcon className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => pushScreen('COMPENDIUM')}
+                    title={t.compendium}
+                    aria-label={t.compendium}
+                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-rose-300 transition cursor-pointer"
+                  >
+                    <Ghost className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => pushScreen('INVENTORY')}
+                    title={t.inventory}
+                    aria-label={t.inventory}
+                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-teal-300 transition cursor-pointer"
+                  >
+                    <Package className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenMarket}
+                    title={t.market}
+                    aria-label={t.market}
+                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-amber-300 transition cursor-pointer"
+                  >
+                    <Store className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenLeaderboard('allTime')}
+                    title={t.leaderboard}
+                    aria-label={t.leaderboard}
+                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-yellow-300 transition cursor-pointer"
+                  >
+                    <Trophy className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => pushScreen('SETTINGS')}
+                    title={t.settings}
+                    aria-label={t.settings}
+                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-purple-200 transition cursor-pointer"
+                  >
+                    <Settings className="w-5 h-5" />
+                  </button>
+                </nav>
               </div>
-            </div>
-
-            {/* Bottom Thumb-Zone Actions (Plush Storybook Berry-Crimson & Twilight-Plum Charms) */}
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => void attemptStartLevel(progress.currentLevel)}
-                disabled={isCheckingUpdate}
-                className="w-full min-h-[56px] rounded-2xl bg-gradient-to-b from-[#f43f5e] via-[#be123c] to-[#881337] disabled:opacity-80 border border-rose-300/50 border-b-[5px] border-b-[#4c0519] text-amber-50 font-display font-bold text-lg tracking-wide shadow-[0_12px_32px_rgba(190,18,60,0.45),inset_0_1px_0_rgba(255,228,230,0.38)] hover:brightness-110 active:translate-y-0.5 transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
-              >
-                <Flame className="w-5 h-5 text-amber-200 shrink-0 drop-shadow-[0_0_8px_rgba(253,224,71,0.85)]" />
-                <span>
-                  {isCheckingUpdate
-                    ? t.checkingUpdateLabel
-                    : progress.currentLevel > 1
-                      ? `${t.playContinue} · ${t.level} ${progress.currentLevel}`
-                      : t.playStart}
-                </span>
-                {!isCheckingUpdate && getBossEntryCost(progress.currentLevel) > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xl bg-black/30 text-xs font-mono font-extrabold text-amber-200 tabular-nums">
-                    <Coins className="w-3.5 h-3.5" />
-                    {getBossEntryCost(progress.currentLevel)}
-                  </span>
-                )}
-              </button>
-
-              {/* Daily Cursed Shrine Trigger */}
-              <button
-                type="button"
-                onClick={() => void attemptStartDailyShrine()}
-                disabled={isCheckingUpdate}
-                className="w-full min-h-[48px] rounded-2xl bg-[#1b112e]/94 hover:bg-[#25173d]/96 border border-purple-300/25 border-b-[4px] border-b-[#0b0516] hover:border-purple-300/45 px-4 text-purple-50 flex items-center justify-between gap-2 transition active:translate-y-0.5 cursor-pointer shadow-[0_8px_22px_rgba(10,5,20,0.55)]"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Calendar className="w-4 h-4 text-fuchsia-300 shrink-0" />
-                  <span className="font-semibold text-sm truncate">{t.dailyShrine}</span>
-                </div>
-                <span className="text-xs font-mono text-purple-200/75 tabular-nums whitespace-nowrap">
-                  {progress.dailyBestDate === todayDateKey && progress.dailyBestTimeMs > 0
-                    ? `${t.dailyBestLabel}: ${formatDurationMs(progress.dailyBestTimeMs)}`
-                    : t.dailyShrineSub}
-                </span>
-              </button>
-
-              {/* Endless Mode (0 Hearts, 60s Countdown, Gold-Only Farming) */}
-              <button
-                type="button"
-                onClick={() => void attemptStartEndlessMode()}
-                disabled={isCheckingUpdate}
-                className={`w-full min-h-[48px] rounded-2xl bg-[#211329]/94 hover:bg-[#2c1936]/96 px-4 text-amber-50 flex items-center justify-between gap-2 transition active:translate-y-0.5 cursor-pointer shadow-[0_8px_22px_rgba(10,5,20,0.55)] border-b-[4px] border-b-[#0b0516] ${
-                  heartStatus.hearts <= 0
-                    ? 'border-2 border-amber-300/90 shadow-[0_0_24px_rgba(251,191,36,0.35)]'
-                    : 'border border-amber-300/35 hover:border-amber-300/60'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="font-semibold text-sm truncate">{t.endlessMode}</span>
-                </div>
-                <span className="text-xs font-mono text-amber-200/85 tabular-nums whitespace-nowrap">
-                  {t.endlessModeSub}
-                </span>
-              </button>
-
-              {/* 6 Utility Buttons: Chapters, Bestiary, Inventory, Market, Rankings, Settings */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => pushScreen('CHAPTER_MAP')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
-                >
-                  <MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />
-                  <span className="truncate">{t.chapterMap}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => pushScreen('COMPENDIUM')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
-                >
-                  <Ghost className="w-4 h-4 text-rose-300 shrink-0" />
-                  <span className="truncate">{t.compendium}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => pushScreen('INVENTORY')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
-                >
-                  <Package className="w-4 h-4 text-teal-300 shrink-0" />
-                  <span className="truncate">{t.inventory}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenMarket}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
-                >
-                  <Store className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="truncate">{t.market}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenLeaderboard('allTime')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
-                >
-                  <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="truncate">{t.leaderboard}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => pushScreen('SETTINGS')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
-                >
-                  <Settings className="w-4 h-4 text-purple-300 shrink-0" />
-                  <span className="truncate">{t.settings}</span>
-                </button>
-              </div>
-            </div>
             </div>
           </div>
         )}
 
         {/* === PORTRAIT FORCE UPDATE GATE === */}
-        {updateAvailable && (!isAuthenticatedAndSynced || screen !== 'PLAYING') && (
+        {updateAvailable && (!isAuthenticatedAndSynced || (screen !== 'PLAYING' && screen !== 'PVP')) && (
           <ForceUpdateView
             lang={lang}
             isUpdating={isApplyingUpdate}
@@ -2892,25 +2904,33 @@ export default function App() {
           />
         )}
 
-        {/* === PORTRAIT SPIRIT MARKET SCREEN === */}
+        {/* === PORTRAIT SPIRIT MARKET SCREEN (LAZY-LOADED) === */}
         {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'MARKET' && (
-          <SpiritMarket
-            lang={lang}
-            progress={progress}
-            listings={marketListings}
-            sortDir={marketSortDir}
-            loading={marketLoading}
-            actionPendingId={marketActionPendingId}
-            error={marketError}
-            isOnline={isOnline}
-            currentUser={currentUser}
-            onChangeSort={handleChangeMarketSort}
-            onRefresh={() => void loadMarketListings(marketSortDir)}
-            onBuyListing={handleBuyMarketListing}
-            onCreateListing={handleCreateMarketListing}
-            onCancelListing={handleCancelMarketListing}
-            onBack={popScreen}
-          />
+          <Suspense
+            fallback={
+              <div className="relative z-10 flex-1 flex items-center justify-center text-purple-200/80">
+                <RefreshCw className="w-6 h-6 animate-spin text-amber-300" />
+              </div>
+            }
+          >
+            <SpiritMarket
+              lang={lang}
+              progress={progress}
+              listings={marketListings}
+              sortDir={marketSortDir}
+              loading={marketLoading}
+              actionPendingId={marketActionPendingId}
+              error={marketError}
+              isOnline={isOnline}
+              currentUser={currentUser}
+              onChangeSort={handleChangeMarketSort}
+              onRefresh={() => void loadMarketListings(marketSortDir)}
+              onBuyListing={handleBuyMarketListing}
+              onCreateListing={handleCreateMarketListing}
+              onCancelListing={handleCancelMarketListing}
+              onBack={popScreen}
+            />
+          </Suspense>
         )}
 
         {/* === IN-GAME HUD & BOARD === */}
@@ -3099,7 +3119,8 @@ export default function App() {
                 {timeGainPopups.map((tg) => (
                   <span
                     key={tg.id}
-                    className="pointer-events-none absolute -top-3 right-2 font-mono text-xs font-extrabold text-emerald-300 drop-shadow-[0_2px_8px_rgba(16,185,129,0.9)] animate-time-gain"
+                    className="pointer-events-none absolute -top-3 right-2 font-mono text-xs font-extrabold text-emerald-300 animate-time-gain"
+                    style={{ textShadow: '0 2px 6px rgba(6, 78, 59, 0.95)' }}
                   >
                     {tg.text}
                   </span>
@@ -3187,23 +3208,7 @@ export default function App() {
             {levelData.config.isBoss && (
               <div className="mx-3 mb-1 px-2.5 h-[56px] rounded-2xl bg-[#271026]/92 border border-rose-400/45 flex items-center gap-2.5 shrink-0 shadow-[0_8px_20px_rgba(0,0,0,0.45)]">
                 <div className="w-10 h-10 rounded-xl bg-[#12081e] border-2 border-rose-300/65 p-[1.5px] overflow-hidden shrink-0">
-                  {bossPortraitType === 'krasue' ? (
-                    <img
-                      src={CUTE_KRASUE_HERO_IMG}
-                      alt={levelName}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover rounded-[8px]"
-                    />
-                  ) : bossPortraitType === 'phitakhon' ? (
-                    <img
-                      src={CUTE_PHITAKHON_HERO_IMG}
-                      alt={levelName}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover rounded-[8px]"
-                    />
-                  ) : (
-                    <TileIcon type={bossPortraitType} className="w-full h-full rounded-[8px]" />
-                  )}
+                  <TileIcon type={bossPortraitType} className="w-full h-full rounded-[8px]" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
@@ -3494,27 +3499,11 @@ export default function App() {
                 'radial-gradient(circle at center, rgba(225,29,72,0.48) 0%, rgba(16,8,28,0.9) 68%)',
             }}
           >
-            <div className="w-56 h-56 rounded-full overflow-hidden flex items-center justify-center shadow-[0_0_80px_rgba(244,63,94,0.8)] border-4 border-rose-300/65 bg-[#1a0f2c]">
-              {jumpscareFlash.kind === 'krasue' ? (
-                <img
-                  src={CUTE_KRASUE_HERO_IMG}
-                  alt="Krasue"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover scale-105"
-                />
-              ) : jumpscareFlash.kind === 'phitakhon' ? (
-                <img
-                  src={CUTE_PHITAKHON_HERO_IMG}
-                  alt="Phi Ta Khon"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover scale-105"
-                />
-              ) : (
-                <TileIcon
-                  type={jumpscareFlash.kind}
-                  className="w-full h-full scale-105"
-                />
-              )}
+            <div className="w-52 h-52 rounded-full overflow-hidden flex items-center justify-center shadow-[0_0_60px_rgba(244,63,94,0.7)] border-4 border-rose-300/65 bg-[#1a0f2c] p-2">
+              <TileIcon
+                type={jumpscareFlash.kind}
+                className="w-full h-full rounded-full"
+              />
             </div>
           </div>
         )}
@@ -3720,6 +3709,31 @@ export default function App() {
 
         {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'IOS_INSTALL' && (
           <IOSInstallView lang={lang} onBack={popScreen} />
+        )}
+
+        {isAuthenticatedAndSynced && currentUser && screen === 'PVP' && (
+          <Suspense
+            fallback={
+              <div className="relative z-10 flex-1 flex items-center justify-center text-purple-200/80">
+                <RefreshCw className="w-6 h-6 animate-spin text-rose-300" />
+              </div>
+            }
+          >
+            <PvpArena
+              lang={lang}
+              currentUser={currentUser}
+              displayName={progress.displayName || currentUser.displayName || 'Spirit Hunter'}
+              avatarBadge={progress.avatarBadge}
+              isOnline={isOnline}
+              onExit={() => resetToScreen('MENU')}
+              onRewardCoins={(coins) => {
+                commitProgress((prev) => ({
+                  ...prev,
+                  spiritCoins: Math.min(1000000, prev.spiritCoins + coins),
+                }));
+              }}
+            />
+          </Suspense>
         )}
       </div>
     </div>

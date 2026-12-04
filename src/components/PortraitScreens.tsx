@@ -40,9 +40,8 @@ import {
 import { getChapterTitle, i18n, type Lang } from '../i18n';
 import {
   ALL_TILE_TYPES,
-  CUTE_KRASUE_HERO_IMG,
-  CUTE_PHITAKHON_HERO_IMG,
   GHOST_BADGES,
+  HeroTileTrio,
   ItemIcon,
   SKULL_CANDLE_IMG,
   TileIcon,
@@ -118,7 +117,7 @@ const PortraitTopBar: React.FC<PortraitTopBarProps> = ({
 
     <div className="flex items-center gap-2 min-w-0 justify-center">
       {icon}
-      <h1 className="font-display text-lg font-bold text-amber-50 truncate drop-shadow-[0_2px_6px_rgba(10,5,20,0.8)]">
+      <h1 className="font-display text-lg font-bold text-amber-50 truncate">
         {title}
       </h1>
     </div>
@@ -225,7 +224,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
           })}
         </div>
 
-        <h2 className="font-display text-2xl font-bold text-amber-50 mb-1.5 text-balance drop-shadow-[0_2px_10px_rgba(10,5,20,0.8)]">
+        <h2 className="font-display text-2xl font-bold text-amber-50 mb-1.5 text-balance">
           {isDaily ? t.dailyVictoryTitle : isBoss ? t.victoryBossTitle : t.victoryTitle}
         </h2>
         <p className="text-sm text-purple-200/75 mb-5">{t.victorySub}</p>
@@ -963,6 +962,7 @@ export const CompendiumView: React.FC<CompendiumScreenProps> = ({
             return (
               <div
                 key={type}
+                style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 104px' }}
                 className={`p-3.5 rounded-2xl border border-b-[4px] border-b-[#0a0514] flex items-start gap-3.5 ${
                   unlocked
                     ? 'bg-[#1c122e]/92 border-amber-300/30 shadow-[0_8px_18px_rgba(6,3,15,0.5)]'
@@ -2121,45 +2121,18 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
         </header>
 
         <div className="my-auto py-4 flex flex-col items-center text-center">
-          {/* Adorable Chibi Thai Spirit Trio Matching Overhauled Main Menu */}
-          <div className="relative flex items-end justify-center gap-2.5 mb-5">
-            <div
-              className="pointer-events-none absolute -inset-x-10 -inset-y-6 rounded-full opacity-90"
-              style={{
-                background:
-                  'radial-gradient(circle at 50% 55%, rgba(244, 63, 94, 0.3), rgba(251, 191, 36, 0.14) 45%, rgba(16, 9, 28, 0) 70%)',
-              }}
-            />
-            <div className="relative w-16 h-16 rounded-2xl bg-[#1d1230] border-2 border-purple-300/50 border-b-[4px] border-b-[#0a0514] overflow-hidden shadow-[0_12px_26px_rgba(8,4,18,0.85)] -rotate-8">
-              <img
-                src={CUTE_PHITAKHON_HERO_IMG}
-                alt={t.tiles.phitakhon}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="relative w-[84px] h-[84px] rounded-3xl bg-[#221338] border-2 border-rose-300/75 border-b-[5px] border-b-[#0a0514] overflow-hidden shadow-[0_0_34px_rgba(244,63,94,0.42),0_16px_30px_rgba(8,4,18,0.9)] animate-ghost-hover">
-              <img
-                src={CUTE_KRASUE_HERO_IMG}
-                alt={t.tiles.krasue}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="relative w-16 h-16 rounded-2xl bg-[#1d1230] border-2 border-amber-300/60 border-b-[4px] border-b-[#0a0514] p-[3px] overflow-hidden shadow-[0_12px_26px_rgba(8,4,18,0.85)] rotate-8">
-              <TileIcon type="sanphraphum" className="w-full h-full rounded-[11px]" />
-            </div>
-          </div>
+          {/* Authentic In-Game Chibi Thai Spirit Trio Matching Main Menu */}
+          <HeroTileTrio className="mb-5" />
 
           <h1
             className="font-display text-4xl font-bold tracking-wide text-amber-50 text-balance"
             style={{
-              textShadow: '0 4px 20px rgba(10,5,20,0.95), 0 0 28px rgba(244,63,94,0.38)',
+              textShadow: '0 4px 18px rgba(10,5,20,0.95)',
             }}
           >
             {t.appTitle}
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-rose-200/90 tracking-wide drop-shadow-[0_2px_10px_rgba(10,5,20,0.92)]">
+          <p className="mt-1.5 text-sm font-medium text-rose-200/90 tracking-wide">
             {t.appSubtitle}
           </p>
 

@@ -651,6 +651,140 @@ export function generateEndlessWave(wave: number): GeneratedLevel {
   return buildSolvableBoardFromConfig(config, Math.random);
 }
 
+// === Head-to-Head PvP Duel Mode ===
+export const PVP_INITIAL_TRIPLETS = 12; // 36 starting tiles
+export const PVP_INITIAL_TILES = PVP_INITIAL_TRIPLETS * 3;
+export const PVP_INITIAL_TIME_SEC = 60;
+export const PVP_MAX_TIME_SEC = 90;
+export const PVP_MATCH_TIME_BONUS_MS = 2500;
+export const PVP_COMBO3_TIME_BONUS_MS = 2000;
+export const PVP_WIN_COINS = 25;
+export const PVP_LOSE_COINS = 8;
+
+/** Generate deterministic fair PvP board shared identically by both players from the match seed */
+export function generatePvpBoard(seed: string): GeneratedLevel {
+  const rand = createRng(`spirit-tiles-pvp-${seed}`);
+  const seedHash = hashStringSeed(seed);
+  const patterns = ['pagoda', 'cross', 'diamond', 'altar', 'pillars'];
+  const config: LevelConfig = {
+    level: 1,
+    isDaily: false,
+    isEndless: false,
+    isBoss: false,
+    isBreather: false,
+    bossTier: 0,
+    bossDrainMultiplier: 1.0,
+    matchTimeBonusSec: 2.5,
+    triplets: PVP_INITIAL_TRIPLETS,
+    numTypes: 8,
+    maxLayers: 3,
+    saiSinCount: 0,
+    shadowRatio: 0,
+    cursedCount: 0,
+    mirageCount: 0,
+    krasueRoam: false,
+    timeLimitSec: PVP_INITIAL_TIME_SEC,
+    patternName: patterns[seedHash % patterns.length],
+  };
+
+  return buildSolvableBoardFromConfig(config, rand);
+}
+
+/**
+ * Drop 3 identical incoming attack tiles onto a player's PvP board.
+ * Preserves 3-of-a-kind solvability and ensures incoming tiles land on uncovered, non-overlapping slots.
+ */
+export function spawnIncomingPvpTiles(
+  boardTiles: BoardTile[],
+  tileType: TileType,
+  attackId: string,
+  gridCols = 12,
+  gridRows = 14
+): { tiles: BoardTile[]; spawnedIds: string[] } {
+  const nextTiles = [...boardTiles];
+  const spawnedIds: string[] = [];
+  const placedCoords: Array<{ col: number; row: number; layer: number }> = [];
+
+  for (let i = 0; i < 3; i++) {
+    let chosen: { col: number; row: number; layer: number } | null = null;
+
+    // Scan layers 0..5 to find uncovered slots that don't overlap any tile on the same layer
+    for (let layer = 0; layer <= 5 && !chosen; layer++) {
+      const offset = layer % 2 === 1 ? 1 : 0;
+      const candidates: Array<{ col: number; row: number; layer: number; score: number }> = [];
+
+      for (let r = offset; r <= gridRows - 2 - offset; r += 2) {
+        for (let c = offset; c <= gridCols - 2 - offset; c += 2) {
+          const probe = { id: '__probe__', col: c, row: r, layer };
+          let overlapsSameLayer = false;
+          let coveredByHigher = false;
+
+          for (let j = 0; j < nextTiles.length; j++) {
+            const existing = nextTiles[j];
+            if (existing.layer === layer && slotsOverlap(probe, existing)) {
+              overlapsSameLayer = true;
+              break;
+            }
+            if (existing.layer > layer && slotsOverlap(probe, existing)) {
+              coveredByHigher = true;
+              break;
+            }
+          }
+
+          if (overlapsSameLayer || coveredByHigher) continue;
+
+          // Prefer central-ish positions spaced away from other newly dropped tiles in this triplet
+          const distFromCenter = Math.hypot(c + 1 - gridCols / 2, r + 1 - gridRows / 2);
+          let spacingBonus = 0;
+          if (placedCoords.length > 0) {
+            let minDist = Infinity;
+            for (const p of placedCoords) {
+              const d = Math.hypot(c - p.col, r - p.row);
+              if (d < minDist) minDist = d;
+            }
+            spacingBonus = Math.min(minDist, 6) * 1.4;
+          }
+          const score = 10 - distFromCenter * 0.65 + spacingBonus + Math.random() * 1.8;
+          candidates.push({ col: c, row: r, layer, score });
+        }
+      }
+
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => b.score - a.score);
+        chosen = candidates[0];
+      }
+    }
+
+    // Extreme fallback if layers 0..5 are somehow packed: stack on layer 6
+    if (!chosen) {
+      chosen = {
+        col: 2 + i * 3,
+        row: 4 + (i % 2) * 2,
+        layer: 6,
+      };
+    }
+
+    const tileId = `pvp_atk_${attackId}_${i}`;
+    nextTiles.push({
+      id: tileId,
+      type: tileType,
+      col: chosen.col,
+      row: chosen.row,
+      layer: chosen.layer,
+      bound: false,
+      boundNeighborIds: [],
+      shadow: false,
+      revealed: true,
+      cursed: false,
+      cursedMs: 13000,
+    });
+    placedCoords.push(chosen);
+    spawnedIds.push(tileId);
+  }
+
+  return { tiles: nextTiles, spawnedIds };
+}
+
 export function getSortedTrayInsertIndex(tray: TrayTile[], type: TileType): number {
   let lastMatchIdx = -1;
   for (let i = 0; i < tray.length; i++) {

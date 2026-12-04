@@ -383,6 +383,10 @@ export function isFirebaseAvailable(): boolean {
   return Boolean(isFirebaseConfigured && auth && db);
 }
 
+export function getFirestoreDb(): Firestore | null {
+  return db;
+}
+
 export function subscribeToAuth(callback: (user: User | null) => void): () => void {
   if (!auth) {
     callback(null);

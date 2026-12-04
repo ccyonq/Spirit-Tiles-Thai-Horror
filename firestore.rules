@@ -39,6 +39,13 @@ service cloud.firestore {
       return badge is string && badge in ['krasue', 'phitakhon', 'kuman', 'sanphraphum', 'yant', 'lotus', 'lantern', 'crow'];
     }
 
+    function isValidTileType(tileType) {
+      return tileType is string && tileType in [
+        'krasue', 'phitakhon', 'kuman', 'sanphraphum', 'yant', 'lotus',
+        'incense', 'lantern', 'mirror', 'kris', 'betel', 'crow'
+      ];
+    }
+
     function isValidLang(lang) {
       return lang is string && lang in ['en', 'th'];
     }
@@ -80,6 +87,22 @@ service cloud.firestore {
 
     function isValidMarketStatus(status) {
       return status is string && status in ['active', 'sold', 'claimed'];
+    }
+
+    function isValidPvpMode(mode) {
+      return mode is string && mode in ['quick', 'private'];
+    }
+
+    function isValidPvpRoomCode(code) {
+      return code is string && code.size() <= 8 && (code == '' || code.matches('^[A-Z0-9]{4,8}$'));
+    }
+
+    function isValidPvpStatus(status) {
+      return status is string && status in ['waiting', 'active', 'finished', 'cancelled'];
+    }
+
+    function isValidPvpWinReason(reason) {
+      return reason is string && reason in ['', 'cleared', 'timer', 'tray_full', 'forfeit'];
     }
 
     function itemCountFor(userData, itemId) {
@@ -199,6 +222,66 @@ service cloud.firestore {
         && data.buyerUid is string && data.buyerUid.size() <= 128 && (data.buyerUid == '' || isValidId(data.buyerUid))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidPvpMatch(data) {
+      return data.keys().hasAll([
+          'mode', 'roomCode', 'status', 'seed', 'initialTiles', 'durationSec',
+          'hostUid', 'hostName', 'hostBadge', 'hostTilesLeft', 'hostTimeMs', 'hostSentCount', 'hostCombo', 'hostHeartbeatMs',
+          'guestUid', 'guestName', 'guestBadge', 'guestTilesLeft', 'guestTimeMs', 'guestSentCount', 'guestCombo', 'guestHeartbeatMs',
+          'startedAtMs', 'winnerUid', 'winReason', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'mode', 'roomCode', 'status', 'seed', 'initialTiles', 'durationSec',
+          'hostUid', 'hostName', 'hostBadge', 'hostTilesLeft', 'hostTimeMs', 'hostSentCount', 'hostCombo', 'hostHeartbeatMs',
+          'guestUid', 'guestName', 'guestBadge', 'guestTilesLeft', 'guestTimeMs', 'guestSentCount', 'guestCombo', 'guestHeartbeatMs',
+          'startedAtMs', 'winnerUid', 'winReason', 'createdAt', 'updatedAt'
+        ])
+        && isValidPvpMode(data.mode)
+        && isValidPvpRoomCode(data.roomCode)
+        && isValidPvpStatus(data.status)
+        && data.seed is string && data.seed.size() >= 4 && data.seed.size() <= 64 && data.seed.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.initialTiles is int && data.initialTiles >= 18 && data.initialTiles <= 60
+        && data.durationSec is int && data.durationSec >= 30 && data.durationSec <= 180
+        && isValidId(data.hostUid)
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40
+        && isValidBadge(data.hostBadge)
+        && data.hostTilesLeft is int && data.hostTilesLeft >= 0 && data.hostTilesLeft <= 300
+        && data.hostTimeMs is int && data.hostTimeMs >= 0 && data.hostTimeMs <= 180000
+        && data.hostSentCount is int && data.hostSentCount >= 0 && data.hostSentCount <= 999
+        && data.hostCombo is int && data.hostCombo >= 0 && data.hostCombo <= 99
+        && data.hostHeartbeatMs is int && data.hostHeartbeatMs >= 0 && data.hostHeartbeatMs <= 9999999999999
+        && data.guestUid is string && data.guestUid.size() <= 128 && (data.guestUid == '' || isValidId(data.guestUid))
+        && data.guestName is string && data.guestName.size() <= 40
+        && isValidBadge(data.guestBadge)
+        && data.guestTilesLeft is int && data.guestTilesLeft >= 0 && data.guestTilesLeft <= 300
+        && data.guestTimeMs is int && data.guestTimeMs >= 0 && data.guestTimeMs <= 180000
+        && data.guestSentCount is int && data.guestSentCount >= 0 && data.guestSentCount <= 999
+        && data.guestCombo is int && data.guestCombo >= 0 && data.guestCombo <= 99
+        && data.guestHeartbeatMs is int && data.guestHeartbeatMs >= 0 && data.guestHeartbeatMs <= 9999999999999
+        && data.startedAtMs is int && data.startedAtMs >= 0 && data.startedAtMs <= 9999999999999
+        && data.winnerUid is string && data.winnerUid.size() <= 128 && (data.winnerUid == '' || isValidId(data.winnerUid))
+        && isValidPvpWinReason(data.winReason)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPvpAttack(data) {
+      return data.keys().hasAll([
+          'matchId', 'senderUid', 'targetUid', 'tileType', 'count', 'combo', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'matchId', 'senderUid', 'targetUid', 'tileType', 'count', 'combo', 'createdAt'
+        ])
+        && isValidId(data.matchId)
+        && isValidId(data.senderUid)
+        && data.senderUid == request.auth.uid
+        && isValidId(data.targetUid)
+        && data.targetUid != data.senderUid
+        && isValidTileType(data.tileType)
+        && data.count is int && data.count == 3
+        && data.combo is int && data.combo >= 1 && data.combo <= 99
+        && data.createdAt is timestamp;
     }
 
     // === Collection: /users_v2/{userId} (Owner-Private Progress — Epoch v2) ===
@@ -368,6 +451,180 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users_v2/$(request.auth.uid))
         && itemCountFor(getAfter(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data, existing().itemId)
           == itemCountFor(get(/databases/$(database)/documents/users_v2/$(request.auth.uid)).data, existing().itemId) + 1;
+    }
+
+    // === Collection: /pvpMatches_v2/{matchId} (Real-Time Head-to-Head PvP Duels) ===
+    match /pvpMatches_v2/{matchId} {
+      allow get: if isValidId(matchId) && isSignedIn() && (
+        resource == null
+        || existing().status == 'waiting'
+        || existing().hostUid == request.auth.uid
+        || existing().guestUid == request.auth.uid
+      );
+
+      allow list: if isSignedIn()
+        && request.query.limit != null
+        && request.query.limit <= 20
+        && (
+          existing().status == 'waiting'
+          || existing().hostUid == request.auth.uid
+          || existing().guestUid == request.auth.uid
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(matchId)
+        && isValidPvpMatch(incoming())
+        && incoming().hostUid == request.auth.uid
+        && incoming().guestUid == ''
+        && incoming().guestName == ''
+        && incoming().status == 'waiting'
+        && incoming().winnerUid == ''
+        && incoming().winReason == ''
+        && incoming().startedAtMs == 0
+        && incoming().hostSentCount == 0
+        && incoming().guestSentCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(matchId)
+        && isValidPvpMatch(incoming())
+        && existing().status != 'finished'
+        && existing().status != 'cancelled'
+        && incoming().hostUid == existing().hostUid
+        && incoming().hostName == existing().hostName
+        && incoming().hostBadge == existing().hostBadge
+        && incoming().mode == existing().mode
+        && incoming().roomCode == existing().roomCode
+        && incoming().seed == existing().seed
+        && incoming().initialTiles == existing().initialTiles
+        && incoming().durationSec == existing().durationSec
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Host presence heartbeat while waiting in matchmaking queue
+          (
+            existing().status == 'waiting'
+            && existing().hostUid == request.auth.uid
+            && incoming().status == 'waiting'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hostHeartbeatMs', 'updatedAt'])
+          )
+          ||
+          // Action 2: Host cancels waiting room
+          (
+            existing().status == 'waiting'
+            && existing().hostUid == request.auth.uid
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action 3: Opponent joins waiting room and launches active duel
+          (
+            existing().status == 'waiting'
+            && existing().guestUid == ''
+            && existing().hostUid != request.auth.uid
+            && incoming().guestUid == request.auth.uid
+            && incoming().guestName.size() >= 1
+            && incoming().status == 'active'
+            && incoming().startedAtMs > 0
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestUid', 'guestName', 'guestBadge', 'guestHeartbeatMs', 'status', 'startedAtMs', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 4: Host syncs live tiles/timer/combo state during active duel
+          (
+            existing().status == 'active'
+            && existing().hostUid == request.auth.uid
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'hostTilesLeft', 'hostTimeMs', 'hostSentCount', 'hostCombo', 'hostHeartbeatMs', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 5: Guest syncs live tiles/timer/combo state during active duel
+          (
+            existing().status == 'active'
+            && existing().guestUid == request.auth.uid
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestTilesLeft', 'guestTimeMs', 'guestSentCount', 'guestCombo', 'guestHeartbeatMs', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 6a: Host records duel completion (terminal lock)
+          (
+            existing().status == 'active'
+            && existing().hostUid == request.auth.uid
+            && incoming().status == 'finished'
+            && (incoming().winnerUid == existing().hostUid || incoming().winnerUid == existing().guestUid)
+            && incoming().winReason in ['cleared', 'timer', 'tray_full', 'forfeit']
+            && (incoming().winReason != 'cleared' || (incoming().winnerUid == existing().hostUid && incoming().hostTilesLeft == 0))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'winnerUid', 'winReason', 'hostTilesLeft', 'hostTimeMs', 'hostSentCount', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 6b: Guest records duel completion (terminal lock)
+          (
+            existing().status == 'active'
+            && existing().guestUid == request.auth.uid
+            && incoming().status == 'finished'
+            && (incoming().winnerUid == existing().hostUid || incoming().winnerUid == existing().guestUid)
+            && incoming().winReason in ['cleared', 'timer', 'tray_full', 'forfeit']
+            && (incoming().winReason != 'cleared' || (incoming().winnerUid == existing().guestUid && incoming().guestTilesLeft == 0))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'winnerUid', 'winReason', 'guestTilesLeft', 'guestTimeMs', 'guestSentCount', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(matchId)
+        && existing().hostUid == request.auth.uid
+        && existing().status in ['waiting', 'cancelled'];
+
+      // === Subcollection: /pvpMatches_v2/{matchId}/attacks/{attackId} ===
+      match /attacks/{attackId} {
+        allow get: if isValidId(matchId)
+          && isValidId(attackId)
+          && isSignedIn()
+          && exists(/databases/$(database)/documents/pvpMatches_v2/$(matchId))
+          && (
+            get(/databases/$(database)/documents/pvpMatches_v2/$(matchId)).data.hostUid == request.auth.uid
+            || get(/databases/$(database)/documents/pvpMatches_v2/$(matchId)).data.guestUid == request.auth.uid
+          );
+
+        allow list: if isSignedIn()
+          && request.query.limit != null
+          && request.query.limit <= 60
+          && (
+            existing().targetUid == request.auth.uid
+            || existing().senderUid == request.auth.uid
+          );
+
+        allow create: if isVerifiedUser()
+          && isValidId(matchId)
+          && isValidId(attackId)
+          && isValidPvpAttack(incoming())
+          && incoming().matchId == matchId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/pvpMatches_v2/$(matchId))
+          && get(/databases/$(database)/documents/pvpMatches_v2/$(matchId)).data.status == 'active'
+          && (
+            (
+              get(/databases/$(database)/documents/pvpMatches_v2/$(matchId)).data.hostUid == request.auth.uid
+              && get(/databases/$(database)/documents/pvpMatches_v2/$(matchId)).data.guestUid == incoming().targetUid
+            )
+            ||
+            (
+              get(/databases/$(database)/documents/pvpMatches_v2/$(matchId)).data.guestUid == request.auth.uid
+              && get(/databases/$(database)/documents/pvpMatches_v2/$(matchId)).data.hostUid == incoming().targetUid
+            )
+          );
+
+        allow update, delete: if false;
+      }
     }
 
     // === Retired Pre-Reset Collections (Epoch v1 — Locked Down) ===

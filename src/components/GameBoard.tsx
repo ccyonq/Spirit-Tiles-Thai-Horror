@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import type { BoardTile } from '../game';
 import {
   MIRAGE_CRACK_OVERLAY_URI,
@@ -32,6 +32,7 @@ interface BoardTileItemProps {
   isRevealing: boolean;
   isShroudedFlash: boolean;
   isSwappedFlash: boolean;
+  isIncomingFlash: boolean;
   isEnteringBoard: boolean;
   unitSize: number;
   tilePx: number;
@@ -58,6 +59,7 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
     isRevealing,
     isShroudedFlash,
     isSwappedFlash,
+    isIncomingFlash,
     isEnteringBoard,
     unitSize,
     tilePx,
@@ -78,13 +80,17 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
       };
     }, [id, tileDomRefs]);
 
+    const handleClick = useCallback(() => {
+      onTapId(id);
+    }, [id, onTapId]);
+
     const accent = TILE_ACCENT_COLORS[displayType];
 
     return (
       <button
         ref={btnRef}
         type="button"
-        onClick={() => onTapId(id)}
+        onClick={handleClick}
         disabled={!playable}
         aria-label={ariaLabel}
         className={`absolute rounded-[15px] flex items-center justify-center select-none ${
@@ -134,7 +140,7 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
               : playable
                 ? `5px solid ${accent.edgeBottom}`
                 : '4px solid #090412',
-          boxShadow: playable ? `0 5px 10px rgba(6,2,14,0.82), 0 0 8px ${accent.glow}` : undefined,
+          boxShadow: playable ? '0 4px 8px rgba(6,2,14,0.74)' : undefined,
         }}
       >
         <div className="w-full h-full p-[2px] flex items-center justify-center relative overflow-hidden rounded-[12px]">
@@ -189,6 +195,9 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
           {isSwappedFlash && (
             <div className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-teal-200 bg-teal-300/25 animate-unbind-flash" />
           )}
+          {isIncomingFlash && (
+            <div className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-rose-300 bg-rose-500/40 animate-unbind-flash" />
+          )}
         </div>
       </button>
     );
@@ -208,6 +217,7 @@ interface GameBoardProps {
   revealedFlashIds: Set<string>;
   shroudedFlashIds: Set<string>;
   swappedFlashIds: Set<string>;
+  incomingFlashIds?: Set<string>;
   shadowTitle: string;
   tileLabels: Record<TileType, string>;
   onTapTileId: (tileId: string) => void;
@@ -228,6 +238,7 @@ export const GameBoard: React.FC<GameBoardProps> = React.memo(
     revealedFlashIds,
     shroudedFlashIds,
     swappedFlashIds,
+    incomingFlashIds,
     shadowTitle,
     tileLabels,
     onTapTileId,
@@ -270,6 +281,7 @@ export const GameBoard: React.FC<GameBoardProps> = React.memo(
               isRevealing={revealedFlashIds.size > 0 && revealedFlashIds.has(tile.id)}
               isShroudedFlash={shroudedFlashIds.size > 0 && shroudedFlashIds.has(tile.id)}
               isSwappedFlash={swappedFlashIds.size > 0 && swappedFlashIds.has(tile.id)}
+              isIncomingFlash={Boolean(incomingFlashIds && incomingFlashIds.size > 0 && incomingFlashIds.has(tile.id))}
               isEnteringBoard={isEnteringBoard}
               unitSize={unitSize}
               tilePx={tilePx}

@@ -59,6 +59,8 @@ export interface TranslationDict {
   chapterMapSub: string;
   dailyShrine: string;
   dailyShrineSub: string;
+  dailyModeShort: string;
+  dailyModeDesc: string;
   dailyBestLabel: string;
   dailyBannerLabel: string;
   dailyVictoryTitle: string;
@@ -199,6 +201,8 @@ export interface TranslationDict {
   // Endless Mode
   endlessMode: string;
   endlessModeSub: string;
+  endlessModeShort: string;
+  endlessModeDesc: string;
   endlessNoHeartsTag: string;
   endlessWaveLabel: string;
   endlessGoldLabel: string;
@@ -249,6 +253,56 @@ export interface TranslationDict {
   marketSalesClaimedToast: string;
   marketInvalidPrice: string;
   marketNotEnoughCoins: string;
+  // PvP Spirit Duel Mode
+  pvpTitle: string;
+  pvpMenuSub: string;
+  pvpModeShort: string;
+  pvpModeDesc: string;
+  pvpSubtitle: string;
+  pvpRivalLabel: string;
+  pvpFindMatchBtn: string;
+  pvpConnecting: string;
+  pvpWinRewardLabel: string;
+  pvpTimerTag: string;
+  pvpPrivateRoomTitle: string;
+  pvpCreateRoomBtn: string;
+  pvpRoomCodePlaceholder: string;
+  pvpJoinRoomBtn: string;
+  pvpRulesTitle: string;
+  pvpRule1: string;
+  pvpRule2: string;
+  pvpRule3: string;
+  pvpSearchingTitle: string;
+  pvpWaitingOpponent: string;
+  pvpShareCodeHint: string;
+  pvpSearchingDesc: string;
+  pvpCancelSearch: string;
+  pvpCountdownTip: string;
+  pvpSurrenderBtn: string;
+  pvpSurrenderConfirm: string;
+  pvpSentBanner: string;
+  pvpIncomingBanner: string;
+  pvpSentShort: string;
+  pvpReceivedShort: string;
+  pvpVictoryHeadline: string;
+  pvpDefeatHeadline: string;
+  pvpReasonClearedWin: string;
+  pvpReasonClearedLose: string;
+  pvpReasonTimerWin: string;
+  pvpReasonTimerLose: string;
+  pvpReasonTrayWin: string;
+  pvpReasonTrayLose: string;
+  pvpReasonForfeitWin: string;
+  pvpReasonForfeitLose: string;
+  pvpTilesSentStat: string;
+  pvpPlayAgainBtn: string;
+  pvpOffline: string;
+  pvpMatchmakeError: string;
+  pvpSyncError: string;
+  pvpInvalidCode: string;
+  pvpRoomNotFound: string;
+  pvpRoomFull: string;
+  pvpCannotJoinSelf: string;
   // Item Metadata & Descriptions
   items: Record<InventoryItemId, { name: string; desc: string; tag: string }>;
   // Danger
@@ -289,6 +343,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     chapterMapSub: 'Earn 3 Spirit Flames per level & unlock chapter offering chests',
     dailyShrine: 'Daily Shrine',
     dailyShrineSub: 'Global seeded board',
+    dailyModeShort: 'Daily',
+    dailyModeDesc: 'Seeded board',
     dailyBestLabel: 'Today Best',
     dailyBannerLabel: 'Daily Cursed Shrine',
     dailyVictoryTitle: 'Daily Shrine Cleared',
@@ -422,6 +478,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     useHighPotionBtn: 'Drink Moonlight High Potion (+3 ♥)',
     endlessMode: 'Endless Mode',
     endlessModeSub: '0 ♥ · 60s · Farm Spirit Gold',
+    endlessModeShort: 'Endless',
+    endlessModeDesc: '0 ♥ · Farm gold',
     endlessNoHeartsTag: '0 ♥ Required · Gold Only',
     endlessWaveLabel: 'Wave',
     endlessGoldLabel: 'Spirit Gold',
@@ -470,6 +528,55 @@ export const i18n: Record<Lang, TranslationDict> = {
     marketSalesClaimedToast: 'Collected +{coins} Spirit Coins from {count} market sale(s)!',
     marketInvalidPrice: 'Enter a valid price between 1 and 99,999 Spirit Coins.',
     marketNotEnoughCoins: 'Not enough Spirit Coins to buy this item.',
+    pvpTitle: 'PvP Spirit Duel',
+    pvpMenuSub: '0 ♥ · 1v1 Live Match',
+    pvpModeShort: 'PvP 1v1',
+    pvpModeDesc: '0 ♥ · Live duel',
+    pvpSubtitle: 'Race a live opponent on identical cursed boards! Every 3-match sends 3 tiles onto your rival’s board.',
+    pvpRivalLabel: 'Rival',
+    pvpFindMatchBtn: 'Find Match (Auto)',
+    pvpConnecting: 'Joining Queue...',
+    pvpWinRewardLabel: '+{coins} Coins for Winner',
+    pvpTimerTag: '{sec}s Survival Timer',
+    pvpPrivateRoomTitle: 'Private Duel Room',
+    pvpCreateRoomBtn: 'Create Room',
+    pvpRoomCodePlaceholder: 'Enter 6-char room code',
+    pvpJoinRoomBtn: 'Join',
+    pvpRulesTitle: 'How PvP Works',
+    pvpRule1: 'Match 3 identical tiles to send 3 curse tiles directly onto your opponent’s board.',
+    pvpRule2: 'Clear your entire board first for instant victory — both sides start on the exact same layout.',
+    pvpRule3: 'Matching 3 adds +2.5s to your survival timer (+2s extra per x3 combo). Outlast your rival’s timer or tray to win!',
+    pvpSearchingTitle: 'Finding Opponent',
+    pvpWaitingOpponent: 'Searching...',
+    pvpShareCodeHint: 'Share this code with your friend to start the duel:',
+    pvpSearchingDesc: 'Waiting for another Spirit Hunter in the matchmaking queue. The duel starts automatically once paired.',
+    pvpCancelSearch: 'Cancel Matchmaking',
+    pvpCountdownTip: 'Match 3 to send tiles to your rival!',
+    pvpSurrenderBtn: 'Surrender',
+    pvpSurrenderConfirm: 'Surrender this PvP duel?',
+    pvpSentBanner: 'Sent +3 {tile} to Rival! (+{sec}s)',
+    pvpIncomingBanner: 'Rival sent +{count} {tile}!',
+    pvpSentShort: 'Sent',
+    pvpReceivedShort: 'Incoming',
+    pvpVictoryHeadline: 'DUEL VICTORY!',
+    pvpDefeatHeadline: 'DUEL DEFEAT',
+    pvpReasonClearedWin: 'You cleared your spirit board first!',
+    pvpReasonClearedLose: 'Your rival cleared their board first.',
+    pvpReasonTimerWin: 'You outlasted your rival’s ritual timer!',
+    pvpReasonTimerLose: 'Your ritual survival timer ran out first.',
+    pvpReasonTrayWin: 'Your rival’s 7-slot altar tray overflowed!',
+    pvpReasonTrayLose: 'Your 7-slot altar tray filled up before your rival’s.',
+    pvpReasonForfeitWin: 'Your rival surrendered or disconnected.',
+    pvpReasonForfeitLose: 'You surrendered the spirit duel.',
+    pvpTilesSentStat: 'Tiles Sent',
+    pvpPlayAgainBtn: 'Find New Match',
+    pvpOffline: 'Offline — Connect to the internet to play live PvP.',
+    pvpMatchmakeError: 'Could not start matchmaking right now. Please try again.',
+    pvpSyncError: 'Live duel connection interrupted. Check your network.',
+    pvpInvalidCode: 'Enter a valid 4–8 character room code.',
+    pvpRoomNotFound: 'Room code not found. Double-check the code with your friend.',
+    pvpRoomFull: 'That duel room has already started or closed.',
+    pvpCannotJoinSelf: 'You cannot join your own room.',
     items: {
       rewind: {
         name: 'Rewind',
@@ -628,6 +735,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     chapterMapSub: 'สะสมดาวครบ 15 ดวงต่อบทเพื่อเปิดหีบของขลัง',
     dailyShrine: 'ด่านอาถรรพ์รายวัน',
     dailyShrineSub: 'กระดานท้าประลองประจำวัน',
+    dailyModeShort: 'รายวัน',
+    dailyModeDesc: 'กระดานพิเศษ',
     dailyBestLabel: 'สถิติวันนี้',
     dailyBannerLabel: 'ศาลอาถรรพ์รายวัน',
     dailyVictoryTitle: 'ปลดคำสาปรายวันสำเร็จ',
@@ -761,6 +870,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     useHighPotionBtn: 'ดื่มมหาโอสถจันทรา (+3 ♥)',
     endlessMode: 'โหมดไร้ที่สิ้นสุด',
     endlessModeSub: 'ไม่ใช้ ♥ · 60 วิ · ฟาร์มเหรียญอาคม',
+    endlessModeShort: 'ไร้ที่สิ้นสุด',
+    endlessModeDesc: '0 ♥ · ฟาร์มเหรียญ',
     endlessNoHeartsTag: 'ไม่ใช้ ♥ · รับเฉพาะเหรียญทอง',
     endlessWaveLabel: 'ระลอก',
     endlessGoldLabel: 'เหรียญอาคมที่ฟาร์มได้',
@@ -809,6 +920,55 @@ export const i18n: Record<Lang, TranslationDict> = {
     marketSalesClaimedToast: 'ได้รับ +{coins} เหรียญอาคมจากการขาย {count} รายการ!',
     marketInvalidPrice: 'กรุณาระบุราคาตั้งแต่ 1 ถึง 99,999 เหรียญอาคม',
     marketNotEnoughCoins: 'เหรียญอาคมไม่เพียงพอสำหรับซื้อสินค้านี้',
+    pvpTitle: 'ประลองอาคม PvP',
+    pvpMenuSub: 'ไม่ใช้ ♥ · ดวลสด 1v1',
+    pvpModeShort: 'ดวล PvP',
+    pvpModeDesc: '0 ♥ · ดวลสด 1v1',
+    pvpSubtitle: 'ดวลสดบนกระดานเดียวกันกับผู้เล่นอื่น! ทุกครั้งที่จับคู่ครบ 3 ใบ ไพ่ทั้ง 3 ใบจะพุ่งไปโผล่ฝั่งคู่แข่งทันที',
+    pvpRivalLabel: 'คู่แข่ง',
+    pvpFindMatchBtn: 'จับคู่ต่อสู้อัตโนมัติ',
+    pvpConnecting: 'กำลังเข้าคิว...',
+    pvpWinRewardLabel: 'ผู้ชนะรับ +{coins} เหรียญ',
+    pvpTimerTag: 'เวลาเอาชีวิตรอด {sec} วิ',
+    pvpPrivateRoomTitle: 'ห้องประลองส่วนตัว',
+    pvpCreateRoomBtn: 'สร้างห้อง',
+    pvpRoomCodePlaceholder: 'กรอกรหัสห้อง 6 หลัก',
+    pvpJoinRoomBtn: 'เข้าร่วม',
+    pvpRulesTitle: 'กติกาโหมด PvP',
+    pvpRule1: 'เมื่อจับคู่ไพ่เหมือนกันครบ 3 ใบ ไพ่ชุดนั้นจะถูกส่งไปเพิ่มบนกระดานฝั่งคู่แข่ง 3 ใบทันที',
+    pvpRule2: 'ใครเคลียร์ไพ่บนกระดานหมดก่อนเป็นฝ่ายชนะทันที (ทั้งสองฝั่งเริ่มด้วยกระดานเหมือนกัน)',
+    pvpRule3: 'จับคู่ 3 ใบช่วยต่อเวลา +2.5 วิ (คอมโบ x3 ได้เพิ่มอีก +2 วิ) ใครรอดเวลาได้นานกว่าหรือทำให้อีกฝั่งแท่นเต็มก่อนชนะ!',
+    pvpSearchingTitle: 'กำลังค้นหาคู่แข่ง',
+    pvpWaitingOpponent: 'กำลังจับคู่...',
+    pvpShareCodeHint: 'ส่งรหัสนี้ให้เพื่อนเพื่อเริ่มดวลสดทันที:',
+    pvpSearchingDesc: 'กำลังรอผู้ปราบผีอีกคนในระบบจับคู่ เมื่อพบคู่แข่งแล้วการประลองจะเริ่มโดยอัตโนมัติ',
+    pvpCancelSearch: 'ยกเลิกการจับคู่',
+    pvpCountdownTip: 'จับคู่ 3 ใบเพื่อส่งไพ่ไปป่วนฝั่งคู่แข่ง!',
+    pvpSurrenderBtn: 'ยอมแพ้',
+    pvpSurrenderConfirm: 'ต้องการยอมแพ้การประลองนี้หรือไม่?',
+    pvpSentBanner: 'ส่ง +3 {tile} ไปฝั่งคู่แข่ง! (+{sec} วิ)',
+    pvpIncomingBanner: 'คู่แข่งส่ง +{count} {tile} มาฝั่งคุณ!',
+    pvpSentShort: 'ส่งโจมตี',
+    pvpReceivedShort: 'รับโจมตี',
+    pvpVictoryHeadline: 'ชนะการประลอง!',
+    pvpDefeatHeadline: 'พ่ายแพ้การประลอง',
+    pvpReasonClearedWin: 'คุณเคลียร์กระดานได้สำเร็จก่อนคู่แข่ง!',
+    pvpReasonClearedLose: 'คู่แข่งเคลียร์กระดานได้สำเร็จก่อนคุณ',
+    pvpReasonTimerWin: 'คุณเอาชีวิตรอดได้นานกว่าเวลาของคู่แข่ง!',
+    pvpReasonTimerLose: 'เวลาพิธีของคุณหมดลงก่อนคู่แข่ง',
+    pvpReasonTrayWin: 'แท่นบูชา 7 ช่องของคู่แข่งเต็มก่อน!',
+    pvpReasonTrayLose: 'แท่นบูชา 7 ช่องของคุณเต็มก่อนคู่แข่ง',
+    pvpReasonForfeitWin: 'คู่แข่งยอมแพ้หรือหลุดการเชื่อมต่อ',
+    pvpReasonForfeitLose: 'คุณได้ยอมแพ้การประลองนี้',
+    pvpTilesSentStat: 'ไพ่ที่ส่งไป',
+    pvpPlayAgainBtn: 'ค้นหาคู่แข่งใหม่',
+    pvpOffline: 'ออฟไลน์ — กรุณาเชื่อมต่ออินเทอร์เน็ตเพื่อเล่นโหมด PvP',
+    pvpMatchmakeError: 'ไม่สามารถเริ่มระบบจับคู่ได้ในขณะนี้ กรุณาลองใหม่',
+    pvpSyncError: 'การเชื่อมต่อการประลองขาดหาย โปรดตรวจสอบอินเทอร์เน็ต',
+    pvpInvalidCode: 'กรุณากรอกรหัสห้อง 4–8 ตัวอักษรให้ถูกต้อง',
+    pvpRoomNotFound: 'ไม่พบห้องประลองนี้ กรุณาตรวจสอบรหัสกับเพื่อนอีกครั้ง',
+    pvpRoomFull: 'ห้องประลองนี้เริ่มเกมไปแล้วหรือถูกปิดแล้ว',
+    pvpCannotJoinSelf: 'คุณไม่สามารถเข้าร่วมห้องของตัวเองได้',
     items: {
       rewind: {
         name: 'ย้อนเวลา',

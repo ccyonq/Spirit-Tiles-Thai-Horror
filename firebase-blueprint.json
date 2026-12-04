@@ -349,6 +349,240 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PvpMatch": {
+      "title": "PvpMatch",
+      "description": "Real-time head-to-head PvP matchmaking room and live duel state.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["quick", "private"],
+          "description": "Matchmaking queue mode: quick auto-match or private room code."
+        },
+        "roomCode": {
+          "type": "string",
+          "maxLength": 8,
+          "pattern": "^$|^[A-Z0-9]{4,8}$",
+          "description": "Optional uppercase room code for private duels, or empty string for quick match."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "active", "finished", "cancelled"],
+          "description": "Lifecycle status of the PvP duel."
+        },
+        "seed": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Shared deterministic board seed so both players begin with identical layouts."
+        },
+        "initialTiles": {
+          "type": "integer",
+          "description": "Starting board tile count (18 to 60)."
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Starting personal survival timer in seconds (30 to 180)."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the room host."
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display name of the host."
+        },
+        "hostBadge": {
+          "type": "string",
+          "enum": ["krasue", "phitakhon", "kuman", "sanphraphum", "yant", "lotus", "lantern", "crow"],
+          "description": "Public spirit badge of the host."
+        },
+        "hostTilesLeft": {
+          "type": "integer",
+          "description": "Host's current remaining tile count (0 to 300)."
+        },
+        "hostTimeMs": {
+          "type": "integer",
+          "description": "Host's current remaining survival timer in milliseconds (0 to 180000)."
+        },
+        "hostSentCount": {
+          "type": "integer",
+          "description": "Total attack tiles sent by host to guest (0 to 999)."
+        },
+        "hostCombo": {
+          "type": "integer",
+          "description": "Host's current combo count (0 to 99)."
+        },
+        "hostHeartbeatMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds of host's latest presence heartbeat."
+        },
+        "guestUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the opponent who joined, or empty string while waiting."
+        },
+        "guestName": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Public display name of the opponent, or empty string while waiting."
+        },
+        "guestBadge": {
+          "type": "string",
+          "enum": ["krasue", "phitakhon", "kuman", "sanphraphum", "yant", "lotus", "lantern", "crow"],
+          "description": "Public spirit badge of the opponent."
+        },
+        "guestTilesLeft": {
+          "type": "integer",
+          "description": "Guest's current remaining tile count (0 to 300)."
+        },
+        "guestTimeMs": {
+          "type": "integer",
+          "description": "Guest's current remaining survival timer in milliseconds (0 to 180000)."
+        },
+        "guestSentCount": {
+          "type": "integer",
+          "description": "Total attack tiles sent by guest to host (0 to 999)."
+        },
+        "guestCombo": {
+          "type": "integer",
+          "description": "Guest's current combo count (0 to 99)."
+        },
+        "guestHeartbeatMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds of guest's latest presence heartbeat."
+        },
+        "startedAtMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds when opponent joined and the duel countdown started."
+        },
+        "winnerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the winning player once finished, or empty string."
+        },
+        "winReason": {
+          "type": "string",
+          "enum": ["", "cleared", "timer", "tray_full", "forfeit"],
+          "description": "How the PvP duel ended."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when match was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest state update."
+        }
+      },
+      "required": [
+        "mode",
+        "roomCode",
+        "status",
+        "seed",
+        "initialTiles",
+        "durationSec",
+        "hostUid",
+        "hostName",
+        "hostBadge",
+        "hostTilesLeft",
+        "hostTimeMs",
+        "hostSentCount",
+        "hostCombo",
+        "hostHeartbeatMs",
+        "guestUid",
+        "guestName",
+        "guestBadge",
+        "guestTilesLeft",
+        "guestTimeMs",
+        "guestSentCount",
+        "guestCombo",
+        "guestHeartbeatMs",
+        "startedAtMs",
+        "winnerUid",
+        "winReason",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PvpAttack": {
+      "title": "PvpAttack",
+      "description": "Immutable 3-tile attack event sent from one PvP participant to their opponent upon matching a triplet.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent PvP match document ID."
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the attacking player."
+        },
+        "targetUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the receiving opponent."
+        },
+        "tileType": {
+          "type": "string",
+          "enum": [
+            "krasue",
+            "phitakhon",
+            "kuman",
+            "sanphraphum",
+            "yant",
+            "lotus",
+            "incense",
+            "lantern",
+            "mirror",
+            "kris",
+            "betel",
+            "crow"
+          ],
+          "description": "Matched spirit tile type sent as 3 incoming tiles onto opponent's board."
+        },
+        "count": {
+          "type": "integer",
+          "description": "Number of tiles sent (always 3)."
+        },
+        "combo": {
+          "type": "integer",
+          "description": "Attacker's combo streak at the moment of the match (1 to 99)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the 3-tile attack was launched."
+        }
+      },
+      "required": [
+        "matchId",
+        "senderUid",
+        "targetUid",
+        "tileType",
+        "count",
+        "combo",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -375,6 +609,18 @@
         "$ref": "#/entities/MarketListing"
       },
       "description": "Player-to-player Spirit Market listings for trading inventory items for Spirit Coins (reset progression epoch v2)."
+    },
+    "/pvpMatches_v2/{matchId}": {
+      "schema": {
+        "$ref": "#/entities/PvpMatch"
+      },
+      "description": "Real-time head-to-head PvP matchmaking rooms and live duel state."
+    },
+    "/pvpMatches_v2/{matchId}/attacks/{attackId}": {
+      "schema": {
+        "$ref": "#/entities/PvpAttack"
+      },
+      "description": "Immutable 3-tile match attacks sent from one player to their opponent during an active PvP duel."
     }
   }
 }

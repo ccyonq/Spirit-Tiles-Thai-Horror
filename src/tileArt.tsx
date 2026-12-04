@@ -1,10 +1,7 @@
 import React from 'react';
 import cuteShrineMenuImg from './assets/images/cute_thai_shrine_menu_1796364563421.jpg';
 import cuteBoardBgImg from './assets/images/cute_thai_board_bg_1796364565784.jpg';
-import cuteKrasueHeroImg from './assets/images/cute_krasue_hero_1796364566792.jpg';
-import cutePhitakhonHeroImg from './assets/images/cute_phitakhon_hero_1796364567183.jpg';
 import cuteSkullCandleImg from './assets/images/cute_skull_candle_1796364568193.jpg';
-import tileShadowHandImg from './assets/images/tile_shadow_hand.jpg';
 import cuteItemRewindImg from './assets/images/cute_item_rewind_1796366418335.jpg';
 import cuteItemShuffleImg from './assets/images/cute_item_shuffle_1796366420527.jpg';
 import cuteItemThirdEyeImg from './assets/images/cute_item_thirdeye_1796366420705.jpg';
@@ -14,10 +11,7 @@ import cuteItemHighPotionImg from './assets/images/cute_item_high_potion_1796366
 
 export const HORROR_MENU_BACKDROP_IMG = cuteShrineMenuImg;
 export const HORROR_BOARD_BACKDROP_IMG = cuteBoardBgImg;
-export const CUTE_KRASUE_HERO_IMG = cuteKrasueHeroImg;
-export const CUTE_PHITAKHON_HERO_IMG = cutePhitakhonHeroImg;
 export const SKULL_CANDLE_IMG = cuteSkullCandleImg;
-export const SHADOW_HAND_IMG = tileShadowHandImg;
 
 export type TileType =
   | 'krasue'
@@ -521,6 +515,67 @@ export const TileIcon: React.FC<TileIconProps> = React.memo(
     </div>
   )
 );
+
+const HERO_LOGO_TILES: Array<{
+  type: TileType;
+  sizeClass: string;
+  innerRadius: string;
+  frameClass: string;
+  bottomWidth: string;
+}> = [
+  {
+    type: 'phitakhon',
+    sizeClass: 'w-[58px] h-[64px]',
+    innerRadius: 'rounded-[13px]',
+    frameClass: 'rounded-[17px] -rotate-8 shadow-[0_10px_20px_rgba(6,2,14,0.72)]',
+    bottomWidth: '5px',
+  },
+  {
+    type: 'krasue',
+    sizeClass: 'w-[78px] h-[86px]',
+    innerRadius: 'rounded-[17px]',
+    frameClass: 'rounded-[21px] shadow-[0_14px_26px_rgba(6,2,14,0.82)] animate-ghost-hover',
+    bottomWidth: '6px',
+  },
+  {
+    type: 'sanphraphum',
+    sizeClass: 'w-[58px] h-[64px]',
+    innerRadius: 'rounded-[13px]',
+    frameClass: 'rounded-[17px] rotate-8 shadow-[0_10px_20px_rgba(6,2,14,0.72)]',
+    bottomWidth: '5px',
+  },
+];
+
+/** Authentic in-game spirit tile trio used as the main title & auth emblem */
+export const HeroTileTrio: React.FC<{ className?: string }> = React.memo(({ className = '' }) => (
+  <div className={`relative flex items-end justify-center gap-2.5 select-none ${className}`}>
+    <div
+      className="pointer-events-none absolute -inset-x-10 -inset-y-5 rounded-full opacity-80"
+      style={{
+        background:
+          'radial-gradient(circle at 50% 56%, rgba(52, 211, 153, 0.22), rgba(192, 132, 252, 0.14) 48%, transparent 72%)',
+      }}
+    />
+    {HERO_LOGO_TILES.map((item) => {
+      const accent = TILE_ACCENT_COLORS[item.type];
+      return (
+        <div
+          key={item.type}
+          className={`relative p-[2.5px] overflow-hidden shrink-0 ${item.sizeClass} ${item.frameClass}`}
+          style={{
+            background: accent.bgBottom,
+            borderTop: `2px solid ${accent.rim}`,
+            borderLeft: `2px solid ${accent.rim}`,
+            borderRight: `2px solid ${accent.rim}`,
+            borderBottom: `${item.bottomWidth} solid ${accent.edgeBottom}`,
+          }}
+        >
+          <TileIcon type={item.type} className={`w-full h-full ${item.innerRadius}`} />
+        </div>
+      );
+    })}
+  </div>
+));
 
 const SHADOW_FACE_STYLE: React.CSSProperties = {
   background: 'radial-gradient(circle at 50% 40%, #2a1842 0%, #11091f 75%, #090412 100%)',

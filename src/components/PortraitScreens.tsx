@@ -102,7 +102,7 @@ const PortraitTopBar: React.FC<PortraitTopBarProps> = ({
   icon,
   rightSlot,
 }) => (
-  <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/92 backdrop-blur-md flex items-center justify-between gap-2">
+  <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/92 flex items-center justify-between gap-2">
     <div className="min-w-[44px] flex items-center justify-start">
       {onBack && (
         <button
@@ -231,7 +231,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         <p className="text-sm text-purple-200/75 mb-5">{t.victorySub}</p>
 
         <div className="w-full mb-3 grid grid-cols-2 gap-2.5 text-left">
-          <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
+          <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
             <div className="text-[11px] text-purple-200/70 flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-emerald-300" />
               <span>{isDaily ? t.dailyClearTimeStat : t.timeRemainingStat}</span>
@@ -240,7 +240,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
               {isDaily ? formatDurationMs(clearTimeMs) : formatSeconds(timeRemainingSec)}
             </div>
           </div>
-          <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
+          <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
             <div className="text-[11px] text-purple-200/70 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5 text-amber-300" />
               <span>{t.maxComboStat}</span>
@@ -252,7 +252,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
 
         {/* Spirit Coins + Stage-End Dropped Loot */}
-        <div className="w-full py-3.5 px-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-amber-300/30 border-b-[4px] border-b-[#0a0514] space-y-3 text-sm text-left">
+        <div className="w-full py-3.5 px-4 rounded-2xl bg-[#1c122e]/92 border border-amber-300/30 border-b-[4px] border-b-[#0a0514] space-y-3 text-sm text-left">
           <div className="flex items-center justify-between gap-2">
             <span className="text-purple-200/75 shrink-0">{t.spiritCoinsLabel}</span>
             <span className="font-mono font-bold text-amber-300 flex items-center gap-1 tabular-nums">
@@ -311,7 +311,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
         {isDaily ? (
           <button
             type="button"
@@ -439,8 +439,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
               className="pointer-events-none absolute -inset-4 rounded-full animate-candle-ambience"
               style={{
                 background:
-                  'radial-gradient(circle at center, rgba(244, 63, 94, 0.5), rgba(251, 191, 36, 0.2) 55%, transparent 72%)',
-                filter: 'blur(12px)',
+                  'radial-gradient(circle at center, rgba(244, 63, 94, 0.45), rgba(251, 191, 36, 0.16) 52%, transparent 72%)',
               }}
             />
             <div className="relative w-24 h-24 rounded-3xl bg-[#190d28] border-2 border-rose-300/75 border-b-[4px] border-b-[#0a0514] overflow-hidden flex items-center justify-center shadow-[0_0_38px_rgba(244,63,94,0.48),0_14px_28px_rgba(8,4,18,0.92)] shrink-0">
@@ -540,7 +539,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
           </p>
 
           {/* Hearts Status Row */}
-          <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2 text-xs">
+          <div className="w-full mb-3 py-3 px-4 rounded-2xl bg-[#1c122e]/92 border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5">
               {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
                 const filled = idx < hearts;
@@ -565,7 +564,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
           </div>
 
           {needsCoinsForRetry && !canAffordRetry && (
-            <div className="w-full mb-3 p-4 rounded-2xl bg-[#2a192e]/92 backdrop-blur-md border border-amber-300/45 border-b-[4px] border-b-[#0a0514] text-left">
+            <div className="w-full mb-3 p-4 rounded-2xl bg-[#2a192e]/92 border border-amber-300/45 border-b-[4px] border-b-[#0a0514] text-left">
               <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
                 <Coins className="w-4 h-4 text-amber-300 shrink-0" />
                 <span>{t.notEnoughCoinsTitle}</span>
@@ -578,7 +577,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
 
           {!hasHeartsForRetry && (
             <div className="w-full space-y-2.5 text-left">
-              <div className="w-full p-3.5 rounded-2xl bg-[#2a1126]/92 backdrop-blur-md border border-rose-400/40 border-b-[4px] border-b-[#0a0514] space-y-1.5">
+              <div className="w-full p-3.5 rounded-2xl bg-[#2a1126]/92 border border-rose-400/40 border-b-[4px] border-b-[#0a0514] space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs font-bold text-rose-200">
                   <span>{t.outOfHeartsTitle}</span>
                   <span className="font-mono text-amber-100 tabular-nums">
@@ -588,7 +587,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                 <p className="text-xs text-purple-100/80 leading-relaxed">{t.outOfHeartsDesc}</p>
               </div>
 
-              <div className="w-full p-3.5 rounded-2xl bg-[#261a2e]/92 backdrop-blur-md border border-amber-300/40 border-b-[4px] border-b-[#0a0514] space-y-1.5">
+              <div className="w-full p-3.5 rounded-2xl bg-[#261a2e]/92 border border-amber-300/40 border-b-[4px] border-b-[#0a0514] space-y-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-amber-200">
                   <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
                   <span>{t.endlessTipTitle}</span>
@@ -600,7 +599,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
         </div>
       </main>
 
-      <footer className="relative z-10 shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-rose-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
+      <footer className="relative z-10 shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-rose-300/15 bg-[#120a20]/95 space-y-2">
         {!hasHeartsForRetry ? (
           <>
             <button
@@ -1098,7 +1097,7 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
         <p className="text-xs text-purple-200/75 px-0.5">{t.chapterMapSub}</p>
 
         {/* Chapter Summary + 15-Star Chest */}
-        <div className="p-3.5 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/25 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2.5">
+        <div className="p-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/25 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2.5">
           <div className="min-w-0">
             <div className="text-sm font-bold text-amber-50 truncate">
               {getChapterTitle(selectedChapter, lang)}
@@ -1229,7 +1228,7 @@ export const InsufficientCoinsView: React.FC<InsufficientCoinsScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
         <button
           type="button"
           onClick={onOpenChapters}
@@ -1336,7 +1335,7 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
         {/* Audio & Language */}
-        <section className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3.5">
+        <section className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 text-sm font-medium text-amber-50">
               <Music className="w-4 h-4 text-amber-300" />
@@ -1407,7 +1406,7 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
         </section>
 
         {/* Profile & Spirit Badge (Syncs to Leaderboard) */}
-        <section className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3.5">
+        <section className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3.5">
           <label className="block">
             <span className="text-xs font-semibold text-purple-200/75">{t.displayName}</span>
             <input
@@ -1460,7 +1459,7 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
         </section>
 
         {/* Account & PWA Install */}
-        <section className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-2.5">
+        <section className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-2.5">
           {firebaseReady && currentUser && (
             <div className="space-y-2.5">
               <div className="text-xs text-purple-200/70 flex items-center justify-between gap-2">
@@ -1525,7 +1524,7 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({ lang, onBack }) 
       />
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
-        <div className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
+        <div className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
           <ol className="space-y-3 text-xs sm:text-sm text-purple-100/85 leading-relaxed list-decimal list-inside">
             <li>{t.rule1}</li>
             <li>{t.rule2}</li>
@@ -1538,7 +1537,7 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({ lang, onBack }) 
           </ol>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3 text-xs">
+        <div className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3 text-xs">
           <div className="flex items-start gap-2.5">
             <span className="font-bold text-amber-300 whitespace-nowrap">{t.rewind}:</span>
             <span className="text-purple-100/75 leading-relaxed">{t.rewindDesc}</span>
@@ -1586,7 +1585,7 @@ export const IOSInstallView: React.FC<IOSInstallScreenProps> = ({ lang, onBack }
             <Download className="w-8 h-8" />
           </div>
           <h2 className="font-display text-xl font-bold text-amber-200">{t.iosInstallTitle}</h2>
-          <div className="w-full max-w-[340px] p-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-purple-300/20 border-b-[4px] border-b-[#0a0514] text-left">
+          <div className="w-full max-w-[340px] p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] text-left">
             <ol className="text-sm text-purple-100/85 space-y-3 list-decimal list-inside leading-relaxed">
               <li>{t.iosInstallStep1}</li>
               <li>{t.iosInstallStep2}</li>
@@ -1595,7 +1594,7 @@ export const IOSInstallView: React.FC<IOSInstallScreenProps> = ({ lang, onBack }
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95">
         <button
           type="button"
           onClick={onBack}
@@ -1787,7 +1786,7 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
         )}
       </main>
 
-      <footer className="shrink-0 px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md">
+      <footer className="shrink-0 px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95">
         <button
           type="button"
           onClick={onOpenMarket}
@@ -1849,7 +1848,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
             </p>
           </div>
 
-          <div className="w-full max-w-[360px] py-3 px-4 rounded-2xl bg-[#1c122e]/92 backdrop-blur-md border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between text-xs">
+          <div className="w-full max-w-[360px] py-3 px-4 rounded-2xl bg-[#1c122e]/92 border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between text-xs">
             <span className="text-purple-200/75">{t.nextHeartIn}</span>
             <span className="font-mono text-base font-bold text-rose-300 tabular-nums">
               {formatRecoveryCountdown(nextHeartInMs)}
@@ -1857,7 +1856,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
           </div>
 
           {/* Tip: Farm Spirit Gold in Endless Mode & Buy Potions in the Spirit Market */}
-          <div className="w-full max-w-[360px] p-4 rounded-2xl bg-[#271b30]/92 backdrop-blur-md border border-amber-300/40 border-b-[4px] border-b-[#0a0514] text-left space-y-1.5">
+          <div className="w-full max-w-[360px] p-4 rounded-2xl bg-[#271b30]/92 border border-amber-300/40 border-b-[4px] border-b-[#0a0514] text-left space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
               <InfinityIcon className="w-4 h-4 text-amber-300 shrink-0" />
               <span>{t.endlessTipTitle}</span>
@@ -1867,7 +1866,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
+      <footer className="shrink-0 px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
         <button
           type="button"
           onClick={onStartEndless}
@@ -2043,7 +2042,7 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 backdrop-blur-md space-y-2">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
         <button
           type="button"
           onClick={onPlayAgain}
@@ -2115,7 +2114,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
           <button
             type="button"
             onClick={() => onSetLang(lang === 'th' ? 'en' : 'th')}
-            className="min-h-[40px] px-3.5 rounded-2xl bg-[#1c122e]/88 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-bold text-amber-200 hover:border-amber-300/55 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] px-3.5 rounded-2xl bg-[#1c122e]/88 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-bold text-amber-200 hover:border-amber-300/55 transition cursor-pointer whitespace-nowrap"
           >
             {lang === 'th' ? 'ไทย · EN' : 'EN · ไทย'}
           </button>
@@ -2128,8 +2127,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
               className="pointer-events-none absolute -inset-x-10 -inset-y-6 rounded-full opacity-90"
               style={{
                 background:
-                  'radial-gradient(circle at 50% 55%, rgba(244, 63, 94, 0.34), rgba(251, 191, 36, 0.16) 45%, rgba(16, 9, 28, 0) 70%)',
-                filter: 'blur(16px)',
+                  'radial-gradient(circle at 50% 55%, rgba(244, 63, 94, 0.3), rgba(251, 191, 36, 0.14) 45%, rgba(16, 9, 28, 0) 70%)',
               }}
             />
             <div className="relative w-16 h-16 rounded-2xl bg-[#1d1230] border-2 border-purple-300/50 border-b-[4px] border-b-[#0a0514] overflow-hidden shadow-[0_12px_26px_rgba(8,4,18,0.85)] -rotate-8">
@@ -2178,12 +2176,12 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
               <span>{t.authSyncing}</span>
             </div>
           ) : currentUser && cloudSyncError ? (
-            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#2a1126]/92 backdrop-blur-md border border-rose-400/45 border-b-[4px] border-b-[#0a0514] space-y-2.5 text-center">
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#2a1126]/92 border border-rose-400/45 border-b-[4px] border-b-[#0a0514] space-y-2.5 text-center">
               <div className="text-sm font-bold text-rose-200">{t.authSyncFailedTitle}</div>
               <p className="text-xs text-purple-100/80 leading-relaxed">{t.authSyncFailedDesc}</p>
             </div>
           ) : (
-            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#1c122e]/90 backdrop-blur-md border border-purple-300/25 border-b-[4px] border-b-[#0a0514] space-y-2 text-center shadow-[0_12px_30px_rgba(8,4,18,0.72)]">
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#1c122e]/90 border border-purple-300/25 border-b-[4px] border-b-[#0a0514] space-y-2 text-center shadow-[0_12px_30px_rgba(8,4,18,0.72)]">
               <div className="text-sm font-bold text-amber-200">{t.authGateTitle}</div>
               <p className="text-xs text-purple-100/80 leading-relaxed">{t.authGateDesc}</p>
               {authError && (

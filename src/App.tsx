@@ -30,7 +30,6 @@ import {
   CUTE_PHITAKHON_HERO_IMG,
   ItemIcon,
   RitualCandle,
-  ShadowSpiritFace,
   TILE_ACCENT_COLORS,
   TileIcon,
   type GhostBadge,
@@ -121,6 +120,8 @@ import {
 } from './components/PortraitScreens';
 import { SpiritMarket } from './components/SpiritMarket';
 import { HorrorMistAtmosphere } from './components/HorrorMistAtmosphere';
+import { GameBoard } from './components/GameBoard';
+import { MatchFxOverlay, type FlyingTileAnim, type MatchFxHandle } from './components/MatchFxOverlay';
 
 type ScreenState =
   | 'MENU'
@@ -138,45 +139,6 @@ type ScreenState =
   | 'IOS_INSTALL'
   | 'OUT_OF_HEARTS'
   | 'INSUFFICIENT_COINS';
-
-interface FlyingTileAnim {
-  id: string;
-  type: TileType;
-  startX: number;
-  startY: number;
-  width: number;
-  height: number;
-  dx: number;
-  dy: number;
-  scaleEnd: number;
-}
-
-interface Particle {
-  id: string;
-  x: number;
-  y: number;
-  px: number;
-  py: number;
-  color: string;
-  size: number;
-}
-
-interface FloatingCombo {
-  id: string;
-  x: number;
-  y: number;
-  text: string;
-  subtext?: string;
-  color: string;
-  comboNum: number;
-}
-
-interface ShockwaveRing {
-  id: string;
-  x: number;
-  y: number;
-  color: string;
-}
 
 interface TimeGainPopup {
   id: string;
@@ -355,19 +317,16 @@ export default function App() {
   );
 
   // === Juice, Horror & Visual Feedback State ===
-  const [flyingTiles, setFlyingTiles] = useState<FlyingTileAnim[]>([]);
+  const [flyingIds, setFlyingIds] = useState<string[]>([]);
   const [matchingIds, setMatchingIds] = useState<Set<string>>(new Set());
   const [unboundFlashIds, setUnboundFlashIds] = useState<Set<string>>(new Set());
   const [revealedFlashIds, setRevealedFlashIds] = useState<Set<string>>(new Set());
   const [shroudedFlashIds, setShroudedFlashIds] = useState<Set<string>>(new Set());
   const [swappedFlashIds, setSwappedFlashIds] = useState<Set<string>>(new Set());
-  const [particles, setParticles] = useState<Particle[]>([]);
-  const [shockwaves, setShockwaves] = useState<ShockwaveRing[]>([]);
-  const [combos, setCombos] = useState<FloatingCombo[]>([]);
   const [activeCombo, setActiveCombo] = useState<number>(0);
   const [comboAnimKey, setComboAnimKey] = useState<number>(0);
   const [maxCombo, setMaxCombo] = useState<number>(1);
-  const [feverRemainingMs, setFeverRemainingMs] = useState<number>(0);
+  const [feverActive, setFeverActive] = useState<boolean>(false);
   const [isShaking, setIsShaking] = useState(false);
   const [jumpscareFlash, setJumpscareFlash] = useState<JumpscareFlash | null>(null);
   const [eventToast, setEventToast] = useState<string | null>(null);
@@ -379,15 +338,17 @@ export default function App() {
   const [freezeSnapKey, setFreezeSnapKey] = useState<number>(0);
   const [timeGainPopups, setTimeGainPopups] = useState<TimeGainPopup[]>([]);
 
-  // Endless Mode Survival State
+  // Endless Mode Survival State (whole-second quantized during play to avoid 12.5Hz root re-renders)
   const [endlessSurvivedMs, setEndlessSurvivedMs] = useState<number>(0);
   const [endlessWavesCleared, setEndlessWavesCleared] = useState<number>(0);
   const [endlessWaveBonusGold, setEndlessWaveBonusGold] = useState<number>(0);
   const [endlessFinalGold, setEndlessFinalGold] = useState<number>(0);
   const [endlessEndReason, setEndlessEndReason] = useState<'tray' | 'timeout'>('timeout');
 
-  // Refs for geometry, timers & race-free interval access
+  // Refs for geometry, direct-DOM timer bar, isolated FX overlay & race-free interval access
   const boardStageRef = useRef<HTMLDivElement | null>(null);
+  const timerBarFillRef = useRef<HTMLDivElement | null>(null);
+  const fxRef = useRef<MatchFxHandle | null>(null);
   const tileDomRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const traySlotRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [stageSize, setStageSize] = useState({ width: 360, height: 420 });
@@ -401,16 +362,21 @@ export default function App() {
   const eventToastTimerRef = useRef<number | null>(null);
   const shuffleTimerRef = useRef<number | null>(null);
   const swirlEndTimerRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+  const cloudSyncDebounceRef = useRef<number | null>(null);
 
   const bossFreezeRef = useRef<number>(0);
+  const bossFreezeDisplayDeciRef = useRef<number>(0);
   const bossDrainAudioAccumRef = useRef<number>(0);
   const bossAttackAccumRef = useRef<number>(0);
   const krasueRoamAccumRef = useRef<number>(0);
   const heartbeatAccumRef = useRef<number>(0);
   const feverRemainingRef = useRef<number>(0);
   const bossEnragedPhaseRef = useRef<number>(0);
+  const cursedMsMapRef = useRef<Map<string, number>>(new Map());
 
   const endlessSurvivedMsRef = useRef<number>(0);
+  const endlessSurvivedSecRef = useRef<number>(0);
   const endlessWaveBonusGoldRef = useRef<number>(0);
   const endlessWavesClearedRef = useRef<number>(0);
   const endlessEndedRef = useRef<boolean>(false);
@@ -421,14 +387,16 @@ export default function App() {
   const heartLostThisAttemptRef = useRef<boolean>(false);
   const matchingInProgressRef = useRef(false);
   const lastWholeSecRef = useRef<number>(levelData.config.timeLimitSec);
+  const lastTimerDisplayBucketRef = useRef<number>(levelData.config.timeLimitSec * 10);
   const warningPlayedRef = useRef<boolean>(false);
 
   const boardTilesRef = useRef(boardTiles);
   boardTilesRef.current = boardTiles;
   const trayRef = useRef(tray);
   trayRef.current = tray;
-  const timeRemainingRef = useRef(timeRemainingMs);
-  timeRemainingRef.current = timeRemainingMs;
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  const timeRemainingRef = useRef(levelData.config.timeLimitSec * 1000);
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const langRef = useRef(lang);
@@ -451,6 +419,8 @@ export default function App() {
       if (eventToastTimerRef.current !== null) clearTimeout(eventToastTimerRef.current);
       if (shuffleTimerRef.current !== null) clearTimeout(shuffleTimerRef.current);
       if (swirlEndTimerRef.current !== null) clearTimeout(swirlEndTimerRef.current);
+      if (shakeTimerRef.current !== null) clearTimeout(shakeTimerRef.current);
+      if (cloudSyncDebounceRef.current !== null) clearTimeout(cloudSyncDebounceRef.current);
       if (authToastTimerRef.current !== null) clearTimeout(authToastTimerRef.current);
       userProgressUnsubRef.current?.();
       userProgressUnsubRef.current = null;
@@ -549,11 +519,9 @@ export default function App() {
     setTray([]);
     setPocketTile(null);
     setMoveHistory([]);
-    setFlyingTiles([]);
+    setFlyingIds([]);
+    fxRef.current?.clearAll();
     setMatchingIds(new Set());
-    setParticles([]);
-    setShockwaves([]);
-    setCombos([]);
     setTimeGainPopups([]);
     setJumpscareFlash(null);
     setEventToast(null);
@@ -678,8 +646,12 @@ export default function App() {
   }, [showStatusToast]);
 
   // Sync helper: strictly persists authenticated account progress to Firestore (no local saves)
+  // Supports optional trailing debounce for rapid mid-level banishedCounts updates so combo streaks never stutter
   const commitProgress = useCallback(
-    (updater: (prev: PlayerProgress) => PlayerProgress): PlayerProgress | null => {
+    (
+      updater: (prev: PlayerProgress) => PlayerProgress,
+      options?: { debounceMs?: number }
+    ): PlayerProgress | null => {
       const u = userRef.current;
       if (!u || cloudSyncedUidRef.current !== u.uid) return null;
 
@@ -687,14 +659,32 @@ export default function App() {
       progressRef.current = next;
       setProgress(next);
 
-      if (isFirebaseAvailable() && navigator.onLine) {
-        pendingCloudSyncRef.current = false;
-        writeCloudProgress(u, next).catch((err) => {
+      const flushNow = () => {
+        if (cloudSyncDebounceRef.current !== null) {
+          clearTimeout(cloudSyncDebounceRef.current);
+          cloudSyncDebounceRef.current = null;
+        }
+        const activeUser = userRef.current;
+        if (!activeUser || cloudSyncedUidRef.current !== activeUser.uid) return;
+        if (isFirebaseAvailable() && navigator.onLine) {
+          pendingCloudSyncRef.current = false;
+          writeCloudProgress(activeUser, progressRef.current).catch((err) => {
+            pendingCloudSyncRef.current = true;
+            console.warn('Background Firestore sync failed:', err);
+          });
+        } else {
           pendingCloudSyncRef.current = true;
-          console.warn('Background Firestore sync failed:', err);
-        });
+        }
+      };
+
+      const delay = options?.debounceMs ?? 0;
+      if (delay > 0) {
+        if (cloudSyncDebounceRef.current !== null) {
+          clearTimeout(cloudSyncDebounceRef.current);
+        }
+        cloudSyncDebounceRef.current = window.setTimeout(flushNow, delay);
       } else {
-        pendingCloudSyncRef.current = true;
+        flushNow();
       }
 
       return next;
@@ -702,9 +692,24 @@ export default function App() {
     []
   );
 
-  // === 3 Hearts Recovery Live Ticker (1 heart every 30 minutes) ===
+  // Flush any debounced banishedCounts write when leaving PLAYING screen
   useEffect(() => {
-    if (!isAuthenticatedAndSynced || progress.hearts >= MAX_HEARTS) return;
+    if (screen !== 'PLAYING' && cloudSyncDebounceRef.current !== null) {
+      clearTimeout(cloudSyncDebounceRef.current);
+      cloudSyncDebounceRef.current = null;
+      const u = userRef.current;
+      if (u && cloudSyncedUidRef.current === u.uid && isFirebaseAvailable() && navigator.onLine) {
+        writeCloudProgress(u, progressRef.current).catch((err) => {
+          pendingCloudSyncRef.current = true;
+          console.warn('Flush Firestore sync failed:', err);
+        });
+      }
+    }
+  }, [screen]);
+
+  // === 3 Hearts Recovery Live Ticker (paused while PLAYING so it doesn't force 1Hz board re-renders) ===
+  useEffect(() => {
+    if (!isAuthenticatedAndSynced || progress.hearts >= MAX_HEARTS || screen === 'PLAYING') return;
     setHeartNowMs(Date.now());
     const id = window.setInterval(() => {
       const now = Date.now();
@@ -723,7 +728,7 @@ export default function App() {
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [commitProgress, isAuthenticatedAndSynced, progress.hearts]);
+  }, [commitProgress, isAuthenticatedAndSynced, progress.hearts, screen]);
 
   const heartStatus = useMemo(
     () => computeHeartState(progress.hearts, progress.heartsUpdatedAtMs, heartNowMs),
@@ -839,23 +844,25 @@ export default function App() {
 
     setLevelData(generated);
     setBoardTiles(generated.tiles);
+    cursedMsMapRef.current.clear();
+    for (const tile of generated.tiles) {
+      if (tile.cursed) cursedMsMapRef.current.set(tile.id, tile.cursedMs);
+    }
     setTray([]);
     setPocketTile(null);
     setMoveHistory([]);
-    setFlyingTiles([]);
+    setFlyingIds([]);
+    fxRef.current?.clearAll();
     setMatchingIds(new Set());
     setUnboundFlashIds(new Set());
     setRevealedFlashIds(new Set());
     setShroudedFlashIds(new Set());
     setSwappedFlashIds(new Set());
-    setParticles([]);
-    setShockwaves([]);
-    setCombos([]);
     setTimeGainPopups([]);
     setActiveCombo(0);
     setComboAnimKey(0);
     setMaxCombo(1);
-    setFeverRemainingMs(0);
+    setFeverActive(false);
     feverRemainingRef.current = 0;
     setJumpscareFlash(null);
     setEventToast(null);
@@ -870,11 +877,19 @@ export default function App() {
     setEndlessFinalGold(0);
     setEndlessEndReason('timeout');
     endlessSurvivedMsRef.current = 0;
+    endlessSurvivedSecRef.current = 0;
     endlessWaveBonusGoldRef.current = 0;
     endlessWavesClearedRef.current = 0;
     endlessEndedRef.current = false;
-    setTimeRemainingMs(generated.config.timeLimitSec * 1000);
+    const initTimeMs = generated.config.timeLimitSec * 1000;
+    timeRemainingRef.current = initTimeMs;
+    setTimeRemainingMs(initTimeMs);
+    lastTimerDisplayBucketRef.current = generated.config.timeLimitSec * 10;
+    if (timerBarFillRef.current) {
+      timerBarFillRef.current.style.transform = 'scaleX(1)';
+    }
     bossFreezeRef.current = 0;
+    bossFreezeDisplayDeciRef.current = 0;
     bossDrainAudioAccumRef.current = generated.config.isBoss ? -1100 : 0;
     bossAttackAccumRef.current = 0;
     krasueRoamAccumRef.current = 0;
@@ -893,7 +908,7 @@ export default function App() {
     boardEnterTimerRef.current = window.setTimeout(() => {
       boardEnterTimerRef.current = null;
       setIsEnteringBoard(false);
-    }, 450);
+    }, 320);
 
     const lvl = generated.config.level;
     if (generated.config.isBoss) {
@@ -1023,13 +1038,14 @@ export default function App() {
   useEffect(() => {
     if (isTimerPaused) return;
 
+    const totalStageMs = Math.max(1, levelData.config.timeLimitSec * 1000);
     let lastTick = performance.now();
     const intervalId = window.setInterval(() => {
       const now = performance.now();
       const dt = Math.min(250, Math.max(0, now - lastTick));
       lastTick = now;
 
-      // 1. Combo Streak Countdown (drives Boss Freeze cleanly)
+      // 1. Combo Streak Countdown (drives Boss Freeze cleanly without per-tick React churn)
       let isBossFrozenByCombo = false;
       if (comboRemainingRef.current > 0) {
         const nextComboMs = Math.max(0, comboRemainingRef.current - dt);
@@ -1039,27 +1055,36 @@ export default function App() {
           setActiveCombo(0);
           if (bossFreezeRef.current > 0) {
             bossFreezeRef.current = 0;
+            bossFreezeDisplayDeciRef.current = 0;
             setBossFreezeRemainingMs(0);
           }
         } else if (levelData.config.isBoss && comboCountRef.current > 7) {
           isBossFrozenByCombo = true;
           bossFreezeRef.current = nextComboMs;
-          setBossFreezeRemainingMs(nextComboMs);
+          const deci = Math.ceil(nextComboMs / 100);
+          if (deci !== bossFreezeDisplayDeciRef.current) {
+            bossFreezeDisplayDeciRef.current = deci;
+            setBossFreezeRemainingMs(deci * 100);
+          }
           bossDrainAudioAccumRef.current = 0;
         } else if (bossFreezeRef.current > 0) {
           bossFreezeRef.current = 0;
+          bossFreezeDisplayDeciRef.current = 0;
           setBossFreezeRemainingMs(0);
         }
       } else if (bossFreezeRef.current > 0) {
         bossFreezeRef.current = 0;
+        bossFreezeDisplayDeciRef.current = 0;
         setBossFreezeRemainingMs(0);
       }
 
-      // 2. Overdrive Fever duration
+      // 2. Overdrive Fever duration (only triggers React update when Fever ends)
       if (feverRemainingRef.current > 0) {
         const nextFever = Math.max(0, feverRemainingRef.current - dt);
         feverRemainingRef.current = nextFever;
-        setFeverRemainingMs(nextFever);
+        if (nextFever <= 0) {
+          setFeverActive(false);
+        }
       }
 
       // 3. Boss Freeze Shield, Drain & Periodic Boss Curses
@@ -1166,13 +1191,27 @@ export default function App() {
         }
       }
 
-      // 4. Tick uncovered Cursed Haunting tiles
+      // 4. Tick uncovered Cursed Haunting tiles (only trigger React board update when whole second changes or hits 0!)
       const snapshot = boardTilesRef.current;
-      if (snapshot.some((tile) => tile.cursed && tile.cursedMs > 0 && isTilePlayable(tile, snapshot))) {
+      let needsCursedSync = false;
+      for (let i = 0; i < snapshot.length; i++) {
+        const tile = snapshot[i];
+        if (tile.cursed && tile.cursedMs > 0 && isTilePlayable(tile, snapshot)) {
+          const prevMs = cursedMsMapRef.current.get(tile.id) ?? tile.cursedMs;
+          const nextMs = Math.max(0, prevMs - dt);
+          cursedMsMapRef.current.set(tile.id, nextMs);
+          if (Math.ceil(nextMs / 1000) !== Math.ceil(tile.cursedMs / 1000) || nextMs <= 0) {
+            needsCursedSync = true;
+          }
+        }
+      }
+      if (needsCursedSync) {
         setBoardTiles((prev) =>
           prev.map((tile) => {
-            if (tile.cursed && tile.cursedMs > 0 && isTilePlayable(tile, prev)) {
-              return { ...tile, cursedMs: Math.max(0, tile.cursedMs - dt) };
+            if (!tile.cursed) return tile;
+            const tracked = cursedMsMapRef.current.get(tile.id);
+            if (tracked !== undefined && tracked !== tile.cursedMs) {
+              return { ...tile, cursedMs: tracked };
             }
             return tile;
           })
@@ -1194,18 +1233,28 @@ export default function App() {
         heartbeatAccumRef.current = 0;
       }
 
-      // 6. Endless Survival Time Counter & Countdown Timer Tick
+      // 6. Endless Survival Time Counter (update React state at 1Hz instead of 12.5Hz)
       if (levelData.config.isEndless) {
         endlessSurvivedMsRef.current += dt;
-        setEndlessSurvivedMs(endlessSurvivedMsRef.current);
+        const wholeSurvivedSec = Math.floor(endlessSurvivedMsRef.current / 1000);
+        if (wholeSurvivedSec !== endlessSurvivedSecRef.current) {
+          endlessSurvivedSecRef.current = wholeSurvivedSec;
+          setEndlessSurvivedMs(wholeSurvivedSec * 1000);
+        }
       }
 
-      const effectiveDt = dt * drainFactor;
-      setTimeRemainingMs((prev) => {
-        if (prev <= 0) return 0;
-        const next = Math.max(0, prev - effectiveDt);
-        const wholeSec = Math.ceil(next / 1000);
+      // 7. Smooth direct-DOM timer bar + quantized React timer state (1Hz >10s, 10Hz <=10s)
+      const prevTime = timeRemainingRef.current;
+      if (prevTime > 0) {
+        const nextTime = Math.max(0, prevTime - dt * drainFactor);
+        timeRemainingRef.current = nextTime;
 
+        if (timerBarFillRef.current) {
+          const ratio = Math.max(0, Math.min(1, nextTime / totalStageMs));
+          timerBarFillRef.current.style.transform = `scaleX(${ratio})`;
+        }
+
+        const wholeSec = Math.ceil(nextTime / 1000);
         if (wholeSec < lastWholeSecRef.current) {
           lastWholeSecRef.current = wholeSec;
           if (
@@ -1224,8 +1273,13 @@ export default function App() {
           }
         }
 
-        return next;
-      });
+        const displayBucket =
+          nextTime <= 0 ? 0 : nextTime <= 10000 ? Math.ceil(nextTime / 100) : wholeSec * 10;
+        if (displayBucket !== lastTimerDisplayBucketRef.current) {
+          lastTimerDisplayBucketRef.current = displayBucket;
+          setTimeRemainingMs(nextTime);
+        }
+      }
     }, 80);
 
     return () => window.clearInterval(intervalId);
@@ -1347,56 +1401,9 @@ export default function App() {
     timeRemainingMs,
   ]);
 
-  // === Particle, Shockwave & Floating Combo Spawners ===
+  // === Particle, Shockwave & Floating Combo Spawners (isolated in MatchFxOverlay — zero board re-render!) ===
   const spawnMatchBurst = useCallback(
     (x: number, y: number, type: TileType, comboNum: number) => {
-      const accent = TILE_ACCENT_COLORS[type];
-      const burstId = `b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const newParticles: Particle[] = [];
-      const palette = [accent.particle, '#22d3ee', '#fbbf24', '#f8fafc'];
-      const particleCount = 16 + Math.min(comboNum * 3, 18);
-
-      for (let i = 0; i < particleCount; i++) {
-        const angle = (Math.PI * 2 * i) / particleCount + (Math.random() - 0.5) * 0.35;
-        const dist = 28 + Math.random() * (46 + Math.min(comboNum * 6, 30));
-        newParticles.push({
-          id: `${burstId}_p${i}`,
-          x,
-          y,
-          px: Math.cos(angle) * dist,
-          py: Math.sin(angle) * dist - 14,
-          color: palette[i % palette.length],
-          size: 4 + Math.random() * (comboNum >= 3 ? 6 : 4.5),
-        });
-      }
-
-      setParticles((prev) => [...prev, ...newParticles]);
-      window.setTimeout(() => {
-        const idSet = new Set(newParticles.map((p) => p.id));
-        setParticles((prev) => prev.filter((p) => !idSet.has(p.id)));
-      }, 560);
-
-      const ringColor =
-        comboNum >= 5
-          ? '#fbbf24'
-          : comboNum === 4
-            ? '#f43f5e'
-            : comboNum === 3
-              ? '#fb923c'
-              : comboNum === 2
-                ? '#fbbf24'
-                : '#22d3ee';
-      const ringObj: ShockwaveRing = {
-        id: `${burstId}_r`,
-        x,
-        y,
-        color: ringColor,
-      };
-      setShockwaves((prev) => [...prev, ringObj]);
-      window.setTimeout(() => {
-        setShockwaves((prev) => prev.filter((r) => r.id !== ringObj.id));
-      }, 460);
-
       const dict = i18n[lang];
       let subtext: string | undefined;
       if (comboNum === 2) subtext = dict.comboFast;
@@ -1404,31 +1411,14 @@ export default function App() {
       else if (comboNum === 4) subtext = dict.comboFurious;
       else if (comboNum >= 5) subtext = dict.comboMythic;
 
-      const comboObj: FloatingCombo = {
-        id: `${burstId}_c`,
-        x,
-        y: y - 20,
-        text: `x${comboNum}`,
-        subtext,
-        color:
-          comboNum >= 5
-            ? '#fde047'
-            : comboNum >= 4
-              ? '#fb7185'
-              : comboNum === 3
-                ? '#fb923c'
-                : comboNum === 2
-                  ? '#fbbf24'
-                  : '#22d3ee',
-        comboNum,
-      };
-      setCombos((prev) => [...prev, comboObj]);
-      window.setTimeout(() => {
-        setCombos((prev) => prev.filter((c) => c.id !== comboObj.id));
-      }, 940);
+      fxRef.current?.spawnMatchBurst(x, y, type, comboNum, subtext);
 
       setIsShaking(true);
-      window.setTimeout(() => setIsShaking(false), 160);
+      if (shakeTimerRef.current !== null) clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = window.setTimeout(() => {
+        shakeTimerRef.current = null;
+        setIsShaking(false);
+      }, 155);
     },
     [lang]
   );
@@ -1440,8 +1430,10 @@ export default function App() {
       audioEngine.playVictory(isBoss || isDaily);
       triggerHaptic('match');
 
+      const finalRemainingMs = timeRemainingRef.current;
+      setTimeRemainingMs(finalRemainingMs);
       const stars = calculateLevelStars(
-        timeRemainingMs,
+        finalRemainingMs,
         levelData.config.timeLimitSec,
         maxCombo,
         powerUpsUsedRef.current
@@ -1555,8 +1547,26 @@ export default function App() {
       maxCombo,
       resetToScreen,
       spawnMatchBurst,
-      timeRemainingMs,
     ]
+  );
+
+  // Helper to apply time bonus consistently across ref, direct-DOM bar, and display state
+  const applyTimeBonusMs = useCallback(
+    (bonusMs: number, maxStageSec: number) => {
+      const maxMs = maxStageSec * 1000;
+      const updated = Math.min(maxMs, timeRemainingRef.current + bonusMs);
+      timeRemainingRef.current = updated;
+      const updatedSec = Math.ceil(updated / 1000);
+      lastWholeSecRef.current = updatedSec;
+      lastTimerDisplayBucketRef.current =
+        updated <= 10000 ? Math.ceil(updated / 100) : updatedSec * 10;
+      if (updatedSec > 15) warningPlayedRef.current = false;
+      if (timerBarFillRef.current && maxMs > 0) {
+        timerBarFillRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, updated / maxMs))})`;
+      }
+      setTimeRemainingMs(updated);
+    },
+    []
   );
 
   // === Reactive Match-3 & Loss Evaluator ===
@@ -1564,12 +1574,12 @@ export default function App() {
     if (screen !== 'PLAYING') return;
     if (matchingInProgressRef.current) return;
 
-    const flyingIdSet = new Set(flyingTiles.map((f) => f.id));
+    const flyingIdLookup = new Set(flyingIds);
     const match = findTrayMatchIndices(tray);
 
     if (match) {
       const matchedTiles = match.indices.map((i) => tray[i]);
-      if (matchedTiles.some((mt) => flyingIdSet.has(mt.id))) {
+      if (matchedTiles.some((mt) => flyingIdLookup.has(mt.id))) {
         return;
       }
 
@@ -1592,15 +1602,18 @@ export default function App() {
       audioEngine.playMatchCombo(comboNum);
       triggerHaptic('match');
 
-      // Record banished spirit count in Compendium
+      // Record banished spirit count in Compendium (debounced cloud write so rapid combos never trigger Firestore echo stalls)
       const matchedType = match.type;
-      commitProgress((prev) => ({
-        ...prev,
-        banishedCounts: {
-          ...prev.banishedCounts,
-          [matchedType]: Math.min(1000000, (prev.banishedCounts[matchedType] ?? 0) + 1),
-        },
-      }));
+      commitProgress(
+        (prev) => ({
+          ...prev,
+          banishedCounts: {
+            ...prev.banishedCounts,
+            [matchedType]: Math.min(1000000, (prev.banishedCounts[matchedType] ?? 0) + 1),
+          },
+        }),
+        { debounceMs: 2500 }
+      );
 
       // Holy Water / Monastic Seal Bonus when matching White Lotus or Sacred Yant
       if (matchedType === 'lotus' || matchedType === 'yant') {
@@ -1626,13 +1639,7 @@ export default function App() {
 
       // Every 3 combos (x3, x6, x9...) restores +3s to the stage timer
       if (comboNum % 3 === 0) {
-        const maxMs = levelData.config.timeLimitSec * 1000;
-        setTimeRemainingMs((prev) => {
-          const updated = Math.min(maxMs, prev + 3000);
-          lastWholeSecRef.current = Math.ceil(updated / 1000);
-          if (lastWholeSecRef.current > 15) warningPlayedRef.current = false;
-          return updated;
-        });
+        applyTimeBonusMs(3000, levelData.config.timeLimitSec);
         const popupId = `tg_c3_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         setTimeGainPopups((prev) => [...prev, { id: popupId, text: '+3s' }]);
         window.setTimeout(() => {
@@ -1646,21 +1653,15 @@ export default function App() {
       if (comboNum >= 5) {
         const wasFever = feverRemainingRef.current > 0;
         feverRemainingRef.current = FEVER_DURATION_MS;
-        setFeverRemainingMs(FEVER_DURATION_MS);
         if (!wasFever) {
+          setFeverActive(true);
           audioEngine.playFeverStart();
           triggerHaptic('unlock');
           showEventToast(i18n[lang].feverToast);
         }
 
         if (!levelData.config.isBoss) {
-          const maxMs = levelData.config.timeLimitSec * 1000;
-          setTimeRemainingMs((prev) => {
-            const updated = Math.min(maxMs, prev + 1000);
-            lastWholeSecRef.current = Math.ceil(updated / 1000);
-            if (lastWholeSecRef.current > 15) warningPlayedRef.current = false;
-            return updated;
-          });
+          applyTimeBonusMs(1000, levelData.config.timeLimitSec);
           const popupId = `tg_f_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
           setTimeGainPopups((prev) => [...prev, { id: popupId, text: '+1.0s' }]);
           window.setTimeout(() => {
@@ -1685,14 +1686,7 @@ export default function App() {
       // Boss Stage Counter-Mechanics: restore time on Match-3, freeze Boss drain at x8+
       if (levelData.config.isBoss && levelData.config.matchTimeBonusSec > 0) {
         const bonusSec = levelData.config.matchTimeBonusSec;
-        const maxMs = levelData.config.timeLimitSec * 1000;
-        setTimeRemainingMs((prev) => {
-          const updated = Math.min(maxMs, prev + Math.round(bonusSec * 1000));
-          const updatedSec = Math.ceil(updated / 1000);
-          lastWholeSecRef.current = updatedSec;
-          if (updatedSec > 15) warningPlayedRef.current = false;
-          return updated;
-        });
+        applyTimeBonusMs(Math.round(bonusSec * 1000), levelData.config.timeLimitSec);
 
         const popupId = `tg_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         setTimeGainPopups((prev) => [...prev, { id: popupId, text: `+${bonusSec.toFixed(1)}s` }]);
@@ -1705,6 +1699,7 @@ export default function App() {
         if (comboNum > 7) {
           const wasFrozen = bossFreezeRef.current > 0;
           bossFreezeRef.current = COMBO_WINDOW_MS;
+          bossFreezeDisplayDeciRef.current = Math.ceil(COMBO_WINDOW_MS / 100);
           setBossFreezeRemainingMs(COMBO_WINDOW_MS);
           if (!wasFrozen) {
             setFreezeSnapKey((k) => k + 1);
@@ -1737,7 +1732,7 @@ export default function App() {
       boardTiles.length === 0 &&
       tray.length === 0 &&
       pocketTile === null &&
-      flyingTiles.length === 0
+      flyingIds.length === 0
     ) {
       if (levelData.config.isEndless) {
         const clearedWave = levelData.config.endlessWave ?? levelData.config.level;
@@ -1749,14 +1744,7 @@ export default function App() {
         setEndlessWavesCleared(endlessWavesClearedRef.current);
         setEndlessWaveBonusGold(endlessWaveBonusGoldRef.current);
 
-        const maxMs = ENDLESS_COUNTDOWN_SEC * 1000;
-        const bonusMs = ENDLESS_WAVE_BONUS_SEC * 1000;
-        setTimeRemainingMs((prev) => {
-          const updated = Math.min(maxMs, prev + bonusMs);
-          lastWholeSecRef.current = Math.ceil(updated / 1000);
-          if (lastWholeSecRef.current > 15) warningPlayedRef.current = false;
-          return updated;
-        });
+        applyTimeBonusMs(ENDLESS_WAVE_BONUS_SEC * 1000, ENDLESS_COUNTDOWN_SEC);
 
         const popupId = `tg_ew_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         setTimeGainPopups((prev) => [
@@ -1769,6 +1757,10 @@ export default function App() {
 
         const nextGenerated = generateEndlessWave(nextWave);
         initialTileCountRef.current = nextGenerated.tiles.length;
+        cursedMsMapRef.current.clear();
+        for (const tile of nextGenerated.tiles) {
+          if (tile.cursed) cursedMsMapRef.current.set(tile.id, tile.cursedMs);
+        }
         setLevelData(nextGenerated);
         setBoardTiles(nextGenerated.tiles);
         setMoveHistory([]);
@@ -1780,7 +1772,7 @@ export default function App() {
         boardEnterTimerRef.current = window.setTimeout(() => {
           boardEnterTimerRef.current = null;
           setIsEnteringBoard(false);
-        }, 450);
+        }, 320);
 
         if (boardStageRef.current) {
           const rect = boardStageRef.current.getBoundingClientRect();
@@ -1815,7 +1807,7 @@ export default function App() {
     }
 
     // Loss check: all 7 tray slots filled, nothing flying, and no match
-    if (tray.length >= MAX_TRAY_SLOTS && flyingTiles.length === 0) {
+    if (tray.length >= MAX_TRAY_SLOTS && flyingIds.length === 0) {
       if (levelData.config.isEndless) {
         finishEndlessRun('tray');
         return;
@@ -1831,11 +1823,12 @@ export default function App() {
       triggerHaptic('danger');
     }
   }, [
+    applyTimeBonusMs,
     boardTiles.length,
     commitProgress,
     deductHeartOnFail,
     finishEndlessRun,
-    flyingTiles,
+    flyingIds,
     lang,
     levelData.config.dailyDateKey,
     levelData.config.endlessWave,
@@ -1854,13 +1847,18 @@ export default function App() {
     triggerVictory,
   ]);
 
-  // === Tap a Board Tile ===
-  const handleTileTap = useCallback(
-    (tile: BoardTile) => {
-      if (screen !== 'PLAYING') return;
+  // === Tap a Board Tile (referentially stable callback so memoized GameBoard tiles never churn props!) ===
+  const handleTapTileId = useCallback(
+    (tileId: string) => {
+      if (screenRef.current !== 'PLAYING') return;
       audioEngine.unlock();
 
-      if (!isTilePlayable(tile, boardTiles)) {
+      const currentBoard = boardTilesRef.current;
+      const currentTray = trayRef.current;
+      const tile = currentBoard.find((b) => b.id === tileId);
+      if (!tile) return;
+
+      if (!isTilePlayable(tile, currentBoard)) {
         audioEngine.playBlockedTap();
         return;
       }
@@ -1874,16 +1872,16 @@ export default function App() {
         );
         setRevealedFlashIds(new Set([tile.id]));
         window.setTimeout(() => setRevealedFlashIds(new Set()), 320);
-        showEventToast(t.mirageShatterToast, 1800);
+        showEventToast(i18n[langRef.current].mirageShatterToast, 1800);
         return;
       }
 
-      if (tray.length >= MAX_TRAY_SLOTS) {
+      if (currentTray.length >= MAX_TRAY_SLOTS) {
         audioEngine.playBlockedTap();
         return;
       }
 
-      const insertIdx = getSortedTrayInsertIndex(tray, tile.type);
+      const insertIdx = getSortedTrayInsertIndex(currentTray, tile.type);
       const fromEl = tileDomRefs.current.get(tile.id);
       const toEl = traySlotRefs.current[insertIdx];
 
@@ -1904,14 +1902,16 @@ export default function App() {
           dy: toRect.top + (toRect.height - fromRect.height) / 2 - fromRect.top,
           scaleEnd: toRect.width / fromRect.width,
         };
-        setFlyingTiles((prev) => [...prev, anim]);
+        fxRef.current?.spawnFlyingTile(anim, 155);
+        setFlyingIds((prev) => [...prev, tile.id]);
         window.setTimeout(() => {
-          setFlyingTiles((prev) => prev.filter((f) => f.id !== tile.id));
+          setFlyingIds((prev) => prev.filter((fid) => fid !== tile.id));
           audioEngine.playTrayLand();
-        }, 160);
+        }, 155);
       }
 
-      const remaining = boardTiles.filter((b) => b.id !== tile.id);
+      cursedMsMapRef.current.delete(tile.id);
+      const remaining = currentBoard.filter((b) => b.id !== tile.id);
       const { tiles: updatedBoard, unboundIds, revealedIds } = updateBoardAfterRemoval(
         remaining,
         new Set([tile.id])
@@ -1944,7 +1944,7 @@ export default function App() {
         type: tile.type,
         originTile: safeOrigin,
       };
-      const nextTray = [...tray];
+      const nextTray = [...currentTray];
       nextTray.splice(insertIdx, 0, newTrayTile);
       setTray(nextTray);
       setMoveHistory((prev) => [...prev, tile.id]);
@@ -1953,7 +1953,7 @@ export default function App() {
         triggerHaptic('danger');
       }
     },
-    [boardTiles, screen, showEventToast, t.mirageShatterToast, tray]
+    [showEventToast]
   );
 
   // === Power-Up 1: Rewind (Undo) — Usable Only While Playing ===
@@ -1963,7 +1963,7 @@ export default function App() {
       progress.rewindCount <= 0 ||
       tray.length === 0 ||
       matchingIds.size > 0 ||
-      flyingTiles.length > 0
+      flyingIds.length > 0
     ) {
       return;
     }
@@ -1998,7 +1998,7 @@ export default function App() {
     }));
   }, [
     commitProgress,
-    flyingTiles.length,
+    flyingIds.length,
     matchingIds.size,
     moveHistory,
     progress.rewindCount,
@@ -2047,7 +2047,7 @@ export default function App() {
       screen !== 'PLAYING' ||
       progress.thirdEyeCount <= 0 ||
       matchingIds.size > 0 ||
-      flyingTiles.length > 0
+      flyingIds.length > 0
     ) {
       return;
     }
@@ -2085,7 +2085,7 @@ export default function App() {
   }, [
     boardTiles,
     commitProgress,
-    flyingTiles.length,
+    flyingIds.length,
     matchingIds.size,
     progress.thirdEyeCount,
     screen,
@@ -2095,7 +2095,7 @@ export default function App() {
 
   // === Power-Up 4: 8th Spirit Pocket (Stow / Recall) ===
   const handlePocketToggle = useCallback(() => {
-    if (screen !== 'PLAYING' || matchingIds.size > 0 || flyingTiles.length > 0) return;
+    if (screen !== 'PLAYING' || matchingIds.size > 0 || flyingIds.length > 0) return;
     audioEngine.unlock();
 
     if (pocketTile === null) {
@@ -2128,7 +2128,7 @@ export default function App() {
     }
   }, [
     commitProgress,
-    flyingTiles.length,
+    flyingIds.length,
     matchingIds.size,
     pocketTile,
     progress.pocketCount,
@@ -2469,17 +2469,30 @@ export default function App() {
       if (a.row !== b.row) return a.row - b.row;
       return a.col - b.col;
     });
-    return sorted.map((tile) => {
-      const covered = isTileCovered(tile, boardTiles);
+    const n = sorted.length;
+    return sorted.map((tile, idx) => {
+      let covered = false;
+      // Since sorted ascending by layer, only tiles after idx with higher layer can cover tile
+      for (let j = idx + 1; j < n; j++) {
+        const other = sorted[j];
+        if (
+          other.layer > tile.layer &&
+          Math.abs(tile.col - other.col) < 2 &&
+          Math.abs(tile.row - other.row) < 2
+        ) {
+          covered = true;
+          break;
+        }
+      }
       const playable = !covered && !tile.bound;
       return { tile, covered, playable };
     });
   }, [boardTiles]);
 
-  const flyingIdSet = useMemo(() => new Set(flyingTiles.map((f) => f.id)), [flyingTiles]);
+  const flyingIdSet = useMemo(() => new Set(flyingIds), [flyingIds]);
   const effectiveTrayCount = Math.max(0, tray.length - matchingIds.size);
   const isDangerTray = effectiveTrayCount >= 5 && screen === 'PLAYING';
-  const isFeverActive = feverRemainingMs > 0 && screen === 'PLAYING';
+  const isFeverActive = feverActive && screen === 'PLAYING';
   const levelName = levelData.config.isEndless
     ? t.endlessNoHeartsTag
     : getLevelDisplayName(levelData.config.level, lang);
@@ -2579,14 +2592,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleSetLang(lang === 'th' ? 'en' : 'th')}
-                  className="min-h-[40px] px-3.5 rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-bold text-amber-200 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer whitespace-nowrap"
+                  className="min-h-[40px] px-3.5 rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-bold text-amber-200 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer whitespace-nowrap"
                 >
                   {lang === 'th' ? 'ไทย · EN' : 'EN · ไทย'}
                 </button>
                 <button
                   type="button"
                   onClick={handleToggleMusic}
-                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-200 hover:border-rose-300/50 active:translate-y-0.5 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-200 hover:border-rose-300/50 active:translate-y-0.5 transition cursor-pointer"
                   aria-label={t.music}
                 >
                   <Music
@@ -2598,7 +2611,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleToggleSfx}
-                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-200 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-200 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer"
                   aria-label={t.sfx}
                 >
                   {progress.sfxEnabled ? (
@@ -2614,7 +2627,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => void install()}
-                    className="min-h-[40px] px-3 rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-semibold text-purple-100 flex items-center gap-1.5 hover:border-amber-300/50 transition cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] px-3 rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-semibold text-purple-100 flex items-center gap-1.5 hover:border-amber-300/50 transition cursor-pointer whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5 text-amber-300" />
                     <span>{t.installApp}</span>
@@ -2624,7 +2637,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => pushScreen('IOS_INSTALL')}
-                    className="min-h-[40px] px-3 rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-semibold text-purple-100 flex items-center gap-1.5 hover:border-amber-300/50 transition cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] px-3 rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-semibold text-purple-100 flex items-center gap-1.5 hover:border-amber-300/50 transition cursor-pointer whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5 text-amber-300" />
                     <span>{t.installIOS}</span>
@@ -2633,7 +2646,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => pushScreen('HOW_TO_PLAY')}
-                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/82 backdrop-blur-md border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-100 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-2xl bg-[#1a102b]/92 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-100 hover:border-amber-300/50 active:translate-y-0.5 transition cursor-pointer"
                   aria-label={t.howToPlay}
                 >
                   <BookOpen className="w-4 h-4 text-amber-200" />
@@ -2644,13 +2657,12 @@ export default function App() {
             {/* Hero Chibi Spirit Charm Trio & Storybook Title */}
             <div className="my-auto py-2 flex flex-col items-center text-center">
               <div className="relative flex items-end justify-center gap-2.5 mb-3.5">
-                {/* Soft moonbeam lavender & rose halo behind chibi mascots */}
+                {/* Soft moonbeam lavender & rose halo behind chibi mascots (radial gradient, zero GPU blur filter) */}
                 <div
                   className="pointer-events-none absolute -inset-x-12 -inset-y-6 rounded-full opacity-85"
                   style={{
                     background:
-                      'radial-gradient(circle at 50% 55%, rgba(244, 114, 182, 0.32), rgba(168, 85, 247, 0.2) 45%, rgba(16, 9, 28, 0) 72%)',
-                    filter: 'blur(18px)',
+                      'radial-gradient(circle at 50% 55%, rgba(244, 114, 182, 0.3), rgba(168, 85, 247, 0.18) 45%, rgba(16, 9, 28, 0) 72%)',
                   }}
                 />
                 {/* Left Charm: Cute Chibi Phi Ta Khon */}
@@ -2782,7 +2794,7 @@ export default function App() {
                 type="button"
                 onClick={() => void attemptStartDailyShrine()}
                 disabled={isCheckingUpdate}
-                className="w-full min-h-[48px] rounded-2xl bg-[#1b112e]/88 backdrop-blur-md hover:bg-[#25173d]/92 border border-purple-300/25 border-b-[4px] border-b-[#0b0516] hover:border-purple-300/45 px-4 text-purple-50 flex items-center justify-between gap-2 transition active:translate-y-0.5 cursor-pointer shadow-[0_8px_22px_rgba(10,5,20,0.55)]"
+                className="w-full min-h-[48px] rounded-2xl bg-[#1b112e]/94 hover:bg-[#25173d]/96 border border-purple-300/25 border-b-[4px] border-b-[#0b0516] hover:border-purple-300/45 px-4 text-purple-50 flex items-center justify-between gap-2 transition active:translate-y-0.5 cursor-pointer shadow-[0_8px_22px_rgba(10,5,20,0.55)]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Calendar className="w-4 h-4 text-fuchsia-300 shrink-0" />
@@ -2800,7 +2812,7 @@ export default function App() {
                 type="button"
                 onClick={() => void attemptStartEndlessMode()}
                 disabled={isCheckingUpdate}
-                className={`w-full min-h-[48px] rounded-2xl bg-[#211329]/88 backdrop-blur-md hover:bg-[#2c1936]/92 px-4 text-amber-50 flex items-center justify-between gap-2 transition active:translate-y-0.5 cursor-pointer shadow-[0_8px_22px_rgba(10,5,20,0.55)] border-b-[4px] border-b-[#0b0516] ${
+                className={`w-full min-h-[48px] rounded-2xl bg-[#211329]/94 hover:bg-[#2c1936]/96 px-4 text-amber-50 flex items-center justify-between gap-2 transition active:translate-y-0.5 cursor-pointer shadow-[0_8px_22px_rgba(10,5,20,0.55)] border-b-[4px] border-b-[#0b0516] ${
                   heartStatus.hearts <= 0
                     ? 'border-2 border-amber-300/90 shadow-[0_0_24px_rgba(251,191,36,0.35)]'
                     : 'border border-amber-300/35 hover:border-amber-300/60'
@@ -2820,7 +2832,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => pushScreen('CHAPTER_MAP')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />
                   <span className="truncate">{t.chapterMap}</span>
@@ -2828,7 +2840,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => pushScreen('COMPENDIUM')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <Ghost className="w-4 h-4 text-rose-300 shrink-0" />
                   <span className="truncate">{t.compendium}</span>
@@ -2836,7 +2848,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => pushScreen('INVENTORY')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <Package className="w-4 h-4 text-teal-300 shrink-0" />
                   <span className="truncate">{t.inventory}</span>
@@ -2844,7 +2856,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleOpenMarket}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <Store className="w-4 h-4 text-amber-300 shrink-0" />
                   <span className="truncate">{t.market}</span>
@@ -2852,7 +2864,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleOpenLeaderboard('allTime')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
                   <span className="truncate">{t.leaderboard}</span>
@@ -2860,7 +2872,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => pushScreen('SETTINGS')}
-                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/84 backdrop-blur-md hover:bg-[#26183f]/90 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] rounded-2xl bg-[#1a102b]/92 hover:bg-[#26183f]/95 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <Settings className="w-4 h-4 text-purple-300 shrink-0" />
                   <span className="truncate">{t.settings}</span>
@@ -3037,11 +3049,12 @@ export default function App() {
 
                   <div className="flex-1 h-2.5 rounded-full bg-[#0d0718]/90 overflow-hidden border border-purple-300/15 relative">
                     <div
+                      ref={timerBarFillRef}
                       className={`h-full w-full rounded-full ${
                         levelData.config.isBoss && bossFreezeRemainingMs > 0
-                          ? 'bg-gradient-to-r from-cyan-300 via-sky-200 to-teal-300 shadow-[0_0_12px_rgba(103,232,249,0.85)]'
+                          ? 'bg-gradient-to-r from-cyan-300 via-sky-200 to-teal-300'
                           : isTimerCritical
-                            ? 'bg-gradient-to-r from-rose-500 to-pink-300 shadow-[0_0_10px_rgba(244,63,94,0.8)]'
+                            ? 'bg-gradient-to-r from-rose-500 to-pink-300'
                             : levelData.config.isBoss
                               ? 'bg-gradient-to-r from-rose-500 via-fuchsia-400 to-amber-300 animate-boss-drain'
                               : isTimerWarn
@@ -3232,10 +3245,10 @@ export default function App() {
                 <div className="pointer-events-none absolute top-1.5 left-3 right-3 z-30 flex flex-col items-center gap-1.5">
                   {mechanicBanner && (
                     <div
-                      className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs text-purple-50 backdrop-blur-md shadow-[0_10px_28px_rgba(10,5,20,0.7)] ${
+                      className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs text-purple-50 shadow-[0_10px_24px_rgba(10,5,20,0.75)] ${
                         mechanicBanner === 'boss'
-                          ? 'bg-[#361026]/94 border-rose-300/60 shadow-[0_0_24px_rgba(244,63,94,0.34)] animate-boss-slam'
-                          : 'bg-[#201336]/94 border-amber-300/45 animate-fade-in'
+                          ? 'bg-[#361026]/96 border-rose-300/60 animate-boss-slam'
+                          : 'bg-[#201336]/96 border-amber-300/45 animate-fade-in'
                       }`}
                     >
                       <span
@@ -3265,202 +3278,31 @@ export default function App() {
                   )}
 
                   {eventToast && (
-                    <div className="px-3.5 py-1.5 rounded-2xl bg-[#25163e]/95 border border-amber-300/50 text-[11px] font-semibold text-amber-200 shadow-lg backdrop-blur-sm animate-fade-in">
+                    <div className="px-3.5 py-1.5 rounded-2xl bg-[#25163e]/96 border border-amber-300/50 text-[11px] font-semibold text-amber-200 shadow-lg animate-fade-in">
                       {eventToast}
                     </div>
                   )}
                 </div>
               )}
 
-              {/* Drifting Moonlit Shrine Mist */}
-              <div
-                className="pointer-events-none absolute inset-0 animate-mist-drift"
-                style={{
-                  background:
-                    'radial-gradient(ellipse at 26% 74%, rgba(216, 180, 254, 0.14), transparent 60%), radial-gradient(ellipse at 74% 32%, rgba(244, 114, 182, 0.1), transparent 58%)',
-                }}
+              <GameBoard
+                renderedBoardTiles={renderedBoardTiles}
+                unitSize={unitSize}
+                tilePx={tilePx}
+                boardWidthPx={boardWidthPx}
+                boardHeightPx={boardHeightPx}
+                isSwirling={isSwirling}
+                isShaking={isShaking}
+                isEnteringBoard={isEnteringBoard}
+                unboundFlashIds={unboundFlashIds}
+                revealedFlashIds={revealedFlashIds}
+                shroudedFlashIds={shroudedFlashIds}
+                swappedFlashIds={swappedFlashIds}
+                shadowTitle={t.shadowTitle}
+                tileLabels={t.tiles}
+                onTapTileId={handleTapTileId}
+                tileDomRefs={tileDomRefs}
               />
-
-              <div
-                className={`relative ${isSwirling ? 'animate-spirit-swirl' : ''} ${
-                  isShaking ? 'animate-micro-shake' : ''
-                }`}
-                style={{
-                  width: `${boardWidthPx}px`,
-                  height: `${boardHeightPx}px`,
-                }}
-              >
-                {renderedBoardTiles.map(({ tile, covered, playable }) => {
-                  const isHiddenShadow = tile.shadow && !tile.revealed;
-                  const displayType = !isHiddenShadow && tile.mirageType ? tile.mirageType : tile.type;
-                  const accent = TILE_ACCENT_COLORS[displayType];
-                  const isUnbinding = unboundFlashIds.has(tile.id);
-                  const isRevealing = revealedFlashIds.has(tile.id);
-                  const isShroudedFlash = shroudedFlashIds.has(tile.id);
-                  const isSwappedFlash = swappedFlashIds.has(tile.id);
-                  const isCursedActive = tile.cursed && !isHiddenShadow;
-                  const isMirageActive = Boolean(tile.mirageType) && !isHiddenShadow;
-
-                  return (
-                    <button
-                      key={tile.id}
-                      ref={(el) => {
-                        if (el) tileDomRefs.current.set(tile.id, el);
-                        else tileDomRefs.current.delete(tile.id);
-                      }}
-                      type="button"
-                      onClick={() => handleTileTap(tile)}
-                      disabled={!playable}
-                      aria-label={isHiddenShadow ? t.shadowTitle : t.tiles[displayType]}
-                      className={`absolute rounded-[15px] flex items-center justify-center transition-[transform,filter,opacity] duration-150 select-none ${
-                        playable
-                          ? 'cursor-pointer hover:-translate-y-0.5 active:scale-95 hover:brightness-110'
-                          : 'cursor-default'
-                      } ${isRevealing ? 'animate-shadow-unveil' : ''} ${
-                        isEnteringBoard ? 'animate-tile-enter' : ''
-                      } ${isCursedActive && playable ? 'animate-cursed-pulse' : ''}`}
-                      style={{
-                        width: `${tilePx - 2}px`,
-                        height: `${tilePx + 3}px`,
-                        left: `${tile.col * unitSize + 1}px`,
-                        top: `${tile.row * unitSize - tile.layer * 3.5}px`,
-                        zIndex: tile.layer * 100 + tile.row,
-                        background: isHiddenShadow
-                          ? 'linear-gradient(180deg, #25153b 0%, #12091f 100%)'
-                          : isCursedActive
-                            ? 'linear-gradient(180deg, #4c1129 0%, #240818 65%, #14050f 100%)'
-                            : `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
-                        borderTop: isHiddenShadow
-                          ? '2px solid rgba(192,132,252,0.55)'
-                          : isCursedActive
-                            ? '2px solid rgba(251,113,133,0.98)'
-                            : isMirageActive && playable
-                              ? '2px solid rgba(192,132,252,0.98)'
-                              : playable
-                                ? `2px solid ${accent.rim}`
-                                : '1.5px solid rgba(192,132,252,0.22)',
-                        borderLeft: isHiddenShadow
-                          ? '2px solid rgba(168,85,247,0.4)'
-                          : isCursedActive
-                            ? '2px solid rgba(244,63,94,0.88)'
-                            : playable
-                              ? `2px solid ${accent.rim}`
-                              : '1px solid rgba(168,85,247,0.16)',
-                        borderRight: isHiddenShadow
-                          ? '2px solid rgba(168,85,247,0.4)'
-                          : isCursedActive
-                            ? '2px solid rgba(244,63,94,0.88)'
-                            : playable
-                              ? `2px solid ${accent.rim}`
-                              : '1px solid rgba(168,85,247,0.16)',
-                        borderBottom: isHiddenShadow
-                          ? '5px solid #090412'
-                          : isCursedActive
-                            ? '5px solid #881337'
-                            : playable
-                              ? `5px solid ${accent.edgeBottom}`
-                              : '4px solid #090412',
-                        boxShadow: playable
-                          ? `0 8px 16px rgba(6,2,14,0.9), 0 0 13px ${accent.glow}`
-                          : '0 4px 10px rgba(6,2,14,0.8)',
-                        filter: covered
-                          ? 'brightness(0.4) saturate(0.42)'
-                          : tile.bound
-                            ? 'brightness(0.78)'
-                            : 'none',
-                      }}
-                    >
-                      <div className="w-full h-full p-[2px] flex items-center justify-center relative overflow-hidden rounded-[12px]">
-                        {isHiddenShadow ? (
-                          <ShadowSpiritFace className="w-full h-full rounded-[10px]" />
-                        ) : (
-                          <TileIcon
-                            type={displayType}
-                            className="w-full h-full rounded-[10px]"
-                          />
-                        )}
-
-                        {/* Cursed Tile Countdown Badge */}
-                        {isCursedActive && (
-                          <span className="pointer-events-none absolute top-0.5 right-0.5 px-1.5 rounded-md bg-rose-500 text-[9px] font-mono font-extrabold text-white leading-tight shadow">
-                            {Math.max(1, Math.ceil(tile.cursedMs / 1000))}
-                          </span>
-                        )}
-
-                        {/* Mirage Cracked-Mirror Overlay */}
-                        {isMirageActive && (
-                          <svg
-                            viewBox="0 0 60 64"
-                            className="pointer-events-none absolute inset-0 w-full h-full"
-                            fill="none"
-                            aria-hidden="true"
-                          >
-                            <path
-                              d="M10 4 L28 24 L18 42 L34 60 M48 8 L30 28 L44 48"
-                              stroke="#3b0764"
-                              strokeWidth="3.2"
-                              strokeLinecap="round"
-                              opacity="0.78"
-                            />
-                            <path
-                              d="M10 4 L28 24 L18 42 L34 60 M48 8 L30 28 L44 48"
-                              stroke="#f5d0fe"
-                              strokeWidth="1.7"
-                              strokeLinecap="round"
-                              opacity="0.95"
-                            />
-                            <circle cx="14" cy="14" r="3" fill="#a855f7" stroke="#f5d0fe" strokeWidth="1" />
-                          </svg>
-                        )}
-
-                        {/* Sai Sin Sacred White Ribbon & Charm Knot Overlay */}
-                        {tile.bound && (
-                          <svg
-                            viewBox="0 0 60 64"
-                            className="pointer-events-none absolute inset-0 w-full h-full"
-                            fill="none"
-                            aria-hidden="true"
-                          >
-                            <path
-                              d="M3 10 L57 54 M57 10 L3 54"
-                              stroke="#2e1065"
-                              strokeWidth="6.2"
-                              strokeLinecap="round"
-                              opacity="0.72"
-                            />
-                            <path
-                              d="M3 10 L57 54 M57 10 L3 54"
-                              stroke="#fffbeb"
-                              strokeWidth="3.6"
-                              strokeLinecap="round"
-                              opacity="0.98"
-                            />
-                            <path
-                              d="M3 10 L57 54 M57 10 L3 54"
-                              stroke="#dc2626"
-                              strokeWidth="1.4"
-                              strokeDasharray="4 4"
-                              opacity="0.92"
-                            />
-                            <circle cx="30" cy="32" r="6.2" fill="#fef3c7" stroke="#b91c1c" strokeWidth="2" />
-                            <circle cx="30" cy="32" r="2.2" fill="#dc2626" />
-                          </svg>
-                        )}
-
-                        {isUnbinding && (
-                          <div className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-amber-200 bg-amber-100/30 animate-unbind-flash" />
-                        )}
-                        {isShroudedFlash && (
-                          <div className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-purple-300 bg-purple-600/35 animate-unbind-flash" />
-                        )}
-                        {isSwappedFlash && (
-                          <div className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-teal-200 bg-teal-300/25 animate-unbind-flash" />
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
             </main>
 
             {/* === BOTTOM THUMB ZONE: 7-SLOT OFFERING SHELF + 4 CHIBI CHARM ACTIONS === */}
@@ -3677,106 +3519,8 @@ export default function App() {
           </div>
         )}
 
-        {/* === FIXED ANIMATION OVERLAYS === */}
-        <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
-          {flyingTiles.map((f) => {
-            const accent = TILE_ACCENT_COLORS[f.type];
-            return (
-              <div
-                key={f.id}
-                className="fixed rounded-[15px] p-[2px] overflow-hidden flex items-center justify-center animate-tile-fly"
-                style={
-                  {
-                    left: `${f.startX}px`,
-                    top: `${f.startY}px`,
-                    width: `${f.width}px`,
-                    height: `${f.height}px`,
-                    background: `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
-                    borderTop: `2px solid ${accent.rim}`,
-                    borderLeft: `2px solid ${accent.rim}`,
-                    borderRight: `2px solid ${accent.rim}`,
-                    borderBottom: `4px solid ${accent.edgeBottom}`,
-                    boxShadow: `0 12px 24px rgba(8,4,16,0.88), 0 0 14px ${accent.glow}`,
-                    '--dx': `${f.dx}px`,
-                    '--dy': `${f.dy}px`,
-                    '--scale-end': f.scaleEnd,
-                  } as React.CSSProperties
-                }
-              >
-                <TileIcon type={f.type} className="w-full h-full rounded-[11px]" />
-              </div>
-            );
-          })}
-
-          {particles.map((p) => (
-            <div
-              key={p.id}
-              className="fixed rounded-full animate-particle-burst"
-              style={
-                {
-                  left: `${p.x}px`,
-                  top: `${p.y}px`,
-                  width: `${p.size}px`,
-                  height: `${p.size}px`,
-                  backgroundColor: p.color,
-                  boxShadow: `0 0 10px ${p.color}`,
-                  '--px': `${p.px}px`,
-                  '--py': `${p.py}px`,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-
-          {shockwaves.map((sw) => (
-            <div
-              key={sw.id}
-              className="fixed w-16 h-16 rounded-full border-2 animate-shockwave-ring"
-              style={{
-                left: `${sw.x}px`,
-                top: `${sw.y}px`,
-                borderColor: sw.color,
-                boxShadow: `0 0 18px ${sw.color}`,
-              }}
-            />
-          ))}
-
-          {combos.map((c) => (
-            <div
-              key={c.id}
-              className="fixed flex flex-col items-center pointer-events-none animate-combo-float"
-              style={{
-                left: `${c.x}px`,
-                top: `${c.y}px`,
-              }}
-            >
-              <span
-                className={`font-display font-bold tracking-wider leading-none drop-shadow-[0_3px_12px_rgba(0,0,0,0.98)] ${
-                  c.comboNum >= 4
-                    ? 'text-4xl'
-                    : c.comboNum === 3
-                      ? 'text-3xl'
-                      : c.comboNum === 2
-                        ? 'text-2xl'
-                        : 'text-xl'
-                }`}
-                style={{
-                  color: c.color,
-                  textShadow: `0 0 18px ${c.color}, 0 2px 8px rgba(0,0,0,0.95)`,
-                }}
-              >
-                {c.text}
-              </span>
-              {c.subtext && (
-                <span
-                  className="mt-0.5 text-[10px] font-bold tracking-widest uppercase whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]"
-                  style={{ color: c.color }}
-                >
-                  {c.subtext}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
+        {/* === ISOLATED FIXED ANIMATION OVERLAYS === */}
+        <MatchFxOverlay ref={fxRef} />
 
         {/* === NON-INTRUSIVE STATUS TOASTS & BANNERS === */}
         {authToast && (

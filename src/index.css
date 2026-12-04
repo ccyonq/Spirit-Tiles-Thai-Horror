@@ -35,7 +35,7 @@
   }
 }
 
-/* Cute dark-fantasy Thai horror animations (compositor-only: transform, opacity & filter) */
+/* Cute dark-fantasy Thai horror animations (100% compositor-only: transform & opacity ONLY — zero box-shadow/filter repaints) */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -47,27 +47,13 @@
   }
 }
 
-@keyframes dangerPulse {
+@keyframes pulseOpacity {
   0%,
   100% {
-    box-shadow: 0 0 0 1.5px rgba(244, 63, 94, 0.65), 0 0 24px rgba(244, 63, 94, 0.35);
-    border-color: rgba(251, 113, 133, 0.78);
+    opacity: 0.45;
   }
   50% {
-    box-shadow: 0 0 0 2.5px rgba(251, 113, 133, 0.96), 0 0 38px rgba(244, 63, 94, 0.68);
-    border-color: rgba(253, 164, 175, 1);
-  }
-}
-
-@keyframes feverGlow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 1.5px rgba(253, 224, 71, 0.8), 0 0 28px rgba(251, 191, 36, 0.48);
-    border-color: rgba(253, 224, 71, 0.92);
-  }
-  50% {
-    box-shadow: 0 0 0 3px rgba(254, 240, 138, 1), 0 0 42px rgba(245, 158, 11, 0.75);
-    border-color: rgba(254, 249, 195, 1);
+    opacity: 1;
   }
 }
 
@@ -128,16 +114,6 @@
   }
 }
 
-@keyframes cursedPulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.7), 0 0 14px rgba(220, 38, 38, 0.55);
-  }
-  50% {
-    box-shadow: 0 0 0 2px rgba(248, 113, 113, 1), 0 0 24px rgba(239, 68, 68, 0.9);
-  }
-}
-
 @keyframes spiritGlint {
   0%,
   84%,
@@ -167,18 +143,6 @@
   }
 }
 
-@keyframes mistDrift {
-  0%,
-  100% {
-    transform: translate3d(-4%, 0, 0);
-    opacity: 0.25;
-  }
-  50% {
-    transform: translate3d(4%, -2%, 0);
-    opacity: 0.42;
-  }
-}
-
 @keyframes comboFloat {
   0% {
     opacity: 0;
@@ -186,7 +150,7 @@
   }
   18% {
     opacity: 1;
-    transform: translate3d(-50%, -12px, 0) scale(1.28);
+    transform: translate3d(-50%, -12px, 0) scale(1.24);
   }
   34% {
     opacity: 1;
@@ -207,7 +171,7 @@
     transform: scale(0.75);
   }
   42% {
-    transform: scale(1.22);
+    transform: scale(1.2);
   }
   72% {
     transform: scale(0.96);
@@ -228,12 +192,12 @@
 
 @keyframes shockwaveRing {
   0% {
-    opacity: 0.92;
+    opacity: 0.9;
     transform: translate3d(-50%, -50%, 0) scale(0.35);
   }
   100% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale(2.5);
+    transform: translate3d(-50%, -50%, 0) scale(2.4);
   }
 }
 
@@ -260,15 +224,15 @@
 @keyframes shadowUnveil {
   0% {
     transform: scale(0.86);
-    filter: brightness(1.65);
+    opacity: 0.75;
   }
   60% {
     transform: scale(1.06);
-    filter: brightness(1.2);
+    opacity: 1;
   }
   100% {
     transform: scale(1);
-    filter: brightness(1);
+    opacity: 1;
   }
 }
 
@@ -305,11 +269,11 @@
 @keyframes matchFlash {
   0% {
     transform: scale(1);
-    filter: brightness(1);
+    opacity: 1;
   }
   45% {
-    transform: scale(1.18);
-    filter: brightness(1.9);
+    transform: scale(1.16);
+    opacity: 1;
   }
   100% {
     transform: scale(0.35);
@@ -343,11 +307,11 @@
 @keyframes tileEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.84);
+    transform: translate3d(0, 10px, 0) scale(0.86);
   }
   70% {
     opacity: 1;
-    transform: translate3d(0, -2px, 0) scale(1.03);
+    transform: translate3d(0, -2px, 0) scale(1.02);
   }
   100% {
     opacity: 1;
@@ -362,7 +326,7 @@
   }
   22% {
     opacity: 1;
-    transform: translate3d(0, -4px, 0) scale(1.18);
+    transform: translate3d(0, -4px, 0) scale(1.16);
   }
   75% {
     opacity: 0.95;
@@ -377,25 +341,25 @@
 @keyframes freezeSnap {
   0% {
     transform: scale(0.96);
-    filter: brightness(1.6);
+    opacity: 0.85;
   }
   45% {
     transform: scale(1.025);
-    filter: brightness(1.25);
+    opacity: 1;
   }
   100% {
     transform: scale(1);
-    filter: brightness(1);
+    opacity: 1;
   }
 }
 
 @keyframes bossDrainAura {
   0%,
   100% {
-    opacity: 0.55;
+    opacity: 0.58;
   }
   50% {
-    opacity: 0.95;
+    opacity: 0.96;
   }
 }
 
@@ -418,28 +382,56 @@
   animation: fadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Compositor-only danger/fever/cursed pulses via pseudo-element opacity (zero box-shadow repaints!) */
 .animate-danger-pulse {
-  animation: dangerPulse 1.05s ease-in-out infinite;
+  position: relative;
+}
+.animate-danger-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.95), 0 0 24px rgba(244, 63, 94, 0.58);
+  animation: pulseOpacity 1.05s ease-in-out infinite;
 }
 
 .animate-fever-glow {
-  animation: feverGlow 0.9s ease-in-out infinite;
+  position: relative;
+}
+.animate-fever-glow::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 2.5px rgba(254, 240, 138, 0.96), 0 0 26px rgba(245, 158, 11, 0.65);
+  animation: pulseOpacity 0.9s ease-in-out infinite;
+}
+
+.animate-cursed-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.95), 0 0 14px rgba(239, 68, 68, 0.72);
+  animation: pulseOpacity 0.95s ease-in-out infinite;
 }
 
 .animate-micro-shake {
   animation: microShake 150ms ease-out;
+  will-change: transform;
 }
 
 .animate-jumpscare-shake {
   animation: jumpscareShake 380ms ease-out;
+  will-change: transform;
 }
 
 .animate-jumpscare-overlay {
   animation: jumpscareOverlay 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-cursed-pulse {
-  animation: cursedPulse 0.95s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .animate-spirit-glint {
@@ -452,12 +444,9 @@
   animation: candleFlicker 1.25s ease-in-out infinite;
 }
 
-.animate-mist-drift {
-  animation: mistDrift 10s ease-in-out infinite;
-}
-
 .animate-combo-float {
   animation: comboFloat 920ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 .animate-combo-pop {
@@ -471,6 +460,7 @@
 
 .animate-shockwave-ring {
   animation: shockwaveRing 440ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 .animate-timer-critical {
@@ -486,7 +476,8 @@
 }
 
 .animate-particle-burst {
-  animation: particleBurst 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: particleBurst 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 .animate-spirit-swirl {
@@ -495,10 +486,12 @@
 
 .animate-match-flash {
   animation: matchFlash 155ms ease-out forwards;
+  will-change: transform, opacity;
 }
 
 .animate-tile-fly {
-  animation: tileFlyArc 160ms cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+  animation: tileFlyArc 155ms cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+  will-change: transform;
 }
 
 .animate-unbind-flash {
@@ -506,7 +499,7 @@
 }
 
 .animate-tile-enter {
-  animation: tileEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: tileEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .animate-time-gain {
@@ -531,7 +524,7 @@
     transform: scale(1.03) translate3d(0, 0, 0);
   }
   50% {
-    transform: scale(1.09) translate3d(0, -1.2%, 0);
+    transform: scale(1.08) translate3d(0, -1%, 0);
   }
 }
 
@@ -541,7 +534,7 @@
     opacity: 0.72;
   }
   23% {
-    opacity: 0.96;
+    opacity: 0.94;
   }
   41% {
     opacity: 0.58;
@@ -557,46 +550,24 @@
 @keyframes smokeDriftSlow {
   0%,
   100% {
-    transform: translate3d(-9%, 2%, 0) scale(1);
+    transform: translate3d(-7%, 2%, 0);
     opacity: 0.52;
   }
   50% {
-    transform: translate3d(9%, -3%, 0) scale(1.06);
-    opacity: 0.82;
+    transform: translate3d(7%, -2%, 0);
+    opacity: 0.8;
   }
 }
 
 @keyframes smokeDriftReverse {
   0%,
   100% {
-    transform: translate3d(8%, -2%, 0) scale(1.04);
+    transform: translate3d(6%, -2%, 0);
     opacity: 0.44;
   }
   50% {
-    transform: translate3d(-10%, 3%, 0) scale(0.98);
-    opacity: 0.74;
-  }
-}
-
-@keyframes smokeBillow {
-  0%,
-  100% {
-    transform: translate3d(-6%, 4%, 0) scaleY(1);
-    opacity: 0.58;
-  }
-  50% {
-    transform: translate3d(7%, -5%, 0) scaleY(1.12);
-    opacity: 0.88;
-  }
-}
-
-@keyframes fogVeil {
-  0%,
-  100% {
-    transform: translate3d(-4%, 0, 0);
-  }
-  50% {
-    transform: translate3d(4%, -2%, 0);
+    transform: translate3d(-8%, 2%, 0);
+    opacity: 0.72;
   }
 }
 
@@ -630,13 +601,11 @@
 @keyframes youDiedSlam {
   0% {
     opacity: 0;
-    transform: translate3d(0, -14px, 0) scale(1.48);
-    filter: blur(4px) brightness(1.5);
+    transform: translate3d(0, -14px, 0) scale(1.42);
   }
   42% {
     opacity: 1;
     transform: translate3d(0, 2px, 0) scale(0.96);
-    filter: blur(0) brightness(1.15);
   }
   58% {
     transform: translate3d(-2px, 0, 0) scale(1.03);
@@ -647,7 +616,6 @@
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
-    filter: blur(0) brightness(1);
   }
 }
 
@@ -727,14 +695,6 @@
   animation: smokeDriftReverse 24s ease-in-out infinite;
 }
 
-.animate-smoke-billow {
-  animation: smokeBillow 15s ease-in-out infinite;
-}
-
-.animate-fog-veil {
-  animation: fogVeil 28s ease-in-out infinite;
-}
-
 .animate-ember-rise {
   animation: emberRise 12s linear infinite;
 }
@@ -770,12 +730,11 @@
   .animate-jumpscare-shake,
   .animate-jumpscare-overlay,
   .animate-spirit-swirl,
-  .animate-danger-pulse,
-  .animate-fever-glow,
-  .animate-cursed-pulse,
+  .animate-danger-pulse::after,
+  .animate-fever-glow::after,
+  .animate-cursed-pulse::after,
   .animate-spirit-glint,
   .animate-candle-flicker,
-  .animate-mist-drift,
   .animate-timer-critical,
   .animate-timer-vignette,
   .animate-combo-pop,
@@ -786,8 +745,6 @@
   .animate-candle-ambience,
   .animate-smoke-drift-slow,
   .animate-smoke-drift-reverse,
-  .animate-smoke-billow,
-  .animate-fog-veil,
   .animate-ember-rise,
   .animate-ghost-hover,
   .animate-you-died-slam,

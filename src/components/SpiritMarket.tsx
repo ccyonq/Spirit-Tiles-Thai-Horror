@@ -97,7 +97,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
       {/* Cute Storybook Portrait Top Bar */}
-      <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/92 backdrop-blur-md flex items-center justify-between gap-2">
+      <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/96 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}

@@ -38,6 +38,8 @@ class SpiritAudioEngine {
   private bgmSource: AudioBufferSourceNode | null = null;
   private bgmFadeGain: GainNode | null = null;
   private fallbackAudioEl: HTMLAudioElement | null = null;
+  private whiteNoiseBuffer: AudioBuffer | null = null;
+  private softNoiseBuffer: AudioBuffer | null = null;
 
   private appInFocus: boolean = true;
   private pausedByFocus: boolean = false;
@@ -257,10 +259,13 @@ class SpiritAudioEngine {
     }
   }
 
-  private createNoiseBuffer(durationSec: number, whiteMode = false): AudioBuffer | null {
+  private getNoiseBuffer(whiteMode = false): AudioBuffer | null {
     if (!this.ctx) return null;
+    if (whiteMode && this.whiteNoiseBuffer) return this.whiteNoiseBuffer;
+    if (!whiteMode && this.softNoiseBuffer) return this.softNoiseBuffer;
+
     const sampleRate = this.ctx.sampleRate;
-    const length = Math.floor(sampleRate * durationSec);
+    const length = Math.floor(sampleRate * 1.0);
     const buffer = this.ctx.createBuffer(1, length, sampleRate);
     const data = buffer.getChannelData(0);
     let lastOut = 0;
@@ -273,6 +278,11 @@ class SpiritAudioEngine {
         lastOut = data[i];
         data[i] *= 2.8;
       }
+    }
+    if (whiteMode) {
+      this.whiteNoiseBuffer = buffer;
+    } else {
+      this.softNoiseBuffer = buffer;
     }
     return buffer;
   }
@@ -638,7 +648,7 @@ class SpiritAudioEngine {
     });
 
     // 3. Piercing spectral hiss / banshee breath burst
-    const buf = this.createNoiseBuffer(0.65, true);
+    const buf = this.getNoiseBuffer(true);
     if (buf) {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
@@ -668,7 +678,7 @@ class SpiritAudioEngine {
     if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
 
-    const buf = this.createNoiseBuffer(0.55, false);
+    const buf = this.getNoiseBuffer(false);
     if (buf) {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
@@ -728,7 +738,7 @@ class SpiritAudioEngine {
       osc.stop(t + 0.17);
     });
 
-    const buf = this.createNoiseBuffer(0.18, true);
+    const buf = this.getNoiseBuffer(true);
     if (buf) {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
@@ -996,7 +1006,7 @@ class SpiritAudioEngine {
       osc.start(now);
       osc.stop(now + 0.24);
     } else if (kind === 'shuffle') {
-      const buf = this.createNoiseBuffer(0.45);
+      const buf = this.getNoiseBuffer(false);
       if (buf) {
         const src = this.ctx.createBufferSource();
         src.buffer = buf;
@@ -1163,7 +1173,7 @@ class SpiritAudioEngine {
       osc.stop(t + 0.45);
     });
 
-    const buf = this.createNoiseBuffer(0.32);
+    const buf = this.getNoiseBuffer(false);
     if (buf) {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;

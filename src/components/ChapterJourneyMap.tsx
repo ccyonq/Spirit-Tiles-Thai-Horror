@@ -9,7 +9,6 @@ import {
   Navigation,
   Package,
   Play,
-  Sparkles,
   Star,
   X,
 } from 'lucide-react';
@@ -1136,7 +1135,6 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
         const stageCfg = getLevelConfig(previewLevel);
         const stageChapter = Math.max(1, Math.ceil(previewLevel / 10));
         const stageStars = progress.levelStars[String(previewLevel)] ?? 0;
-        const isMilestone = previewLevel % 5 === 0;
         const minCoins = calculateStageCoinReward(previewLevel, false, 1);
         const maxCoins = calculateStageCoinReward(previewLevel, false, 3);
         const possibleDrops = getStagePossibleDrops(previewLevel);
@@ -1299,12 +1297,6 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                       <Package className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                       <span>{t.stagePreviewPossibleDrops}</span>
                     </span>
-                    {isMilestone && (
-                      <span className="text-[11px] font-semibold text-amber-300 inline-flex items-center gap-1 shrink-0">
-                        <Sparkles className="w-3 h-3 shrink-0" />
-                        <span>{t.stagePreviewMilestoneBonus}</span>
-                      </span>
-                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">

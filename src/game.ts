@@ -1173,7 +1173,6 @@ export const LOOT_ITEM_DISPLAY_NAMES: Record<InventoryItemId, string> = {
 
 export const ALL_LOOT_GAME_MODES = [
   'Campaign (Normal Stage)',
-  'Campaign (Every 5th Stage)',
   'Daily Cursed Shrine',
   'Endless Mode (Per Wave)',
   'Chapter 15-Star Chest',
@@ -1206,14 +1205,6 @@ export const DEFAULT_LOOT_POOL: readonly LootPoolEntry[] = [
   { gameMode: 'Campaign (Normal Stage)', itemId: 'pocket', itemName: 'Spirit Pocket', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
   { gameMode: 'Campaign (Normal Stage)', itemId: 'potion', itemName: 'Sacred Herb Potion', rollType: 'Independent Roll', poolRollPct: 22, effectiveDropPct: 22, qty: 1 },
   { gameMode: 'Campaign (Normal Stage)', itemId: 'highPotion', itemName: 'Moonlight High Potion', rollType: 'Independent Roll', poolRollPct: 6, effectiveDropPct: 6, qty: 1 },
-
-  // Campaign (Every 5th Stage)
-  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'rewind', itemName: 'Rewind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 34, effectiveDropPct: 8.5, qty: 1 },
-  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'shuffle', itemName: 'Spirit Wind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 34, effectiveDropPct: 8.5, qty: 1 },
-  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'thirdEye', itemName: 'Third Eye', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 34, effectiveDropPct: 8.5, qty: 1 },
-  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'pocket', itemName: 'Spirit Pocket', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 34, effectiveDropPct: 8.5, qty: 1 },
-  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'potion', itemName: 'Sacred Herb Potion', rollType: 'Independent Roll', poolRollPct: 28, effectiveDropPct: 28, qty: 1 },
-  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'highPotion', itemName: 'Moonlight High Potion', rollType: 'Independent Roll', poolRollPct: 12, effectiveDropPct: 12, qty: 1 },
 
   // Daily Cursed Shrine
   { gameMode: 'Daily Cursed Shrine', itemId: 'rewind', itemName: 'Rewind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
@@ -1264,10 +1255,12 @@ export function setActiveLootPool(entries: LootPoolEntry[]): void {
     byKey.set(`${def.gameMode}::${def.itemId}`, { ...def });
   }
   for (const item of entries) {
+    const key = `${item.gameMode}::${item.itemId}`;
+    if (!byKey.has(key)) continue;
     const clampedPct = Math.max(0, Math.min(100, Number(item.effectiveDropPct) || 0));
     const clampedPoolPct = Math.max(0, Math.min(100, Number(item.poolRollPct) || 0));
     const clampedQty = Math.max(0, Math.min(99, Math.floor(Number(item.qty) || 0)));
-    byKey.set(`${item.gameMode}::${item.itemId}`, {
+    byKey.set(key, {
       ...item,
       poolRollPct: clampedPoolPct,
       effectiveDropPct: clampedPct,
@@ -1345,11 +1338,11 @@ export function isUsablePotionItem(itemId: InventoryItemId): boolean {
 /**
  * Roll stage-clear loot using the active loot pool configuration.
  */
-export function rollStageLoot(isMilestone: boolean = false, isDaily: boolean = false): InventoryItemId[] {
+export function rollStageLoot(isDaily: boolean = false): InventoryItemId[] {
   if (isDaily) {
     return rollLootForMode('Daily Cursed Shrine');
   }
-  return rollLootForMode(isMilestone ? 'Campaign (Every 5th Stage)' : 'Campaign (Normal Stage)');
+  return rollLootForMode('Campaign (Normal Stage)');
 }
 
 export interface StageDropEntry {
@@ -1369,13 +1362,10 @@ const STAGE_PREVIEW_ORDER: InventoryItemId[] = [
 /**
  * Exact possible item drop table for a campaign stage (matches rollStageLoot).
  */
-export function getStagePossibleDrops(level: number): StageDropEntry[] {
-  const safeLevel = Math.max(1, Math.floor(level));
-  const isMilestone = safeLevel % 5 === 0;
-  const mode: LootGameMode = isMilestone
-    ? 'Campaign (Every 5th Stage)'
-    : 'Campaign (Normal Stage)';
-  const modeEntries = activeLootPool.filter((e) => e.gameMode === mode);
+export function getStagePossibleDrops(_level: number = 1): StageDropEntry[] {
+  const modeEntries = activeLootPool.filter(
+    (e) => e.gameMode === 'Campaign (Normal Stage)'
+  );
 
   return STAGE_PREVIEW_ORDER.map((itemId) => {
     const found = modeEntries.find((e) => e.itemId === itemId);

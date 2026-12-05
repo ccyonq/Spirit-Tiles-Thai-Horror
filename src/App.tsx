@@ -1547,7 +1547,7 @@ export default function App() {
         : baseCoinReward;
       setCoinsEarned(earnedCoinReward);
 
-      const lootDrops = rollStageLoot(!isDaily && clearedLevel % 5 === 0, isDaily);
+      const lootDrops = rollStageLoot(isDaily);
       setDroppedLoot(lootDrops);
 
       let addRewind = 0;

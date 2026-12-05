@@ -302,10 +302,7 @@ function normalizeGameMode(raw: unknown): LootGameMode | null {
   for (const mode of ALL_LOOT_GAME_MODES) {
     if (mode.toLowerCase() === s) return mode;
   }
-  if (s.includes('normal')) return 'Campaign (Normal Stage)';
-  if (s.includes('5th') || s.includes('milestone') || s.includes('boss')) {
-    return 'Campaign (Every 5th Stage)';
-  }
+  if (s.includes('normal') || s === 'campaign') return 'Campaign (Normal Stage)';
   if (s.includes('daily') || s.includes('shrine')) return 'Daily Cursed Shrine';
   if (s.includes('endless') || s.includes('wave')) return 'Endless Mode (Per Wave)';
   if (s.includes('chest') || s.includes('15')) return 'Chapter 15-Star Chest';
@@ -399,6 +396,10 @@ export async function readLootPoolFromSheet(
     const col0 = String(row[0] ?? '').trim().toLowerCase();
     const col1 = String(row[1] ?? '').trim().toLowerCase();
     if (idx === 0 && (col0.includes('game mode') || col1.includes('item'))) {
+      continue;
+    }
+    // Gracefully skip legacy Campaign (Every 5th Stage) rows from older sheets
+    if (col0.includes('5th') || col0.includes('milestone')) {
       continue;
     }
 

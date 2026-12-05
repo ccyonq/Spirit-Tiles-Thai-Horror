@@ -174,7 +174,7 @@ export const LootPoolSheetView: React.FC<LootPoolSheetViewProps> = ({
       setStatusMessage(
         isTh
           ? `สร้างชีต "${meta.title}" และใส่ตารางโอกาสดรอปครบแล้ว`
-          : `Created "${meta.title}" and exported all 36 loot pool rows.`
+          : `Created "${meta.title}" and exported all ${activePool.length} loot pool rows.`
       );
     } catch (err) {
       handleAuthFailure(err);
@@ -659,7 +659,9 @@ export const LootPoolSheetView: React.FC<LootPoolSheetViewProps> = ({
             className="w-full min-h-[38px] px-3 rounded-lg bg-[#0b0815] border border-amber-200/25 text-xs font-semibold text-amber-50 focus:outline-none"
           >
             <option value="ALL">
-              {isTh ? 'ทุกโหมดเกม (36 แถว)' : 'All Game Modes (36 rows)'}
+              {isTh
+                ? `ทุกโหมดเกม (${displayPool.length} แถว)`
+                : `All Game Modes (${displayPool.length} rows)`}
             </option>
             {ALL_LOOT_GAME_MODES.map((mode) => (
               <option key={mode} value={mode}>
@@ -742,8 +744,8 @@ export const LootPoolSheetView: React.FC<LootPoolSheetViewProps> = ({
                 </h2>
                 <p className="text-xs text-stone-300/85 mt-1 leading-relaxed">
                   {isTh
-                    ? `การดำเนินการนี้จะล้างและเขียนทับข้อมูล 36 แถว (A1:G37) ในแท็บ "${selectedTabTitle}" ของไฟล์ "${linkedSheet.title}"`
-                    : `This will replace cells A1:G37 (36 loot rows) in tab "${selectedTabTitle}" of "${linkedSheet.title}".`}
+                    ? `การดำเนินการนี้จะล้างและเขียนทับข้อมูล ${activePool.length} แถว (A1:G${activePool.length + 1}) ในแท็บ "${selectedTabTitle}" ของไฟล์ "${linkedSheet.title}"`
+                    : `This will replace cells A1:G${activePool.length + 1} (${activePool.length} loot rows) in tab "${selectedTabTitle}" of "${linkedSheet.title}".`}
                 </p>
               </div>
             </div>

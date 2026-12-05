@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import cuteShrineMenuImg from './assets/images/cute_thai_shrine_menu_1796364563421.jpg';
 import cuteBoardBgImg from './assets/images/cute_thai_board_bg_1796364565784.jpg';
 
@@ -473,14 +473,71 @@ export const MIRAGE_CRACK_OVERLAY_URI = `data:image/svg+xml;charset=utf-8,${enco
     `</svg>`
 )}`;
 
+// Pre-rasterize SVG tile data URIs once into crisp 128x128 PNG data URLs so mobile GPUs
+// sample pure cached bitmap textures instead of re-tessellating SVG paths on every tile transform.
+const RASTERIZED_TILE_URIS: Partial<Record<TileType, string>> = {};
+let rasterizedShadowUri: string | null = null;
+let rasterWarmupStarted = false;
+const rasterListeners = new Set<() => void>();
+
+function rasterizeSvgToPng(svgUri: string, size: number, onDone: (pngUri: string) => void): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, size, size);
+      ctx.drawImage(img, 0, 0, size, size);
+      const pngUrl = canvas.toDataURL('image/png');
+      if (pngUrl.startsWith('data:image/png')) {
+        onDone(pngUrl);
+      }
+    } catch {
+      // Fallback cleanly to SVG URI if canvas export is unavailable
+    }
+  };
+  img.src = svgUri;
+}
+
+export function ensureTileBitmapsRasterized(): void {
+  if (rasterWarmupStarted || typeof window === 'undefined') return;
+  rasterWarmupStarted = true;
+
+  let remaining = ALL_TILE_TYPES.length + 1;
+  const notifyDone = () => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      for (const listener of rasterListeners) {
+        listener();
+      }
+      rasterListeners.clear();
+    }
+  };
+
+  for (const type of ALL_TILE_TYPES) {
+    rasterizeSvgToPng(CHIBI_TILE_SVG_URIS[type], 128, (pngUri) => {
+      RASTERIZED_TILE_URIS[type] = pngUri;
+      notifyDone();
+    });
+  }
+  rasterizeSvgToPng(SHADOW_SPIRIT_SVG_URI, 128, (pngUri) => {
+    rasterizedShadowUri = pngUri;
+    notifyDone();
+  });
+}
+
 const TILE_ICON_STYLES: Record<TileType, React.CSSProperties> = Object.fromEntries(
   ALL_TILE_TYPES.map((type) => {
     const accent = TILE_ACCENT_COLORS[type];
     return [
       type,
       {
-        background: `linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 42%), radial-gradient(circle at 50% 42%, ${accent.aura} 0%, ${accent.bgTop} 48%, ${accent.bgBottom} 100%)`,
-        boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.45), inset 0 -2px 4px rgba(0,0,0,0.22)',
+        background: `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
       },
     ];
   })
@@ -492,20 +549,39 @@ interface TileIconProps {
 }
 
 export const TileIcon: React.FC<TileIconProps> = React.memo(
-  ({ type, className = 'w-full h-full' }) => (
-    <div
-      className={`relative overflow-hidden rounded-[inherit] select-none flex items-center justify-center ${className}`}
-      style={TILE_ICON_STYLES[type]}
-    >
-      <img
-        src={CHIBI_TILE_SVG_URIS[type]}
-        alt={TILE_ALT_LABELS[type]}
-        draggable={false}
-        decoding="async"
-        className="w-[96%] h-[96%] object-contain pointer-events-none select-none"
-      />
-    </div>
-  )
+  ({ type, className = 'w-full h-full' }) => {
+    const [rasterReady, setRasterReady] = useState(() => Boolean(RASTERIZED_TILE_URIS[type]));
+
+    useEffect(() => {
+      if (RASTERIZED_TILE_URIS[type]) {
+        setRasterReady(true);
+        return;
+      }
+      const onReady = () => setRasterReady(true);
+      rasterListeners.add(onReady);
+      ensureTileBitmapsRasterized();
+      return () => {
+        rasterListeners.delete(onReady);
+      };
+    }, [type]);
+
+    const src = (rasterReady && RASTERIZED_TILE_URIS[type]) || CHIBI_TILE_SVG_URIS[type];
+
+    return (
+      <div
+        className={`relative overflow-hidden rounded-[inherit] select-none flex items-center justify-center ${className}`}
+        style={TILE_ICON_STYLES[type]}
+      >
+        <img
+          src={src}
+          alt={TILE_ALT_LABELS[type]}
+          draggable={false}
+          decoding="async"
+          className="w-[96%] h-[96%] object-contain pointer-events-none select-none"
+        />
+      </div>
+    );
+  }
 );
 
 const HERO_LOGO_TILES: Array<{
@@ -575,21 +651,38 @@ const SHADOW_FACE_STYLE: React.CSSProperties = {
 
 /** Adorable peeking shadow-spirit cover for shrouded mystery tiles */
 export const ShadowSpiritFace: React.FC<{ className?: string }> = React.memo(
-  ({ className = 'w-full h-full' }) => (
-    <div
-      className={`relative overflow-hidden rounded-[inherit] flex items-center justify-center select-none ${className}`}
-      style={SHADOW_FACE_STYLE}
-    >
-      <img
-        src={SHADOW_SPIRIT_SVG_URI}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        decoding="async"
-        className="w-[88%] h-[88%] object-contain pointer-events-none select-none"
-      />
-    </div>
-  )
+  ({ className = 'w-full h-full' }) => {
+    const [rasterReady, setRasterReady] = useState(() => Boolean(rasterizedShadowUri));
+
+    useEffect(() => {
+      if (rasterizedShadowUri) {
+        setRasterReady(true);
+        return;
+      }
+      const onReady = () => setRasterReady(true);
+      rasterListeners.add(onReady);
+      ensureTileBitmapsRasterized();
+      return () => {
+        rasterListeners.delete(onReady);
+      };
+    }, []);
+
+    return (
+      <div
+        className={`relative overflow-hidden rounded-[inherit] flex items-center justify-center select-none ${className}`}
+        style={SHADOW_FACE_STYLE}
+      >
+        <img
+          src={(rasterReady && rasterizedShadowUri) || SHADOW_SPIRIT_SVG_URI}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          decoding="async"
+          className="w-[88%] h-[88%] object-contain pointer-events-none select-none"
+        />
+      </div>
+    );
+  }
 );
 
 interface RitualCandleProps {

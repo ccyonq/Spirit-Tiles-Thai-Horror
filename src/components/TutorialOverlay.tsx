@@ -127,7 +127,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040d]/85 backdrop-blur-sm px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040d]/92 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       role="dialog"
       aria-modal="true"
     >

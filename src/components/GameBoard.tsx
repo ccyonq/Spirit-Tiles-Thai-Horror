@@ -36,7 +36,6 @@ interface BoardTileItemProps {
   isShroudedFlash: boolean;
   isSwappedFlash: boolean;
   isIncomingFlash: boolean;
-  isEnteringBoard: boolean;
   unitSize: number;
   tilePx: number;
   ariaLabel: string;
@@ -66,7 +65,6 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
     isShroudedFlash,
     isSwappedFlash,
     isIncomingFlash,
-    isEnteringBoard,
     unitSize,
     tilePx,
     ariaLabel,
@@ -102,15 +100,15 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
         className={`absolute rounded-[15px] flex items-center justify-center select-none ${
           playable ? 'cursor-pointer active:scale-95 transition-transform duration-100' : 'cursor-default'
         } ${isRevealing ? 'animate-shadow-unveil' : ''} ${
-          isEnteringBoard ? 'animate-tile-enter' : ''
-        } ${isCursedActive && playable ? 'animate-cursed-pulse' : ''}`}
+          isCursedActive && playable ? 'animate-cursed-pulse' : ''
+        }`}
         style={{
           width: `${tilePx - 1}px`,
           height: `${tilePx + 3}px`,
           left: `${col * unitSize + 0.5}px`,
           top: `${row * unitSize - layer * 3.5}px`,
           zIndex: layer * 100 + row,
-          contain: 'layout style',
+          contain: isCursedActive && playable ? 'layout style' : 'layout style paint',
           background: isHiddenShadow
             ? '#1a0e2e'
             : isCursedActive
@@ -146,7 +144,6 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
               : playable
                 ? `5px solid ${accent.edgeBottom}`
                 : '4px solid #090412',
-          boxShadow: playable ? '0 4px 8px rgba(6,2,14,0.74)' : undefined,
         }}
       >
         <div className="w-full h-full p-[1.5px] flex items-center justify-center relative overflow-hidden rounded-[12px]">
@@ -234,9 +231,6 @@ interface GameBoardProps {
   tilePx: number;
   boardWidthPx: number;
   boardHeightPx: number;
-  isSwirling: boolean;
-  isShaking: boolean;
-  isEnteringBoard: boolean;
   unboundFlashIds: Set<string>;
   revealedFlashIds: Set<string>;
   shroudedFlashIds: Set<string>;
@@ -258,9 +252,6 @@ export const GameBoard: React.FC<GameBoardProps> = React.memo(
     tilePx,
     boardWidthPx,
     boardHeightPx,
-    isSwirling,
-    isShaking,
-    isEnteringBoard,
     unboundFlashIds,
     revealedFlashIds,
     shroudedFlashIds,
@@ -276,9 +267,7 @@ export const GameBoard: React.FC<GameBoardProps> = React.memo(
   }) => {
     return (
       <div
-        className={`relative ${isSwirling ? 'animate-spirit-swirl' : ''} ${
-          isShaking ? 'animate-micro-shake' : ''
-        }`}
+        className="relative"
         style={{
           width: `${boardWidthPx}px`,
           height: `${boardHeightPx}px`,
@@ -315,7 +304,6 @@ export const GameBoard: React.FC<GameBoardProps> = React.memo(
               isShroudedFlash={shroudedFlashIds.size > 0 && shroudedFlashIds.has(tile.id)}
               isSwappedFlash={swappedFlashIds.size > 0 && swappedFlashIds.has(tile.id)}
               isIncomingFlash={Boolean(incomingFlashIds && incomingFlashIds.size > 0 && incomingFlashIds.has(tile.id))}
-              isEnteringBoard={isEnteringBoard}
               unitSize={unitSize}
               tilePx={tilePx}
               ariaLabel={isHiddenShadow ? shadowTitle : tileLabels[displayType]}

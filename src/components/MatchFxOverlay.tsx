@@ -52,7 +52,7 @@ export interface MatchFxHandle {
   clearAll: () => void;
 }
 
-const MAX_ACTIVE_PARTICLES = 32;
+const MAX_ACTIVE_PARTICLES = 20;
 
 export const MatchFxOverlay = React.memo(
   forwardRef<MatchFxHandle>(function MatchFxOverlay(_, ref) {
@@ -90,8 +90,8 @@ export const MatchFxOverlay = React.memo(
           const accent = TILE_ACCENT_COLORS[type];
           const burstId = `b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
           const palette = [accent.particle, '#22d3ee', '#fbbf24', '#f8fafc'];
-          // Balanced crisp particle count for smooth 60/120fps on mid-range & older mobile GPUs
-          const particleCount = 10 + Math.min(comboNum * 2, 8);
+          // Lean crisp particle count for smooth 60/120fps on mid-range & older mobile GPUs
+          const particleCount = 7 + Math.min(comboNum * 2, 7);
           const newParticles: Particle[] = [];
 
           for (let i = 0; i < particleCount; i++) {
@@ -209,7 +209,6 @@ export const MatchFxOverlay = React.memo(
                   borderLeft: `2px solid ${accent.rim}`,
                   borderRight: `2px solid ${accent.rim}`,
                   borderBottom: `4px solid ${accent.edgeBottom}`,
-                  boxShadow: `0 8px 16px rgba(8,4,16,0.85)`,
                   '--dx': `${f.dx}px`,
                   '--dy': `${f.dy}px`,
                   '--scale-end': f.scaleEnd,

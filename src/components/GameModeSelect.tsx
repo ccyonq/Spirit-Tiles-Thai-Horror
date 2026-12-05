@@ -208,9 +208,8 @@ export const GameModeSelect: React.FC<GameModeSelectProps> = ({
           style={{
             borderColor: activePalette.rim,
             borderBottomColor: activePalette.edgeBottom,
-            boxShadow: `0 8px 20px rgba(0,0,0,0.72), 0 0 14px ${activePalette.aura}`,
           }}
-          className={`absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-2xl bg-[#110c1e]/92 hover:bg-[#1c1532] backdrop-blur-md border-2 border-b-[4px] text-amber-50 flex items-center justify-center transition-all duration-150 active:scale-90 cursor-pointer ${
+          className={`absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-2xl bg-[#110c1e]/95 hover:bg-[#1c1532] border-2 border-b-[4px] text-amber-50 flex items-center justify-center shadow-[0_6px_14px_rgba(0,0,0,0.65)] transition-opacity duration-150 active:scale-90 cursor-pointer ${
             activeIdx <= 0 ? 'opacity-20 pointer-events-none' : 'opacity-100'
           }`}
         >
@@ -226,9 +225,8 @@ export const GameModeSelect: React.FC<GameModeSelectProps> = ({
           style={{
             borderColor: activePalette.rim,
             borderBottomColor: activePalette.edgeBottom,
-            boxShadow: `0 8px 20px rgba(0,0,0,0.72), 0 0 14px ${activePalette.aura}`,
           }}
-          className={`absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-2xl bg-[#110c1e]/92 hover:bg-[#1c1532] backdrop-blur-md border-2 border-b-[4px] text-amber-50 flex items-center justify-center transition-all duration-150 active:scale-90 cursor-pointer ${
+          className={`absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-2xl bg-[#110c1e]/95 hover:bg-[#1c1532] border-2 border-b-[4px] text-amber-50 flex items-center justify-center shadow-[0_6px_14px_rgba(0,0,0,0.65)] transition-opacity duration-150 active:scale-90 cursor-pointer ${
             activeIdx >= modes.length - 1 ? 'opacity-20 pointer-events-none' : 'opacity-100'
           }`}
         >
@@ -278,10 +276,10 @@ export const GameModeSelect: React.FC<GameModeSelectProps> = ({
                     borderBottomColor: isActive ? palette.edgeBottom : '#07040e',
                     background: `linear-gradient(180deg, ${palette.bgTop} 0%, ${palette.bgBottom} 100%)`,
                     boxShadow: isActive
-                      ? `0 20px 44px rgba(0,0,0,0.82), 0 0 28px ${palette.glow}, inset 0 1px 0 rgba(255,255,255,0.38)`
-                      : '0 8px 20px rgba(0,0,0,0.52)',
+                      ? '0 14px 28px rgba(0,0,0,0.72)'
+                      : '0 6px 14px rgba(0,0,0,0.48)',
                   }}
-                  className={`relative w-full aspect-[3/4.2] max-h-[62dvh] rounded-[26px] border-2 border-b-[7px] overflow-hidden transition-all duration-200 ease-out cursor-pointer select-none flex flex-col justify-between ${
+                  className={`relative w-full aspect-[3/4.2] max-h-[62dvh] rounded-[26px] border-2 border-b-[7px] overflow-hidden transition-[transform,opacity] duration-200 ease-out cursor-pointer select-none flex flex-col justify-between ${
                     isActive ? 'scale-100 opacity-100' : 'scale-[0.9] opacity-55'
                   }`}
                 >
@@ -289,15 +287,13 @@ export const GameModeSelect: React.FC<GameModeSelectProps> = ({
                   <img
                     src={mode.image}
                     alt={mode.alt}
-                    loading="eager"
-                    decoding="sync"
+                    loading={idx <= 1 ? 'eager' : 'lazy'}
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                       e.currentTarget.style.opacity = '0';
                     }}
-                    className={`absolute inset-0 w-full h-full object-cover object-top transition-transform duration-500 ease-out ${
-                      isActive ? 'scale-[1.03]' : 'scale-100'
-                    }`}
+                    className="absolute inset-0 w-full h-full object-cover object-top"
                   />
 
                   {/* Spirit-Tile Glossy Inner Double-Ring Bevel */}
@@ -343,7 +339,10 @@ export const GameModeSelect: React.FC<GameModeSelectProps> = ({
                       {mode.meta}
                     </div>
 
-                    <h2 className="font-display text-2xl font-bold text-amber-50 leading-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]">
+                    <h2
+                      className="font-display text-2xl font-bold text-amber-50 leading-tight"
+                      style={{ textShadow: '0 2px 8px rgba(0,0,0,0.88)' }}
+                    >
                       {mode.title}
                     </h2>
 

@@ -335,14 +335,7 @@ function buildGlobalAdvanceSegments(
   return segments;
 }
 
-interface MovingMarkerState {
-  xPct: number;
-  globalY: number;
-  hopY: number;
-  scale: number;
-  phase: 'depart' | 'moving' | 'arrived';
-  trailPoints: Point2D[];
-}
+type AdvancePhase = 'depart' | 'moving' | 'arrived';
 
 export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
   lang,
@@ -366,12 +359,15 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
   const [activeChapter, setActiveChapter] = useState<number>(playerChapter);
   const [chestToast, setChestToast] = useState<string | null>(null);
   const [showLocateBtn, setShowLocateBtn] = useState<boolean>(false);
-  const [movingMarker, setMovingMarker] = useState<MovingMarkerState | null>(null);
+  const [advancePhase, setAdvancePhase] = useState<AdvancePhase | null>(null);
   const [previewLevel, setPreviewLevel] = useState<number | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const chapterRefs = useRef<Record<number, HTMLElement | null>>({});
   const currentNodeRef = useRef<HTMLButtonElement | null>(null);
+  const markerDomRef = useRef<HTMLDivElement | null>(null);
+  const trailGlowPathRef = useRef<SVGPathElement | null>(null);
+  const trailCorePathRef = useRef<SVGPathElement | null>(null);
   const chestToastTimerRef = useRef<number | null>(null);
   const didInitialScrollRef = useRef<boolean>(false);
   const advanceCompletedRef = useRef<boolean>(false);
@@ -441,10 +437,10 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [advanceAnim, scrollToPlayer]);
 
-  // === STAGE-ADVANCE PRESENTATION ANIMATION (Moving Along the Curved Path) ===
+  // === STAGE-ADVANCE PRESENTATION ANIMATION (Direct DOM rAF — zero 60/120fps React re-renders!) ===
   useEffect(() => {
     if (!advanceAnim) {
-      setMovingMarker(null);
+      setAdvancePhase(null);
       advanceCompletedRef.current = false;
       return;
     }
@@ -478,16 +474,25 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       scroller.scrollTop = targetTop;
     };
 
+    const applyMarkerDom = (x: number, globalY: number, hopY: number, scale: number, pathD: string) => {
+      const markerEl = markerDomRef.current;
+      if (markerEl) {
+        markerEl.style.left = `${((x / VIEW_W) * 100).toFixed(3)}%`;
+        markerEl.style.top = `${globalY.toFixed(1)}px`;
+        markerEl.style.transform = `translate3d(-50%, calc(-100% - 14px + ${hopY.toFixed(1)}px), 0) scale(${scale.toFixed(3)})`;
+      }
+      if (trailGlowPathRef.current) {
+        trailGlowPathRef.current.setAttribute('d', pathD);
+      }
+      if (trailCorePathRef.current) {
+        trailCorePathRef.current.setAttribute('d', pathD);
+      }
+    };
+
     // Snap camera immediately to the cleared stage before starting departure
     centerScrollOnY(startPt.y);
-    setMovingMarker({
-      xPct: (startPt.x / VIEW_W) * 100,
-      globalY: startPt.y,
-      hopY: 0,
-      scale: 1,
-      phase: 'depart',
-      trailPoints: [startPt],
-    });
+    let currentPhase: AdvancePhase = 'depart';
+    setAdvancePhase('depart');
 
     const sampleAt = (u: number): Point2D => {
       const clamped = Math.max(0, Math.min(1, u));
@@ -496,6 +501,18 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       const localT = scaled - segIdx;
       return evalCubic(segments[segIdx], localT);
     };
+
+    const buildTrailD = (maxU: number, count: number): string => {
+      if (count < 1) return '';
+      let d = '';
+      for (let i = 0; i <= count; i++) {
+        const pt = sampleAt((maxU * i) / count);
+        d += `${i === 0 ? 'M' : ' L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
+      }
+      return d;
+    };
+
+    const fullTrailD = buildTrailD(1, 20);
 
     let rafId = 0;
     let arrivalSoundPlayed = false;
@@ -506,43 +523,35 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
 
       if (elapsed < departMs) {
         const p = elapsed / departMs;
-        setMovingMarker({
-          xPct: (startPt.x / VIEW_W) * 100,
-          globalY: startPt.y,
-          hopY: -Math.sin(p * Math.PI) * 5,
-          scale: 1 + Math.sin(p * Math.PI) * 0.08,
-          phase: 'depart',
-          trailPoints: [startPt],
-        });
+        applyMarkerDom(
+          startPt.x,
+          startPt.y,
+          -Math.sin(p * Math.PI) * 5,
+          1 + Math.sin(p * Math.PI) * 0.08,
+          ''
+        );
         rafId = window.requestAnimationFrame(tick);
         return;
       }
 
       if (elapsed < departMs + travelMs) {
+        if (currentPhase !== 'moving') {
+          currentPhase = 'moving';
+          setAdvancePhase('moving');
+        }
         const rawU = (elapsed - departMs) / travelMs;
         const easedU = easeInOutCubic(rawU);
         const pos = sampleAt(easedU);
 
-        // Sample progressive glowing trail from start up to current avatar position
-        const sampleCount = Math.max(2, Math.round(easedU * 24));
-        const trail: Point2D[] = [];
-        for (let i = 0; i <= sampleCount; i++) {
-          trail.push(sampleAt((easedU * i) / sampleCount));
-        }
+        const sampleCount = Math.max(2, Math.round(easedU * 20));
+        const trailD = buildTrailD(easedU, sampleCount);
 
         const hopCount = segments.length > 1 ? 4 : 3;
         const hopY = prefersReducedMotion ? 0 : -Math.abs(Math.sin(rawU * Math.PI * hopCount)) * 8;
         const scale = prefersReducedMotion ? 1 : 1.04 + Math.abs(Math.sin(rawU * Math.PI * hopCount)) * 0.06;
 
         centerScrollOnY(pos.y);
-        setMovingMarker({
-          xPct: (pos.x / VIEW_W) * 100,
-          globalY: pos.y,
-          hopY,
-          scale,
-          phase: 'moving',
-          trailPoints: trail,
-        });
+        applyMarkerDom(pos.x, pos.y, hopY, scale, trailD);
         rafId = window.requestAnimationFrame(tick);
         return;
       }
@@ -553,23 +562,15 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       }
 
       if (elapsed < departMs + travelMs + dwellMs) {
+        if (currentPhase !== 'arrived') {
+          currentPhase = 'arrived';
+          setAdvancePhase('arrived');
+        }
         const settleP = Math.min(1, (elapsed - departMs - travelMs) / 280);
         const bounceScale = 1 + Math.sin(settleP * Math.PI) * 0.14;
 
-        const fullTrail: Point2D[] = [];
-        for (let i = 0; i <= 24; i++) {
-          fullTrail.push(sampleAt(i / 24));
-        }
-
         centerScrollOnY(endPt.y);
-        setMovingMarker({
-          xPct: (endPt.x / VIEW_W) * 100,
-          globalY: endPt.y,
-          hopY: 0,
-          scale: bounceScale,
-          phase: 'arrived',
-          trailPoints: fullTrail,
-        });
+        applyMarkerDom(endPt.x, endPt.y, 0, bounceScale, fullTrailD);
         rafId = window.requestAnimationFrame(tick);
         return;
       }
@@ -660,12 +661,6 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
   };
 
   const totalMapHeight = maxChapter * CHAPTER_H;
-  const activeTrailSvgPath = useMemo(() => {
-    if (!movingMarker || movingMarker.trailPoints.length < 2) return '';
-    return movingMarker.trailPoints
-      .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
-      .join(' ');
-  }, [movingMarker]);
 
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
@@ -760,7 +755,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
 
             // During advance animation, hold back lighting the newest segment until the player walks it
             const staticLitCapLevel =
-              advanceAnim && movingMarker?.phase !== 'arrived'
+              advanceAnim && advancePhase !== 'arrived'
                 ? Math.min(progress.highestLevel, advanceAnim.fromLevel)
                 : progress.highestLevel;
 
@@ -792,15 +787,15 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                   height: `${CHAPTER_H}px`,
                   backgroundImage: biome.fallbackGradient,
                 }}
-                className="relative w-full select-none"
+                className="relative w-full select-none chapter-biome-section"
               >
                 {/* Biome Painted Backdrop + Soft Seamless Edge Blending */}
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <img
                     src={biome.image}
                     alt={biome.alt}
-                    loading="eager"
-                    decoding="sync"
+                    loading={Math.abs(chapter - playerChapter) <= 1 ? 'eager' : 'lazy'}
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-center opacity-80"
                   />
@@ -822,9 +817,9 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                 {/* Sticky Compact Chapter Crest & 15-Star Offering Chest */}
                 <div className="sticky top-2.5 z-20 px-3 pt-2.5 pointer-events-none">
                   <div
-                    className="pointer-events-auto rounded-2xl bg-[#19161e]/84 backdrop-blur-md border border-stone-200/18 px-3 py-2 flex items-center justify-between gap-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
+                    className="pointer-events-auto rounded-2xl bg-[#19161e]/94 border border-stone-200/18 px-3 py-2 flex items-center justify-between gap-2.5 shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
                     style={{
-                      boxShadow: `0 6px 20px rgba(0,0,0,0.45), inset 0 1px 0 ${biome.accentTint}`,
+                      boxShadow: `0 6px 16px rgba(0,0,0,0.45), inset 0 1px 0 ${biome.accentTint}`,
                     }}
                   >
                     <div className="min-w-0">
@@ -926,7 +921,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                     const isCleared = stars > 0;
                     const isAdvanceOrigin = advanceAnim?.fromLevel === node.level;
                     const isAdvanceDest = advanceAnim?.toLevel === node.level;
-                    const arrivedAtDest = isAdvanceDest && movingMarker?.phase === 'arrived';
+                    const arrivedAtDest = isAdvanceDest && advancePhase === 'arrived';
 
                     return (
                       <div
@@ -938,7 +933,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                         className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
                       >
                         {/* Departure celebration ring on cleared stage */}
-                        {isAdvanceOrigin && movingMarker?.phase === 'depart' && (
+                        {isAdvanceOrigin && advancePhase === 'depart' && (
                           <div className="pointer-events-none absolute w-[68px] h-[68px] rounded-full border-2 border-amber-200/80 animate-ping" />
                         )}
 
@@ -1031,49 +1026,50 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
             );
           })}
 
-          {/* Global Overlay for Stage-Advance Glowing Trail & Gliding Player Avatar */}
-          {advanceAnim && movingMarker && (
+          {/* Global Overlay for Stage-Advance Glowing Trail & Gliding Player Avatar (driven imperatively via refs) */}
+          {advanceAnim && advancePhase && (
             <div
               className="pointer-events-none absolute inset-x-0 top-0 z-30"
               style={{ height: `${totalMapHeight}px` }}
             >
               {/* Progressive Lit Golden Trail Drawn Directly Behind the Traveling Avatar */}
-              {activeTrailSvgPath && (
-                <svg
-                  viewBox={`0 0 ${VIEW_W} ${totalMapHeight}`}
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full"
-                >
-                  <path
-                    d={activeTrailSvgPath}
-                    fill="none"
-                    stroke="rgba(251, 191, 36, 0.34)"
-                    strokeWidth={14}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d={activeTrailSvgPath}
-                    fill="none"
-                    stroke="rgba(254, 243, 199, 0.92)"
-                    strokeWidth={4.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              )}
+              <svg
+                viewBox={`0 0 ${VIEW_W} ${totalMapHeight}`}
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full"
+              >
+                <path
+                  ref={trailGlowPathRef}
+                  d=""
+                  fill="none"
+                  stroke="rgba(251, 191, 36, 0.34)"
+                  strokeWidth={14}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  ref={trailCorePathRef}
+                  d=""
+                  fill="none"
+                  stroke="rgba(254, 243, 199, 0.92)"
+                  strokeWidth={4.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
 
               {/* Animated Traveling Player Avatar Medallion */}
               <div
+                ref={markerDomRef}
                 style={{
-                  left: `${movingMarker.xPct}%`,
-                  top: `${movingMarker.globalY}px`,
-                  transform: `translate3d(-50%, calc(-100% - 14px + ${movingMarker.hopY.toFixed(1)}px), 0) scale(${movingMarker.scale.toFixed(3)})`,
+                  left: '50%',
+                  top: '0px',
+                  transform: 'translate3d(-50%, calc(-100% - 14px), 0)',
                 }}
                 className="absolute flex flex-col items-center will-change-transform"
               >
-                <div className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full bg-[#241d2c] border-2 border-amber-200 shadow-[0_0_24px_rgba(251,191,36,0.55),0_8px_20px_rgba(0,0,0,0.7)] whitespace-nowrap">
+                <div className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full bg-[#241d2c] border-2 border-amber-200 shadow-[0_8px_18px_rgba(0,0,0,0.68)] whitespace-nowrap">
                   <div className="w-7 h-7 rounded-full bg-[#31273d] border border-amber-200/70 flex items-center justify-center overflow-hidden shrink-0">
                     <TileIcon type={progress.avatarBadge} className="w-6 h-6 rounded-full" />
                   </div>
@@ -1094,7 +1090,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       {/* Stage-Advance Presentation Status Bar + Instant Enter Button */}
       {advanceAnim && (
         <div className="absolute inset-x-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex justify-center">
-          <div className="w-full max-w-[380px] rounded-2xl bg-[#1b1623]/94 backdrop-blur-md border border-amber-200/45 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_12px_30px_rgba(0,0,0,0.68)]">
+          <div className="w-full max-w-[380px] rounded-2xl bg-[#1b1623]/96 border border-amber-200/45 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_12px_28px_rgba(0,0,0,0.65)]">
             <div className="min-w-0">
               <div className="text-xs font-bold text-amber-100 truncate">
                 {t.movingToStage.replace('{level}', String(advanceAnim.toLevel))}
@@ -1167,7 +1163,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
 
         return (
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#06040d]/85 backdrop-blur-sm px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#06040d]/92 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="stage-preview-title"

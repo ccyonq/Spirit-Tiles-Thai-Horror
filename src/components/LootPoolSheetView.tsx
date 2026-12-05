@@ -307,7 +307,7 @@ export const LootPoolSheetView: React.FC<LootPoolSheetViewProps> = ({
 
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in bg-[#0b0814]/94">
-      <header className="shrink-0 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-amber-200/22 bg-[#0c0916]/94 backdrop-blur-md flex items-center justify-between gap-2">
+      <header className="shrink-0 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-amber-200/22 bg-[#0c0916]/96 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}
@@ -725,7 +725,7 @@ export const LootPoolSheetView: React.FC<LootPoolSheetViewProps> = ({
       {/* Explicit User Confirmation Dialog Before Overwriting User's Google Sheet */}
       {confirmOverwriteOpen && linkedSheet && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06040d]/85 backdrop-blur-sm px-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06040d]/92 px-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-sheet-overwrite-title"

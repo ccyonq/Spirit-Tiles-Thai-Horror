@@ -1,17 +1,7 @@
-import biomeTempleImg from './assets/images/biome_abandoned_temple_1796458176580.jpg';
-import biomeBanyanImg from './assets/images/biome_banyan_grove_1796458177114.jpg';
-import biomeCrematoriumImg from './assets/images/biome_crematorium_mist_1796458176790.jpg';
-import biomeShrineImg from './assets/images/biome_midnight_shrine_1796458176641.jpg';
-import biomeEclipseImg from './assets/images/biome_eclipse_realms_1796458176494.jpg';
-import biomeHeavenImg from './assets/images/biome_celestial_heaven_1796461413718.jpg';
-import biomeUnderworldImg from './assets/images/biome_astral_underworld_1796461413907.jpg';
 import chibiLobbyGuardianImg from './assets/images/chibi_lobby_guardian_1796465544161.jpg';
-import modeCampaignImg from './assets/images/chibi_mode_campaign_1796466429519.jpg';
-import modeEndlessImg from './assets/images/chibi_mode_endless_1796466431837.jpg';
-import modeChallengeImg from './assets/images/chibi_mode_challenge_1796466434166.jpg';
-import modePvpImg from './assets/images/chibi_mode_pvp_1796466434193.jpg';
 import cuteShrineMenuImg from './assets/images/cute_thai_shrine_menu_1796364563421.jpg';
 import cuteBoardBgImg from './assets/images/cute_thai_board_bg_1796364565784.jpg';
+import { ensureTileBitmapsRasterized } from './tileArt';
 
 export interface AssetPreloadProgress {
   loaded: number;
@@ -20,26 +10,14 @@ export interface AssetPreloadProgress {
   done: boolean;
 }
 
-const ALL_GAME_IMAGE_URLS: readonly string[] = [
+// Only eagerly preload & decode the immediate first-paint Lobby and active Game Board backdrops.
+// Mode Select cards and Chapter Journey biomes load lazily with async decoding on demand so
+// older/mid-range Android phones do not pin 50MB+ of unused full-screen RGBA bitmaps in RAM/VRAM.
+const CRITICAL_IMAGE_URLS: readonly string[] = [
   chibiLobbyGuardianImg,
-  modeCampaignImg,
-  modeEndlessImg,
-  modeChallengeImg,
-  modePvpImg,
-  biomeTempleImg,
-  biomeBanyanImg,
-  biomeCrematoriumImg,
-  biomeShrineImg,
-  biomeEclipseImg,
-  biomeHeavenImg,
-  biomeUnderworldImg,
   cuteShrineMenuImg,
   cuteBoardBgImg,
 ];
-
-// Keep strong references to preloaded HTMLImageElement instances so mobile WebViews
-// do not evict decoded bitmaps from memory before the player opens Mode Select or Chapter Map.
-const RETAINED_IMAGES: HTMLImageElement[] = [];
 
 let cachedPreloadPromise: Promise<void> | null = null;
 let loadedCount = 0;
@@ -47,7 +25,7 @@ let preloadCompleted = false;
 const listeners = new Set<(progress: AssetPreloadProgress) => void>();
 
 function getSnapshot(): AssetPreloadProgress {
-  const total = ALL_GAME_IMAGE_URLS.length;
+  const total = CRITICAL_IMAGE_URLS.length;
   const clampedLoaded = preloadCompleted ? total : Math.min(loadedCount, total);
   return {
     loaded: clampedLoaded,
@@ -62,7 +40,7 @@ function notifyListeners(): void {
   listeners.forEach((cb) => cb(snapshot));
 }
 
-function preloadAndDecodeImage(url: string, timeoutMs = 10000): Promise<void> {
+function preloadAndDecodeImage(url: string, timeoutMs = 8000): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window === 'undefined' || typeof Image === 'undefined') {
       resolve();
@@ -81,7 +59,6 @@ function preloadAndDecodeImage(url: string, timeoutMs = 10000): Promise<void> {
     const img = new Image();
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
-    RETAINED_IMAGES.push(img);
 
     const decodeAndFinish = () => {
       if (typeof img.decode === 'function') {
@@ -118,8 +95,11 @@ export function preloadAllGameAssets(
   }
 
   if (!cachedPreloadPromise) {
+    // Warm up pre-rasterized 128x128 PNG bitmaps for all 12 spirit tiles during initial load
+    ensureTileBitmapsRasterized();
+
     loadedCount = 0;
-    const tasks = ALL_GAME_IMAGE_URLS.map((url) =>
+    const tasks = CRITICAL_IMAGE_URLS.map((url) =>
       preloadAndDecodeImage(url).then(() => {
         loadedCount += 1;
         notifyListeners();

@@ -58,22 +58,16 @@ const LOBBY_FIREFLIES: Array<{
   driftX: string;
   color: string;
 }> = [
-  { left: '16%', top: '62%', size: 5, delay: '0s', duration: '5.4s', driftX: '18px', color: '#fde68a' },
-  { left: '28%', top: '44%', size: 4, delay: '1.1s', duration: '6.2s', driftX: '-14px', color: '#6ee7b7' },
-  { left: '42%', top: '68%', size: 6, delay: '0.5s', duration: '5.8s', driftX: '12px', color: '#fef08a' },
-  { left: '66%', top: '38%', size: 4, delay: '2.1s', duration: '5.1s', driftX: '-16px', color: '#fde68a' },
-  { left: '78%', top: '58%', size: 5, delay: '0.8s', duration: '6.4s', driftX: '-12px', color: '#f9a8d4' },
-  { left: '84%', top: '42%', size: 4, delay: '2.8s', duration: '5.6s', driftX: '14px', color: '#6ee7b7' },
-  { left: '54%', top: '74%', size: 5, delay: '1.7s', duration: '6.0s', driftX: '-18px', color: '#fef08a' },
-  { left: '22%', top: '32%', size: 3.5, delay: '3.2s', duration: '5.2s', driftX: '16px', color: '#fde68a' },
+  { left: '18%', top: '62%', size: 5, delay: '0s', duration: '5.6s', driftX: '16px', color: '#fde68a' },
+  { left: '42%', top: '68%', size: 5, delay: '0.7s', duration: '6.0s', driftX: '12px', color: '#fef08a' },
+  { left: '72%', top: '44%', size: 4.5, delay: '1.8s', duration: '5.4s', driftX: '-14px', color: '#6ee7b7' },
+  { left: '80%', top: '60%', size: 4.5, delay: '0.9s', duration: '6.4s', driftX: '-12px', color: '#f9a8d4' },
 ];
 
 const LOBBY_STARS: Array<{ left: string; top: string; size: number; delay: string }> = [
-  { left: '19%', top: '14%', size: 4, delay: '0.2s' },
-  { left: '34%', top: '18%', size: 3, delay: '1.4s' },
-  { left: '68%', top: '15%', size: 4.5, delay: '0.9s' },
-  { left: '81%', top: '21%', size: 3.5, delay: '2.1s' },
-  { left: '74%', top: '28%', size: 3, delay: '1.7s' },
+  { left: '20%', top: '14%', size: 3.5, delay: '0.2s' },
+  { left: '68%', top: '15%', size: 4, delay: '0.9s' },
+  { left: '81%', top: '22%', size: 3, delay: '2.1s' },
 ];
 
 const FLOATING_LOBBY_TILES: Array<{
@@ -147,9 +141,9 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
         background: 'linear-gradient(180deg, #0b0916 0%, #141028 52%, #080610 100%)',
       }}
     >
-      {/* === ANIMATED CHIBI CHARACTER LOBBY STAGE === */}
-      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        {/* Living floating chibi shrine guardian key art */}
+      {/* === CHIBI CHARACTER LOBBY STAGE (GPU-lightweight for 60fps on mobile) === */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" style={{ contain: 'strict' }}>
+        {/* Crisp chibi shrine guardian key art (interactive bounce on tap, no continuous full-viewport zoom/rotate) */}
         <div
           key={chibiTapCount}
           className={`w-full h-full ${chibiTapCount > 0 ? 'animate-chibi-tap' : ''}`}
@@ -158,28 +152,19 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
             src={chibiLobbyGuardianImg}
             alt="Animated chibi Thai spirit guardian holding a glowing golden lantern in a moonlit temple courtyard"
             loading="eager"
-            decoding="sync"
+            decoding="async"
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center animate-lobby-scene-float"
+            className="w-full h-full object-cover object-center"
           />
         </div>
 
-        {/* Warm pulsing lantern & moonbeam light halos synced over the chibi centerpiece */}
+        {/* Soft static warm lantern glow over the chibi centerpiece */}
         <div
           aria-hidden="true"
-          className="absolute left-1/2 top-[53%] -translate-x-1/2 -translate-y-1/2 w-[230px] h-[230px] rounded-full animate-lobby-lantern-aura"
+          className="absolute left-1/2 top-[53%] -translate-x-1/2 -translate-y-1/2 w-[220px] h-[220px] rounded-full opacity-55"
           style={{
             background:
-              'radial-gradient(circle, rgba(254, 240, 138, 0.34) 0%, rgba(245, 158, 11, 0.14) 45%, transparent 72%)',
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="absolute left-1/2 top-[20%] -translate-x-1/2 -translate-y-1/2 w-[220px] h-[220px] rounded-full animate-lobby-lantern-aura"
-          style={{
-            animationDelay: '1.4s',
-            background:
-              'radial-gradient(circle, rgba(253, 224, 71, 0.22) 0%, rgba(167, 139, 250, 0.08) 52%, transparent 74%)',
+              'radial-gradient(circle, rgba(254, 240, 138, 0.3) 0%, rgba(245, 158, 11, 0.12) 48%, transparent 72%)',
           }}
         />
 
@@ -195,7 +180,6 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
               width: `${star.size}px`,
               height: `${star.size}px`,
               animationDelay: star.delay,
-              boxShadow: '0 0 8px rgba(254, 240, 138, 0.9)',
             }}
           />
         ))}
@@ -213,7 +197,6 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
                 width: `${ff.size}px`,
                 height: `${ff.size}px`,
                 backgroundColor: ff.color,
-                boxShadow: `0 0 10px ${ff.color}`,
                 animationDelay: ff.delay,
                 animationDuration: ff.duration,
                 '--ff-x': ff.driftX,
@@ -229,7 +212,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
             <div
               key={ft.type}
               aria-hidden="true"
-              className={`absolute ${ft.posClass} ${ft.animClass} opacity-88`}
+              className={`absolute ${ft.posClass} ${ft.animClass} opacity-90`}
               style={{ animationDelay: ft.delay }}
             >
               <div
@@ -238,7 +221,6 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
                   borderColor: pal.rim,
                   borderBottomColor: pal.edgeBottom,
                   background: `linear-gradient(180deg, ${pal.bgTop} 0%, ${pal.bgBottom} 100%)`,
-                  boxShadow: `0 8px 18px rgba(0,0,0,0.65), 0 0 14px ${pal.glow}`,
                 }}
               >
                 <TileIcon type={ft.type} className="w-full h-full rounded-[7px]" />
@@ -264,9 +246,9 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
           type="button"
           onClick={tapAnd(onOpenProfile)}
           aria-label={t.saveProfile}
-          className="group flex items-center gap-2 pr-3 pl-1 py-1 rounded-xl bg-[#0d0a17]/82 backdrop-blur-md border border-amber-200/35 hover:border-amber-200/70 transition active:scale-[0.98] cursor-pointer min-w-0 max-w-[54%] shadow-[0_6px_18px_rgba(0,0,0,0.58)]"
+          className="group flex items-center gap-2 pr-3 pl-1 py-1 rounded-xl bg-[#0d0a17]/92 border border-amber-200/35 hover:border-amber-200/70 transition active:scale-[0.98] cursor-pointer min-w-0 max-w-[54%] shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
         >
-          <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-amber-300/80 bg-[#171128] shrink-0 shadow-[0_0_12px_rgba(251,191,36,0.28)]">
+          <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-amber-300/80 bg-[#171128] shrink-0">
             <TileIcon type={progress.avatarBadge} className="w-full h-full" />
             <span className="absolute bottom-0 right-0 px-1 bg-[#0b0814]/92 text-[9px] font-mono font-bold text-amber-200 leading-tight rounded-tl tabular-nums">
               {progress.highestLevel}
@@ -288,8 +270,8 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
 
         {/* Top-Right: Resource Counters + Clean Minimal Utility Icons */}
         <div className="flex flex-col items-end gap-1.5 shrink-0">
-          {/* Smoked-Glass Currency & Hearts Strip */}
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#0d0a17]/82 backdrop-blur-md border border-amber-200/25 shadow-[0_4px_14px_rgba(0,0,0,0.5)] text-[11px] font-mono font-bold tabular-nums">
+          {/* Obsidian Currency & Hearts Strip */}
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#0d0a17]/92 border border-amber-200/25 shadow-[0_4px_12px_rgba(0,0,0,0.45)] text-[11px] font-mono font-bold tabular-nums">
             <span className="inline-flex items-center gap-1 text-rose-200">
               <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500 shrink-0" />
               <span>
@@ -314,7 +296,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
               type="button"
               onClick={tapAnd(() => onSetLang(lang === 'th' ? 'en' : 'th'))}
               aria-label={t.language}
-              className="min-w-[36px] min-h-[34px] px-2 rounded-lg bg-[#0d0a17]/76 hover:bg-[#1a142b]/90 backdrop-blur-md border border-white/15 hover:border-amber-200/45 text-[10px] font-bold text-amber-100 transition active:scale-95 cursor-pointer"
+              className="min-w-[36px] min-h-[34px] px-2 rounded-lg bg-[#0d0a17]/90 hover:bg-[#1a142b]/95 border border-white/15 hover:border-amber-200/45 text-[10px] font-bold text-amber-100 transition active:scale-95 cursor-pointer"
             >
               {lang === 'th' ? 'ไทย' : 'EN'}
             </button>
@@ -328,7 +310,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
               }}
               title={t.music}
               aria-label={t.music}
-              className="w-[34px] h-[34px] rounded-lg bg-[#0d0a17]/76 hover:bg-[#1a142b]/90 backdrop-blur-md border border-white/15 hover:border-amber-200/45 flex items-center justify-center transition active:scale-95 cursor-pointer"
+              className="w-[34px] h-[34px] rounded-lg bg-[#0d0a17]/90 hover:bg-[#1a142b]/95 border border-white/15 hover:border-amber-200/45 flex items-center justify-center transition active:scale-95 cursor-pointer"
             >
               <Music
                 className={`w-3.5 h-3.5 ${
@@ -345,7 +327,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
               }}
               title={t.sfx}
               aria-label={t.sfx}
-              className="w-[34px] h-[34px] rounded-lg bg-[#0d0a17]/76 hover:bg-[#1a142b]/90 backdrop-blur-md border border-white/15 hover:border-amber-200/45 flex items-center justify-center transition active:scale-95 cursor-pointer"
+              className="w-[34px] h-[34px] rounded-lg bg-[#0d0a17]/90 hover:bg-[#1a142b]/95 border border-white/15 hover:border-amber-200/45 flex items-center justify-center transition active:scale-95 cursor-pointer"
             >
               {progress.sfxEnabled ? (
                 <Volume2 className="w-3.5 h-3.5 text-amber-200" />
@@ -358,7 +340,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
               onClick={tapAnd(onOpenSettings)}
               title={t.settings}
               aria-label={t.settings}
-              className="w-[34px] h-[34px] rounded-lg bg-[#0d0a17]/76 hover:bg-[#1a142b]/90 backdrop-blur-md border border-white/15 hover:border-amber-200/45 flex items-center justify-center text-stone-200 hover:text-amber-100 transition active:scale-95 cursor-pointer"
+              className="w-[34px] h-[34px] rounded-lg bg-[#0d0a17]/90 hover:bg-[#1a142b]/95 border border-white/15 hover:border-amber-200/45 flex items-center justify-center text-stone-200 hover:text-amber-100 transition active:scale-95 cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5" />
             </button>
@@ -375,7 +357,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
             onClick={tapAnd(onOpenMarket)}
             className="group flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
           >
-            <div className="w-11 h-11 rounded-xl bg-[#0e0b19]/80 group-hover:bg-[#1c1530]/92 backdrop-blur-md border border-amber-200/30 group-hover:border-amber-200/60 flex items-center justify-center text-amber-100 shadow-[0_6px_16px_rgba(0,0,0,0.55)]">
+            <div className="w-11 h-11 rounded-xl bg-[#0e0b19]/92 group-hover:bg-[#1c1530] border border-amber-200/30 group-hover:border-amber-200/60 flex items-center justify-center text-amber-100 shadow-[0_4px_12px_rgba(0,0,0,0.48)]">
               <Store className="w-[18px] h-[18px]" />
             </div>
             <span
@@ -391,7 +373,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
             onClick={tapAnd(onOpenHowToPlay)}
             className="group flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
           >
-            <div className="w-11 h-11 rounded-xl bg-[#0e0b19]/80 group-hover:bg-[#1c1530]/92 backdrop-blur-md border border-amber-200/30 group-hover:border-amber-200/60 flex items-center justify-center text-stone-200 group-hover:text-amber-100 shadow-[0_6px_16px_rgba(0,0,0,0.55)]">
+            <div className="w-11 h-11 rounded-xl bg-[#0e0b19]/92 group-hover:bg-[#1c1530] border border-amber-200/30 group-hover:border-amber-200/60 flex items-center justify-center text-stone-200 group-hover:text-amber-100 shadow-[0_4px_12px_rgba(0,0,0,0.48)]">
               <BookOpen className="w-[18px] h-[18px]" />
             </div>
             <span
@@ -408,7 +390,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
               onClick={tapAnd(isInstallable ? onInstallApp : onOpenIOSGuide)}
               className="group flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
             >
-              <div className="w-11 h-11 rounded-xl bg-[#0e0b19]/80 group-hover:bg-[#1c1530]/92 backdrop-blur-md border border-emerald-300/40 flex items-center justify-center text-emerald-200 shadow-[0_6px_16px_rgba(0,0,0,0.55)]">
+              <div className="w-11 h-11 rounded-xl bg-[#0e0b19]/92 group-hover:bg-[#1c1530] border border-emerald-300/40 flex items-center justify-center text-emerald-200 shadow-[0_4px_12px_rgba(0,0,0,0.48)]">
                 <Download className="w-[18px] h-[18px]" />
               </div>
               <span
@@ -452,7 +434,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
         </div>
 
         {/* Mobile Legends-Style Sleek Bottom Lobby Dock + Raised Diagonal PLAY Button */}
-        <div className="relative bg-[#0b0814]/94 backdrop-blur-md border-t border-amber-200/25 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="relative bg-[#0b0814]/96 border-t border-amber-200/25 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <div className="flex items-end">
             {/* Left 59%: Clean 4-Item Flat Game HUD Bar (Chapters | Amulets | Bag | Rankings) */}
             <nav

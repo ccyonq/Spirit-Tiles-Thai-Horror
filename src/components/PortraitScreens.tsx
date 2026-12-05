@@ -109,7 +109,7 @@ const PortraitTopBar: React.FC<PortraitTopBarProps> = ({
   icon,
   rightSlot,
 }) => (
-  <header className="shrink-0 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-amber-200/22 bg-[#0c0916]/94 backdrop-blur-md flex items-center justify-between gap-2">
+  <header className="shrink-0 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-amber-200/22 bg-[#0c0916]/96 flex items-center justify-between gap-2">
     <div className="min-w-[44px] flex items-center justify-start">
       {onBack && (
         <button
@@ -416,13 +416,10 @@ interface GameOverScreenProps {
 }
 
 const BLOOD_DRIPS = [
-  { x: 34, len: 24, width: 4.5, dropDelay: '0.25s', dropDur: '2.7s' },
-  { x: 68, len: 36, width: 5.5, dropDelay: '0.95s', dropDur: '2.4s' },
-  { x: 108, len: 18, width: 4, dropDelay: '1.65s', dropDur: '3.1s' },
-  { x: 156, len: 42, width: 6, dropDelay: '0.55s', dropDur: '2.3s' },
-  { x: 198, len: 28, width: 4.5, dropDelay: '1.35s', dropDur: '2.9s' },
-  { x: 242, len: 34, width: 5, dropDelay: '0.75s', dropDur: '2.6s' },
-  { x: 274, len: 22, width: 4, dropDelay: '1.85s', dropDur: '3.0s' },
+  { x: 46, len: 28, width: 5, dropDelay: '0.25s', dropDur: '2.7s' },
+  { x: 112, len: 38, width: 5.5, dropDelay: '0.95s', dropDur: '2.4s' },
+  { x: 184, len: 34, width: 5, dropDelay: '0.55s', dropDur: '2.5s' },
+  { x: 252, len: 26, width: 4.5, dropDelay: '1.35s', dropDur: '2.9s' },
 ];
 
 export const GameOverView: React.FC<GameOverScreenProps> = ({
@@ -448,13 +445,12 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
 
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
-      {/* Velvet Berry-Crimson Vignette Flash on Loss */}
+      {/* Velvet Berry-Crimson Vignette Flash on Loss (pure radial gradient — zero inset box-shadow allocation) */}
       <div
         className="pointer-events-none absolute inset-0 z-20 animate-blood-flash-vignette"
         style={{
-          boxShadow: 'inset 0 0 96px 20px rgba(190, 18, 60, 0.78)',
           background:
-            'radial-gradient(ellipse at 50% 34%, transparent 38%, rgba(136, 19, 55, 0.34) 100%)',
+            'radial-gradient(ellipse 74% 68% at 50% 42%, transparent 42%, rgba(190, 18, 60, 0.56) 100%)',
         }}
       />
 

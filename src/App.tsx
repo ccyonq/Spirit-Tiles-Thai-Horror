@@ -445,9 +445,11 @@ export default function App() {
   );
   const [pendingBlessingWave, setPendingBlessingWave] = useState<number>(0);
 
-  // Refs for geometry, direct-DOM timer bar, isolated FX overlay & race-free interval access
+  // Refs for geometry, direct-DOM timer bar & clock text, isolated FX overlay & race-free interval access
   const boardStageRef = useRef<HTMLDivElement | null>(null);
   const timerBarFillRef = useRef<HTMLDivElement | null>(null);
+  const timerTextRef = useRef<HTMLSpanElement | null>(null);
+  const lastTimerBucketKeyRef = useRef<string>('');
   const fxRef = useRef<MatchFxHandle | null>(null);
   const tileDomRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const traySlotRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -1120,8 +1122,13 @@ export default function App() {
     timeRemainingRef.current = initTimeMs;
     setTimeRemainingMs(initTimeMs);
     lastTimerDisplayBucketRef.current = Math.ceil(initTimeMs / 100);
+    lastTimerBucketKeyRef.current = '';
     if (timerBarFillRef.current) {
       timerBarFillRef.current.style.transform = 'scaleX(1)';
+    }
+    if (timerTextRef.current) {
+      const s = Math.max(0, Math.ceil(initTimeMs / 1000));
+      timerTextRef.current.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
     krasueRoamAccumRef.current = 0;
     heartbeatAccumRef.current = 0;
@@ -1365,25 +1372,20 @@ export default function App() {
         heartbeatAccumRef.current = 0;
       }
 
-      // 6. Endless Mode Passive Session Time Tracker (no countdown, no timer pressure)
+      // 6. Endless Mode Passive Session Time Tracker (ref-only during play — zero 1Hz React re-renders!)
       if (levelData.config.isEndless) {
         endlessSurvivedMsRef.current += dt;
-        const wholeSurvivedSec = Math.floor(endlessSurvivedMsRef.current / 1000);
-        if (wholeSurvivedSec !== endlessSurvivedSecRef.current) {
-          endlessSurvivedSecRef.current = wholeSurvivedSec;
-          setEndlessSurvivedMs(wholeSurvivedSec * 1000);
-        }
         return;
       }
 
-      // 7. Smooth direct-DOM timer bar + quantized React timer state (1Hz >10s, 10Hz <=10s)
+      // 7. Direct-DOM timer bar & clock text (zero 10Hz/1Hz full-App React re-renders!)
       const prevTime = timeRemainingRef.current;
       if (prevTime > 0) {
         const nextTime = Math.max(0, prevTime - dt);
         timeRemainingRef.current = nextTime;
 
+        const ratio = totalStageMs > 0 ? Math.max(0, Math.min(1, nextTime / totalStageMs)) : 0;
         if (timerBarFillRef.current) {
-          const ratio = Math.max(0, Math.min(1, nextTime / totalStageMs));
           timerBarFillRef.current.style.transform = `scaleX(${ratio})`;
         }
 
@@ -1410,7 +1412,23 @@ export default function App() {
           nextTime <= 0 ? 0 : nextTime <= 10000 ? Math.ceil(nextTime / 100) : wholeSec * 10;
         if (displayBucket !== lastTimerDisplayBucketRef.current) {
           lastTimerDisplayBucketRef.current = displayBucket;
-          setTimeRemainingMs(nextTime);
+          if (timerTextRef.current) {
+            if (nextTime <= 10000 && nextTime > 0) {
+              timerTextRef.current.textContent = `${(nextTime / 1000).toFixed(1)}s`;
+            } else {
+              const s = Math.max(0, wholeSec);
+              timerTextRef.current.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+            }
+          }
+
+          // Only trigger React state update when urgency zone, candle wax step, or timeout changes
+          const urgency = nextTime <= 0 ? 3 : wholeSec <= 10 ? 2 : wholeSec <= 20 ? 1 : 0;
+          const waxStep = Math.round(16 * Math.max(0.14, Math.min(1, ratio)));
+          const bucketKey = `${urgency}_${waxStep}`;
+          if (nextTime <= 0 || bucketKey !== lastTimerBucketKeyRef.current) {
+            lastTimerBucketKeyRef.current = bucketKey;
+            setTimeRemainingMs(nextTime);
+          }
         }
       }
     }, 80);
@@ -1457,6 +1475,7 @@ export default function App() {
       );
       const eq = new Set<AmuletId>(progressRef.current.equippedAmulets || []);
       const earnedGold = eq.has('goldenKuman') ? Math.round(baseGold * 1.25) : baseGold;
+      setEndlessSurvivedMs(Math.round(endlessSurvivedMsRef.current));
       setEndlessFinalGold(earnedGold);
       setEndlessEndReason(reason);
 
@@ -1704,6 +1723,15 @@ export default function App() {
     if (timerBarFillRef.current && maxMs > 0) {
       timerBarFillRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, updated / maxMs))})`;
     }
+    if (timerTextRef.current) {
+      if (updated <= 10000 && updated > 0) {
+        timerTextRef.current.textContent = `${(updated / 1000).toFixed(1)}s`;
+      } else {
+        const s = Math.max(0, updatedSec);
+        timerTextRef.current.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+    }
+    lastTimerBucketKeyRef.current = '';
     setTimeRemainingMs(updated);
   }, []);
 
@@ -2843,24 +2871,25 @@ export default function App() {
 
   // Timer formatting & urgency thresholds (disabled in timer-free Endless Mode)
   const totalTimeMs = stageMaxTimeMsRef.current;
+  const liveTimeMs = screen === 'PLAYING' ? timeRemainingRef.current : timeRemainingMs;
   const timerRatio =
     !levelData.config.isEndless && totalTimeMs > 0
-      ? Math.max(0, Math.min(1, timeRemainingMs / totalTimeMs))
+      ? Math.max(0, Math.min(1, liveTimeMs / totalTimeMs))
       : 1;
-  const secondsLeftCeil = Math.ceil(timeRemainingMs / 1000);
+  const secondsLeftCeil = Math.ceil(liveTimeMs / 1000);
   const isTimerWarn =
     screen === 'PLAYING' && !levelData.config.isEndless && secondsLeftCeil <= 20 && secondsLeftCeil > 10;
   const isTimerCritical =
     screen === 'PLAYING' && !levelData.config.isEndless && secondsLeftCeil <= 10;
-  const formattedTimer = useMemo(() => {
-    if (timeRemainingMs <= 10000 && timeRemainingMs > 0) {
-      return `${(timeRemainingMs / 1000).toFixed(1)}s`;
+  const formattedTimer = (() => {
+    if (liveTimeMs <= 10000 && liveTimeMs > 0) {
+      return `${(liveTimeMs / 1000).toFixed(1)}s`;
     }
-    const s = Math.max(0, Math.ceil(timeRemainingMs / 1000));
+    const s = Math.max(0, Math.ceil(liveTimeMs / 1000));
     const mins = Math.floor(s / 60);
     const secs = s % 60;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }, [timeRemainingMs]);
+  })();
 
   return (
     <div className="fixed inset-0 h-[100dvh] overflow-hidden bg-[#0a0514] flex items-center justify-center">
@@ -2879,18 +2908,28 @@ export default function App() {
           jumpscareFlash ? 'animate-jumpscare-shake' : ''
         }`}
       >
-        {/* Enchanted dark-fantasy Thai shrine backdrop, moonlit mist & twinkling fireflies */}
-        <HorrorMistAtmosphere
-          variant={
-            !isAuthenticatedAndSynced || screen === 'MENU'
-              ? 'menu'
-              : screen === 'GAME_OVER'
-                ? 'gameover'
-                : 'game'
-          }
-          isTimerCritical={isTimerCritical}
-          isFeverActive={isFeverActive}
-        />
+        {/* Mount atmospheric backdrop ONLY on screens where it is actually visible (skip behind opaque Lobby, Mode Select, Chapter Map, Market, etc.) */}
+        {(!isAuthenticatedAndSynced ||
+          updateAvailable ||
+          screen === 'PLAYING' ||
+          screen === 'GAME_OVER' ||
+          screen === 'VICTORY' ||
+          screen === 'ENDLESS_OVER' ||
+          screen === 'OUT_OF_HEARTS' ||
+          screen === 'PVP' ||
+          screen === 'IOS_INSTALL') && (
+          <HorrorMistAtmosphere
+            variant={
+              !isAuthenticatedAndSynced
+                ? 'menu'
+                : screen === 'GAME_OVER'
+                  ? 'gameover'
+                  : 'game'
+            }
+            isTimerCritical={isTimerCritical}
+            isFeverActive={isFeverActive}
+          />
+        )}
 
         {/* === MANDATORY GOOGLE AUTH & CLOUD SYNC GATE === */}
         {!isAuthenticatedAndSynced && !updateAvailable && (
@@ -3124,7 +3163,7 @@ export default function App() {
                             : 'text-purple-50'
                       }`}
                     >
-                      <span>{formattedTimer}</span>
+                      <span ref={timerTextRef}>{formattedTimer}</span>
                       {isTimerCritical && (
                         <span className="text-[10px] font-sans font-bold text-rose-300 ml-0.5 whitespace-nowrap">
                           {t.timeUrgent}
@@ -3294,16 +3333,18 @@ export default function App() {
                 </div>
               )}
 
-              <div style={{ paddingTop: `${layerLiftPx}px` }}>
+              <div
+                className={`${isSwirling ? 'animate-spirit-swirl' : ''} ${
+                  isShaking ? 'animate-micro-shake' : ''
+                } ${isEnteringBoard ? 'animate-tile-enter' : ''}`}
+                style={{ paddingTop: `${layerLiftPx}px` }}
+              >
                 <GameBoard
                   renderedBoardTiles={renderedBoardTiles}
                   unitSize={unitSize}
                   tilePx={tilePx}
                   boardWidthPx={boardWidthPx}
                   boardHeightPx={boardHeightPx}
-                  isSwirling={isSwirling}
-                  isShaking={isShaking}
-                  isEnteringBoard={isEnteringBoard}
                   lanternPeekActive={lanternPeekActive}
                   cursedPaused={cursedPaused}
                   mirrorWardActive={equippedAmuletSet.has('mirrorWard')}
@@ -3588,7 +3629,7 @@ export default function App() {
             stars={earnedStars}
             coinsEarned={coinsEarned}
             droppedItems={droppedLoot}
-            timeRemainingSec={Math.ceil(timeRemainingMs / 1000)}
+            timeRemainingSec={Math.ceil(timeRemainingRef.current / 1000)}
             clearTimeMs={clearTimeMs}
             maxCombo={maxCombo}
             onNextStage={() => handleNextStageAfterClear(levelData.config.level)}
@@ -3837,7 +3878,7 @@ export default function App() {
         {/* === LEAVE MATCH CONFIRMATION MODAL === */}
         {isAuthenticatedAndSynced && screen === 'PLAYING' && showLeaveMatchConfirm && (
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#06040d]/85 backdrop-blur-sm px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#06040d]/92 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="leave-match-title"

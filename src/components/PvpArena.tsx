@@ -242,6 +242,7 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
   const tileDomRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const traySlotRefs = useRef<Array<HTMLDivElement | null>>([]);
   const timerBarFillRef = useRef<HTMLDivElement | null>(null);
+  const timerTextRef = useRef<HTMLSpanElement | null>(null);
   const fxRef = useRef<MatchFxHandle | null>(null);
   const [boardBounds, setBoardBounds] = useState({ width: 340, height: 340 });
 
@@ -894,7 +895,7 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
         setCombo(0);
       }
 
-      // 3. Personal timer tick (direct DOM transform for 60fps bar + quantized React clock)
+      // 3. Personal timer tick (direct DOM transform + direct DOM text — zero 10Hz/1Hz React re-renders!)
       const nextMs = Math.max(0, timeMsRef.current - dt);
       timeMsRef.current = nextMs;
 
@@ -907,7 +908,14 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
         const tenth = Math.ceil(nextMs / 100);
         if (tenth !== lastDisplayedTenth) {
           lastDisplayedTenth = tenth;
-          setDisplayTimeMs(nextMs);
+          if (timerTextRef.current) {
+            timerTextRef.current.textContent = formatPvpClock(nextMs);
+          }
+          // Trigger one state sync when entering the <=10s low-timer zone
+          if (lastDisplayedSec > 10) {
+            lastDisplayedSec = 10;
+            setDisplayTimeMs(nextMs);
+          }
         }
         const wholeSec = Math.ceil(nextMs / 1000);
         if (wholeSec > 0 && wholeSec < lastWarningBeepSec) {
@@ -917,13 +925,22 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
       } else {
         const wholeSec = Math.ceil(nextMs / 1000);
         if (wholeSec !== lastDisplayedSec) {
+          const wasLow = lastDisplayedSec <= 10;
           lastDisplayedSec = wholeSec;
-          setDisplayTimeMs(nextMs);
+          if (timerTextRef.current) {
+            timerTextRef.current.textContent = formatPvpClock(nextMs);
+          }
+          if (wasLow) {
+            setDisplayTimeMs(nextMs);
+          }
         }
       }
 
       // Personal survival timer ran out -> opponent wins immediately
       if (nextMs <= 0) {
+        if (timerTextRef.current) {
+          timerTextRef.current.textContent = formatPvpClock(0);
+        }
         setDisplayTimeMs(0);
         const oppUid = resolveOpponentUid();
         if (oppUid) {
@@ -1069,7 +1086,12 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
         PVP_MATCH_TIME_BONUS_MS + (nextCombo % 3 === 0 ? PVP_COMBO3_TIME_BONUS_MS : 0);
       const nextTimeMs = Math.min(PVP_MAX_TIME_SEC * 1000, timeMsRef.current + bonusMs);
       timeMsRef.current = nextTimeMs;
-      setDisplayTimeMs(nextTimeMs);
+      if (timerTextRef.current) {
+        timerTextRef.current.textContent = formatPvpClock(nextTimeMs);
+      }
+      if ((displayTimeMs <= 10_000) !== (nextTimeMs <= 10_000)) {
+        setDisplayTimeMs(nextTimeMs);
+      }
       if (timerBarFillRef.current) {
         timerBarFillRef.current.style.transform = `scaleX(${Math.min(
           1,
@@ -2091,11 +2113,12 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
               className={`w-3.5 h-3.5 ${isTimerLow ? 'text-rose-400 animate-pulse' : 'text-amber-300'}`}
             />
             <span
+              ref={timerTextRef}
               className={`font-mono text-xs font-extrabold tabular-nums ${
                 isTimerLow ? 'text-rose-300' : 'text-amber-100'
               }`}
             >
-              {formatPvpClock(displayTimeMs)}
+              {formatPvpClock(timeMsRef.current)}
             </span>
           </div>
 
@@ -2108,8 +2131,7 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
                   : 'bg-gradient-to-r from-amber-500 via-rose-400 to-emerald-400'
               }`}
               style={{
-                transform: `scaleX(${Math.min(1, displayTimeMs / (PVP_MAX_TIME_SEC * 1000))})`,
-                willChange: 'transform',
+                transform: `scaleX(${Math.min(1, timeMsRef.current / (PVP_MAX_TIME_SEC * 1000))})`,
               }}
             />
           </div>
@@ -2168,16 +2190,18 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
           </div>
         )}
 
-        <div style={{ paddingTop: `${layerLiftPx}px` }}>
+        <div
+          className={`${isSwirling ? 'animate-spirit-swirl' : ''} ${
+            isShaking ? 'animate-micro-shake' : ''
+          } ${isEnteringBoard ? 'animate-tile-enter' : ''}`}
+          style={{ paddingTop: `${layerLiftPx}px` }}
+        >
           <GameBoard
             renderedBoardTiles={renderedBoardTiles}
             unitSize={unitSize}
             tilePx={tilePx}
             boardWidthPx={boardWidthPx}
             boardHeightPx={boardHeightPx}
-            isSwirling={isSwirling}
-            isShaking={isShaking}
-            isEnteringBoard={isEnteringBoard}
             unboundFlashIds={EMPTY_ID_SET}
             revealedFlashIds={EMPTY_ID_SET}
             shroudedFlashIds={EMPTY_ID_SET}

@@ -363,7 +363,7 @@
   inset: -2px;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.95), 0 0 24px rgba(244, 63, 94, 0.58);
+  box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.95), 0 0 12px rgba(244, 63, 94, 0.5);
   animation: pulseOpacity 1.05s ease-in-out infinite;
 }
 
@@ -376,7 +376,7 @@
   inset: -2px;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow: 0 0 0 2.5px rgba(254, 240, 138, 0.96), 0 0 26px rgba(245, 158, 11, 0.65);
+  box-shadow: 0 0 0 2px rgba(254, 240, 138, 0.96), 0 0 12px rgba(245, 158, 11, 0.55);
   animation: pulseOpacity 0.9s ease-in-out infinite;
 }
 
@@ -386,7 +386,7 @@
   inset: -2px;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.95), 0 0 14px rgba(239, 68, 68, 0.72);
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.95), 0 0 8px rgba(239, 68, 68, 0.65);
   animation: pulseOpacity 0.95s ease-in-out infinite;
 }
 
@@ -644,12 +644,10 @@
 
 .animate-ember-rise {
   animation: emberRise 12s linear infinite;
-  will-change: transform, opacity;
 }
 
 .animate-ghost-hover {
   animation: ghostHover 4.6s ease-in-out infinite;
-  will-change: transform;
 }
 
 .animate-you-died-slam {
@@ -766,36 +764,36 @@
 
 .animate-lobby-scene-float {
   animation: lobbySceneFloat 7.5s ease-in-out infinite;
-  will-change: transform;
 }
 
 .animate-lobby-tile-a {
   animation: lobbyTileOrbitA 4.8s ease-in-out infinite;
-  will-change: transform;
 }
 
 .animate-lobby-tile-b {
   animation: lobbyTileOrbitB 5.6s ease-in-out infinite;
-  will-change: transform;
 }
 
 .animate-lobby-firefly {
   animation: lobbyFireflyFloat 5.5s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 
 .animate-lobby-lantern-aura {
   animation: lobbyLanternAura 3.4s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 
 .animate-lobby-twinkle {
   animation: lobbyTwinkle 2.8s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 
 .animate-chibi-tap {
   animation: chibiTapBounce 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Virtualize painting of off-screen chapter biomes on mobile GPUs */
+.chapter-biome-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 960px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2957,23 +2957,27 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openCompendiumTab('amulets')}
-                  className="w-full px-3 py-2 rounded-2xl bg-[#1a102b]/88 hover:bg-[#24163c] border border-amber-300/25 hover:border-amber-300/50 flex items-center justify-between gap-2 transition active:scale-[0.99] cursor-pointer"
+                  className="w-full px-3 py-2 rounded-2xl bg-[#1a102b]/88 hover:bg-[#24163c] border border-amber-300/25 hover:border-amber-300/50 flex items-center justify-between gap-2.5 transition active:scale-[0.99] cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
                     <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span className="text-[11px] font-bold text-amber-200 whitespace-nowrap">
+                    <span className="text-[11px] font-bold text-amber-200">
                       {t.tabAmulets}
                     </span>
-                    <span className="text-[10px] font-mono text-purple-200/70 tabular-nums">
+                    <span className="text-[10px] font-mono text-purple-200/75 tabular-nums">
                       ({(progress.equippedAmulets || []).length}/{MAX_EQUIPPED_AMULETS})
                     </span>
                   </div>
-                  <div className="flex items-center gap-1 min-w-0 overflow-hidden">
+                  <div className="flex-1 min-w-0 flex items-center justify-end gap-1.5 overflow-hidden">
                     {(progress.equippedAmulets || []).length > 0 ? (
                       (progress.equippedAmulets || []).map((aid) => (
                         <span
                           key={aid}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-300/35 text-[10px] font-semibold text-amber-100 truncate max-w-[116px]"
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-300/35 text-[10px] font-semibold text-amber-100 min-w-0 overflow-hidden ${
+                            (progress.equippedAmulets || []).length > 1
+                              ? 'max-w-[calc(50%-3px)]'
+                              : 'max-w-full'
+                          }`}
                         >
                           <TileIcon
                             type={AMULET_SPECS[aid].iconTile}

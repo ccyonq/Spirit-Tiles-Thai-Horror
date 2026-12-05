@@ -60,6 +60,7 @@ import {
   type LeaderboardRow,
   type PlayerProgress,
 } from '../firebase';
+import { ChapterJourneyMap } from './ChapterJourneyMap';
 
 function getItemCardBorderClass(itemId: InventoryItemId): string {
   if (itemId === 'potion') {
@@ -1143,158 +1144,33 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
   onBack,
 }) => {
   const t = i18n[lang];
-  const maxChapter = Math.max(4, Math.ceil(progress.highestLevel / 10));
-  const initialChapter = Math.min(maxChapter, Math.max(1, Math.ceil(progress.currentLevel / 10)));
-  const [selectedChapter, setSelectedChapter] = useState<number>(initialChapter);
-  const [chestToast, setChestToast] = useState<string | null>(null);
-  const chestToastTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (chestToastTimerRef.current !== null) {
-        window.clearTimeout(chestToastTimerRef.current);
-      }
-    };
-  }, []);
-
-  const startLvl = (selectedChapter - 1) * 10 + 1;
-  const levels = Array.from({ length: 10 }, (_, i) => startLvl + i);
-  const chapterStars = levels.reduce(
-    (sum, lvl) => sum + (progress.levelStars[String(lvl)] ?? 0),
-    0
-  );
-  const chestClaimed = progress.claimedChapters.includes(selectedChapter);
-  const canClaimChest = chapterStars >= 15 && !chestClaimed;
-
-  const handleClaim = () => {
-    if (!canClaimChest) return;
-    onClaimChapterChest(selectedChapter);
-    setChestToast(t.chestRewardToast);
-    if (chestToastTimerRef.current !== null) {
-      window.clearTimeout(chestToastTimerRef.current);
-    }
-    chestToastTimerRef.current = window.setTimeout(() => {
-      chestToastTimerRef.current = null;
-      setChestToast(null);
-    }, 2600);
-  };
 
   return (
-    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
-      <PortraitTopBar
-        title={t.chapterMap}
-        backLabel={t.close}
-        onBack={onBack}
-        icon={<MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />}
-        rightSlot={
-          <div className="flex items-center gap-1.5 font-mono text-xs font-bold tabular-nums">
-            <span className="text-amber-300">{progress.totalStars} ★</span>
-            <span className="text-purple-300/40">·</span>
-            <span className="inline-flex items-center gap-0.5 text-amber-200">
-              <Coins className="w-3 h-3 text-amber-300" />
-              {progress.spiritCoins}
-            </span>
-          </div>
-        }
-      />
-
-      {/* Chapter Selector Strip */}
-      <div className="shrink-0 px-4 pt-3 pb-2 bg-[#120a20]/85">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {Array.from({ length: maxChapter }, (_, idx) => idx + 1).map((ch) => (
-            <button
-              key={ch}
-              type="button"
-              onClick={() => setSelectedChapter(ch)}
-              className={`min-h-[40px] px-3.5 rounded-2xl text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${
-                selectedChapter === ch
-                  ? 'bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-200/80 border-b-[3px] border-b-amber-700 text-[#1d0f05] shadow-sm'
-                  : 'bg-[#1c122e] text-purple-200/80 border border-purple-300/20 border-b-[3px] border-b-[#0a0514] hover:bg-[#261840]'
-              }`}
-            >
-              {t.chapterPrefix} {ch}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
-        <p className="text-xs text-purple-200/75 px-0.5">{t.chapterMapSub}</p>
-
-        {/* Chapter Summary + 15-Star Chest */}
-        <div className="p-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/25 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2.5">
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-amber-50 truncate">
-              {getChapterTitle(selectedChapter, lang)}
+    <ChapterJourneyMap
+      lang={lang}
+      progress={progress}
+      onSelectLevel={onSelectLevel}
+      onClaimChapterChest={onClaimChapterChest}
+      onBack={onBack}
+      topBar={
+        <PortraitTopBar
+          title={t.chapterMap}
+          backLabel={t.close}
+          onBack={onBack}
+          icon={<MapIcon className="w-4 h-4 text-emerald-300 shrink-0" />}
+          rightSlot={
+            <div className="flex items-center gap-1.5 font-mono text-xs font-bold tabular-nums">
+              <span className="text-amber-300">{progress.totalStars} ★</span>
+              <span className="text-purple-300/40">·</span>
+              <span className="inline-flex items-center gap-0.5 text-amber-200">
+                <Coins className="w-3 h-3 text-amber-300" />
+                {progress.spiritCoins}
+              </span>
             </div>
-            <div className="text-xs text-amber-300 tabular-nums mt-0.5">
-              {chapterStars}/30 ★ · {t.chapterStarsReq}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleClaim}
-            disabled={!canClaimChest}
-            className={`min-h-[42px] px-3.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap transition ${
-              chestClaimed
-                ? 'bg-[#122a24] text-emerald-200 border border-emerald-300/35 cursor-default'
-                : canClaimChest
-                  ? 'bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-200/80 border-b-[3px] border-b-amber-700 text-[#1d0f05] cursor-pointer shadow-[0_0_18px_rgba(251,191,36,0.38)] active:translate-y-[1px]'
-                  : 'bg-[#150d24] text-purple-300/40 border border-purple-300/15 cursor-not-allowed'
-            }`}
-          >
-            <Gift className="w-3.5 h-3.5" />
-            <span>{chestClaimed ? t.chestClaimed : t.claimChest}</span>
-          </button>
-        </div>
-
-        {chestToast && (
-          <div className="p-3 rounded-2xl bg-[#112c26]/90 border border-emerald-300/45 text-xs font-semibold text-emerald-100 text-center">
-            {chestToast}
-          </div>
-        )}
-
-        {/* 10 Levels Grid */}
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
-          {levels.map((lvl) => {
-            const unlocked = lvl <= progress.highestLevel;
-            const stars = progress.levelStars[String(lvl)] ?? 0;
-            const isCurrent = lvl === progress.currentLevel;
-
-            return (
-              <button
-                key={lvl}
-                type="button"
-                disabled={!unlocked}
-                onClick={() => onSelectLevel(lvl)}
-                className={`min-h-[68px] sm:min-h-[78px] rounded-2xl p-1 sm:p-1.5 flex flex-col items-center justify-center gap-1 border border-b-[4px] transition ${
-                  !unlocked
-                    ? 'bg-[#130b22]/70 border-purple-300/12 border-b-[#080412] text-purple-300/30 cursor-not-allowed'
-                    : isCurrent
-                      ? 'bg-gradient-to-b from-[#3d2518] to-[#28151d] hover:brightness-110 border-amber-300/75 border-b-[#170a0d] text-amber-100 cursor-pointer shadow-[0_0_14px_rgba(251,191,36,0.22)] active:translate-y-[1px]'
-                      : 'bg-[#201436]/92 hover:bg-[#2c1c49] border-purple-300/25 border-b-[#0a0514] text-amber-50 cursor-pointer active:translate-y-[1px]'
-                }`}
-              >
-                <div className="flex items-center gap-0.5 text-xs sm:text-sm font-bold tabular-nums">
-                  {!unlocked && <Lock className="w-3 h-3 text-purple-300/35" />}
-                  <span>{lvl}</span>
-                </div>
-                <div className="flex items-center gap-0.5">
-                  {[1, 2, 3].map((s) => (
-                    <Star
-                      key={s}
-                      className={`w-2.5 h-2.5 ${
-                        s <= stars ? 'text-amber-300 fill-amber-300' : 'text-purple-300/20'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </main>
-    </div>
+          }
+        />
+      }
+    />
   );
 };
 

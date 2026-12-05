@@ -95,7 +95,7 @@ export function getTodayDateKey(): string {
  * - Logarithmic progression (Lv 10+) with a gentle every-5th-stage flow breather
  * - Fair, complexity-proportional timer so every board feels exciting and winnable
  */
-function getLevelConfig(level: number): LevelConfig {
+export function getLevelConfig(level: number): LevelConfig {
   const safeLevel = Math.max(1, Math.floor(level));
   const isBreather = safeLevel >= 10 && safeLevel % 5 === 0;
 
@@ -1191,6 +1191,31 @@ export function rollStageLoot(isMilestone: boolean = false): InventoryItemId[] {
   }
 
   return dropped;
+}
+
+export interface StageDropEntry {
+  itemId: InventoryItemId;
+  chancePct: number;
+}
+
+/**
+ * Exact possible item drop table for a campaign stage (matches rollStageLoot).
+ * Every 5th milestone stage boosts each drop roll by +6%.
+ */
+export function getStagePossibleDrops(level: number): StageDropEntry[] {
+  const safeLevel = Math.max(1, Math.floor(level));
+  const isMilestone = safeLevel % 5 === 0;
+  const milestoneBonusPct = isMilestone ? 6 : 0;
+  const perToolChancePct = Number(((28 + milestoneBonusPct) / TOOL_DROP_ITEMS.length).toFixed(1));
+
+  return [
+    { itemId: 'potion', chancePct: 22 + milestoneBonusPct },
+    { itemId: 'highPotion', chancePct: 6 + milestoneBonusPct },
+    { itemId: 'rewind', chancePct: perToolChancePct },
+    { itemId: 'shuffle', chancePct: perToolChancePct },
+    { itemId: 'thirdEye', chancePct: perToolChancePct },
+    { itemId: 'pocket', chancePct: perToolChancePct },
+  ];
 }
 
 /**

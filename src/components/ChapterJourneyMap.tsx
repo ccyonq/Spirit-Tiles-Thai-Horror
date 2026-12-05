@@ -1,13 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Clock,
+  Coins,
   Gift,
+  Layers,
   Lock,
   Navigation,
+  Package,
+  Play,
+  Sparkles,
   Star,
+  X,
 } from 'lucide-react';
-import { getChapterTitle, i18n, type Lang } from '../i18n';
-import { TileIcon } from '../tileArt';
+import { audioEngine, triggerHaptic } from '../audio';
+import {
+  calculateStageCoinReward,
+  getLevelConfig,
+  getStagePossibleDrops,
+  type InventoryItemId,
+} from '../game';
+import { getChapterTitle, getLevelDisplayName, i18n, type Lang } from '../i18n';
+import { ItemIcon, TileIcon } from '../tileArt';
 import type { PlayerProgress } from '../firebase';
 
 import biomeTempleImg from '../assets/images/biome_abandoned_temple_1796458176580.jpg';
@@ -105,6 +119,29 @@ function getBiomeForChapter(chapter: number): BiomeVisual {
   // Above Chapter 7, cycle strictly within the celestial/underworld cosmic realms
   // instead of regressing visually back down to Chapter 1's earthly temple.
   return CHAPTER_BIOMES[5 + ((chapter - 6) % 2)];
+}
+
+function formatStageTimer(totalSec: number): string {
+  const s = Math.max(0, Math.round(totalSec));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function getDropCardAccentClass(itemId: InventoryItemId): string {
+  if (itemId === 'potion') {
+    return 'border-emerald-400/40 bg-[#0d1c1b]/92';
+  }
+  if (itemId === 'highPotion') {
+    return 'border-fuchsia-400/45 bg-[#1b1029]/92';
+  }
+  return 'border-amber-200/22 bg-[#141024]/92';
+}
+
+function getDropRateTextClass(itemId: InventoryItemId): string {
+  if (itemId === 'potion') return 'text-emerald-300';
+  if (itemId === 'highPotion') return 'text-fuchsia-300';
+  return 'text-amber-300';
 }
 
 // Virtual SVG coordinates for each 10-level chapter section
@@ -330,6 +367,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
   const [chestToast, setChestToast] = useState<string | null>(null);
   const [showLocateBtn, setShowLocateBtn] = useState<boolean>(false);
   const [movingMarker, setMovingMarker] = useState<MovingMarkerState | null>(null);
+  const [previewLevel, setPreviewLevel] = useState<number | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const chapterRefs = useRef<Record<number, HTMLElement | null>>({});
@@ -360,6 +398,24 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       }
     };
   }, []);
+
+  // Dismiss stage preview whenever an advance animation runs or user presses Escape
+  useEffect(() => {
+    if (advanceAnim) {
+      setPreviewLevel(null);
+    }
+  }, [advanceAnim]);
+
+  useEffect(() => {
+    if (previewLevel === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPreviewLevel(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewLevel]);
 
   const scrollToPlayer = useCallback((behavior: ScrollBehavior = 'smooth') => {
     const node = currentNodeRef.current;
@@ -913,7 +969,11 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                           ref={isCurrent ? currentNodeRef : undefined}
                           type="button"
                           disabled={!unlocked || Boolean(advanceAnim)}
-                          onClick={() => onSelectLevel(node.level)}
+                          onClick={() => {
+                            audioEngine.playTileTap();
+                            triggerHaptic('tap');
+                            setPreviewLevel(node.level);
+                          }}
                           aria-label={`${t.level} ${node.level}${isCurrent ? ` (${t.lbYou})` : ''}`}
                           className={`relative rounded-full flex items-center justify-center transition duration-200 active:scale-95 ${
                             isCurrent || arrivedAtDest
@@ -1048,7 +1108,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
               onClick={handleSkipAdvance}
               className="shrink-0 min-h-[38px] px-3 rounded-xl bg-amber-300 hover:bg-amber-200 text-[#1b1409] text-xs font-bold flex items-center gap-1 transition active:scale-95 cursor-pointer whitespace-nowrap"
             >
-              <span>{t.enterStageNow}</span>
+              <span>{t.tutorialSkipBtn}</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
@@ -1056,7 +1116,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       )}
 
       {/* Floating Quick Return-to-Player Pill when scrolled away */}
-      {!advanceAnim && showLocateBtn && (
+      {!advanceAnim && showLocateBtn && previewLevel === null && (
         <button
           type="button"
           onClick={() => scrollToPlayer('smooth')}
@@ -1070,6 +1130,245 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
           </span>
         </button>
       )}
+
+      {/* Stage Info Preview Modal (Current Stars, Stage Specs & Possible Drops) */}
+      {previewLevel !== null && !advanceAnim && (() => {
+        const stageCfg = getLevelConfig(previewLevel);
+        const stageChapter = Math.max(1, Math.ceil(previewLevel / 10));
+        const stageStars = progress.levelStars[String(previewLevel)] ?? 0;
+        const isMilestone = previewLevel % 5 === 0;
+        const minCoins = calculateStageCoinReward(previewLevel, false, 1);
+        const maxCoins = calculateStageCoinReward(previewLevel, false, 3);
+        const possibleDrops = getStagePossibleDrops(previewLevel);
+
+        const hazards: string[] = [];
+        if (stageCfg.saiSinCount > 0) {
+          hazards.push(`${t.hazardSaiSin} ×${stageCfg.saiSinCount}`);
+        }
+        if (stageCfg.cursedCount > 0) {
+          hazards.push(`${t.hazardCursed} ×${stageCfg.cursedCount}`);
+        }
+        if (stageCfg.shadowRatio > 0) {
+          hazards.push(`${t.hazardShadow} ${Math.round(stageCfg.shadowRatio * 100)}%`);
+        }
+        if (stageCfg.mirageCount > 0) {
+          hazards.push(`${t.hazardMirage} ×${stageCfg.mirageCount}`);
+        }
+        if (stageCfg.krasueRoam) {
+          hazards.push(t.hazardKrasue);
+        }
+
+        const starStatusText =
+          stageStars >= 3
+            ? t.stagePreviewMastered
+            : stageStars > 0
+              ? `${stageStars} / 3 ${t.starsLabel}`
+              : t.stagePreviewNotCleared;
+
+        return (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#06040d]/85 backdrop-blur-sm px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="stage-preview-title"
+            onClick={() => setPreviewLevel(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[392px] max-h-[88dvh] flex flex-col rounded-2xl bg-[#100c1d] border border-amber-200/35 shadow-[0_24px_70px_rgba(0,0,0,0.92),0_0_32px_rgba(251,191,36,0.14)] overflow-hidden animate-fade-in"
+            >
+              {/* Modal Header */}
+              <header className="shrink-0 px-4 py-3.5 border-b border-amber-200/20 bg-[#0b0815] flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#2f253c] to-[#171124] border border-amber-300/70 shadow-[0_0_14px_rgba(251,191,36,0.22)] flex flex-col items-center justify-center shrink-0">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-amber-200/80 leading-none">
+                      LV
+                    </span>
+                    <span className="font-mono text-base font-extrabold text-amber-50 tabular-nums leading-tight">
+                      {previewLevel}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-amber-200/80 truncate">
+                      {t.chapterPrefix} {stageChapter} · {getChapterTitle(stageChapter, lang)}
+                    </div>
+                    <h2
+                      id="stage-preview-title"
+                      className="font-display text-base font-bold text-amber-50 truncate leading-tight mt-0.5"
+                    >
+                      {getLevelDisplayName(previewLevel, lang)}
+                    </h2>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playTileTap();
+                    setPreviewLevel(null);
+                  }}
+                  aria-label={t.close}
+                  className="w-9 h-9 rounded-lg bg-[#171226] hover:bg-[#231b38] border border-white/15 flex items-center justify-center text-stone-300 hover:text-amber-100 transition cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </header>
+
+              {/* Scrollable Stage Details & Possible Drops */}
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+                {/* Current Earned Stars Showcase */}
+                <div className="flex flex-col items-center text-center py-1">
+                  <div
+                    className="flex items-center justify-center gap-3"
+                    aria-label={`${stageStars}/3 ${t.starsLabel}`}
+                  >
+                    {[1, 2, 3].map((s) => {
+                      const lit = s <= stageStars;
+                      return (
+                        <div
+                          key={s}
+                          className={`w-12 h-12 rounded-2xl flex items-center justify-center border-2 border-b-[4px] transition-transform ${
+                            s === 2 ? '-translate-y-1' : ''
+                          } ${
+                            lit
+                              ? 'bg-gradient-to-b from-amber-300/30 to-amber-600/25 border-amber-300/85 border-b-amber-800/85 text-amber-200 shadow-[0_0_20px_rgba(251,191,36,0.38)]'
+                              : 'bg-[#171127]/90 border-white/15 border-b-[#080512] text-stone-500/40'
+                          }`}
+                        >
+                          <Star
+                            className={`w-5 h-5 ${
+                              lit ? 'fill-amber-300 text-amber-200' : ''
+                            }`}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 text-xs font-semibold text-amber-100/90 tabular-nums">
+                    {starStatusText}
+                  </div>
+                </div>
+
+                {/* Compact 3-Column Stage Specs */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl bg-[#0b0815]/90 border border-amber-200/18 px-2.5 py-2.5 text-center">
+                    <div className="flex items-center justify-center gap-1 text-[10px] font-semibold text-stone-300/75">
+                      <Layers className="w-3 h-3 text-purple-300 shrink-0" />
+                      <span className="truncate">{t.stagePreviewTiles}</span>
+                    </div>
+                    <div className="mt-1 font-mono text-sm font-bold text-amber-50 tabular-nums">
+                      {stageCfg.triplets * 3}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-[#0b0815]/90 border border-amber-200/18 px-2.5 py-2.5 text-center">
+                    <div className="flex items-center justify-center gap-1 text-[10px] font-semibold text-stone-300/75">
+                      <Clock className="w-3 h-3 text-emerald-300 shrink-0" />
+                      <span className="truncate">{t.stagePreviewTime}</span>
+                    </div>
+                    <div className="mt-1 font-mono text-sm font-bold text-amber-50 tabular-nums">
+                      {formatStageTimer(stageCfg.timeLimitSec)}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-[#0b0815]/90 border border-amber-200/18 px-2.5 py-2.5 text-center">
+                    <div className="flex items-center justify-center gap-1 text-[10px] font-semibold text-stone-300/75">
+                      <Coins className="w-3 h-3 text-amber-300 shrink-0" />
+                      <span className="truncate">{t.stagePreviewReward}</span>
+                    </div>
+                    <div className="mt-1 font-mono text-sm font-bold text-amber-300 tabular-nums">
+                      +{minCoins}–{maxCoins}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Active Hazards Summary (clean typographic separator line) */}
+                <div className="pt-1 border-t border-white/10">
+                  <div className="text-[11px] font-semibold text-stone-300/80 mb-1">
+                    {t.stagePreviewHazards}
+                  </div>
+                  <p className="text-xs text-amber-100/90 leading-relaxed">
+                    {hazards.length > 0 ? hazards.join(' · ') : t.stagePreviewNoHazards}
+                  </p>
+                </div>
+
+                {/* Possible Item Drops Grid */}
+                <div className="pt-1 border-t border-white/10">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <span className="text-xs font-semibold text-amber-50 flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      <span>{t.stagePreviewPossibleDrops}</span>
+                    </span>
+                    {isMilestone && (
+                      <span className="text-[11px] font-semibold text-amber-300 inline-flex items-center gap-1 shrink-0">
+                        <Sparkles className="w-3 h-3 shrink-0" />
+                        <span>{t.stagePreviewMilestoneBonus}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {possibleDrops.map((drop) => {
+                      const itemMeta = t.items[drop.itemId];
+                      return (
+                        <div
+                          key={drop.itemId}
+                          className={`rounded-xl border p-2 flex items-center gap-2.5 ${getDropCardAccentClass(
+                            drop.itemId
+                          )}`}
+                        >
+                          <div className="w-10 h-10 rounded-lg bg-[#0b0815] border border-white/15 overflow-hidden shrink-0 flex items-center justify-center">
+                            <ItemIcon itemId={drop.itemId} className="w-full h-full" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] font-bold text-amber-50 truncate leading-tight">
+                              {itemMeta.name}
+                            </div>
+                            <div className="text-[10px] text-stone-300/70 truncate mt-0.5">
+                              {itemMeta.tag}
+                            </div>
+                            <div
+                              className={`text-[10px] font-mono font-bold tabular-nums mt-0.5 ${getDropRateTextClass(
+                                drop.itemId
+                              )}`}
+                            >
+                              {drop.chancePct}%
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer Primary Play CTA */}
+              <footer className="shrink-0 px-4 pt-3 pb-4 border-t border-amber-200/20 bg-[#0b0815]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = previewLevel;
+                    audioEngine.playTileTap();
+                    triggerHaptic('tap');
+                    setPreviewLevel(null);
+                    onSelectLevel(target);
+                  }}
+                  style={{
+                    background:
+                      'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
+                    boxShadow:
+                      '0 8px 22px rgba(245, 158, 11, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
+                  }}
+                  className="w-full min-h-[48px] rounded-xl text-[#1b0f03] font-display font-extrabold text-sm tracking-wider uppercase flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
+                >
+                  <Play className="w-4 h-4 fill-current shrink-0" />
+                  <span>{stageStars > 0 ? t.replayStage : t.stagePreviewPlay}</span>
+                </button>
+              </footer>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

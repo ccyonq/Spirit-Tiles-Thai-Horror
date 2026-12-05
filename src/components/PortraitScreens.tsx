@@ -144,7 +144,7 @@ interface VictoryScreenProps {
   timeRemainingSec: number;
   clearTimeMs: number;
   maxCombo: number;
-  onNextLevel: () => void;
+  onBackToMap: () => void;
   onReplayLevel: () => void;
   onOpenDailyRankings: () => void;
   onMenu: () => void;
@@ -161,7 +161,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
   timeRemainingSec,
   clearTimeMs,
   maxCombo,
-  onNextLevel,
+  onBackToMap,
   onReplayLevel,
   onOpenDailyRankings,
   onMenu,
@@ -317,58 +317,78 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-4 sm:px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-amber-200/18 bg-[#0c0916]/95 space-y-2.5">
+      <footer className="shrink-0 px-4 sm:px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-amber-200/18 bg-[#0c0916]/95 space-y-2">
         {isDaily ? (
-          <button
-            type="button"
-            onClick={onOpenDailyRankings}
-            style={{
-              background: 'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
-              boxShadow:
-                '0 8px 22px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
-            }}
-            className="w-full min-h-[50px] rounded-xl text-[#1b0f03] font-display font-extrabold text-base tracking-wide hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
-          >
-            <Trophy className="w-4 h-4" />
-            <span>{t.lbTabDaily}</span>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={onOpenDailyRankings}
+              style={{
+                background: 'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
+                boxShadow:
+                  '0 8px 22px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
+              }}
+              className="w-full min-h-[50px] rounded-xl text-[#1b0f03] font-display font-extrabold text-base tracking-wide hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+            >
+              <Trophy className="w-4 h-4 shrink-0" />
+              <span>{t.lbTabDaily}</span>
+            </button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={onReplayLevel}
+                className="min-h-[44px] px-3 rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-sm transition active:scale-[0.98] cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t.replayStage}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onMenu}
+                className="min-h-[44px] px-3 rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-sm transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              >
+                {t.menu}
+              </button>
+            </div>
+          </>
         ) : (
-          <button
-            type="button"
-            onClick={onNextLevel}
-            style={{
-              background: 'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
-              boxShadow:
-                '0 8px 22px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
-            }}
-            className="w-full min-h-[50px] rounded-xl text-[#1b0f03] font-display font-extrabold text-base tracking-wide hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
-          >
-            <span>
-              {t.nextLevel} ({t.level} {level + 1})
-            </span>
-          </button>
+          <>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={onReplayLevel}
+                className={`min-h-[50px] px-3 rounded-xl border font-display font-bold text-sm tracking-wide transition active:scale-[0.98] cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                  stars < 3
+                    ? 'bg-[#1c152b] hover:bg-[#271e3b] border-amber-300/50 text-amber-100'
+                    : 'bg-[#130f20] hover:bg-[#1e1830] border-amber-200/25 text-stone-100'
+                }`}
+              >
+                <RefreshCw className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t.replayStage}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onBackToMap}
+                style={{
+                  background: 'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
+                  boxShadow:
+                    '0 8px 22px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
+                }}
+                className="min-h-[50px] px-3 rounded-xl text-[#1b0f03] font-display font-extrabold text-sm tracking-wide hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5"
+              >
+                <MapIcon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t.backToMap}</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onMenu}
+              className="w-full py-1.5 text-xs font-semibold text-stone-400 hover:text-amber-100 transition cursor-pointer"
+            >
+              {t.menu}
+            </button>
+          </>
         )}
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={onReplayLevel}
-            className={`min-h-[44px] px-3 rounded-xl border font-semibold text-sm transition active:scale-[0.98] cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
-              !isDaily && stars < 3
-                ? 'bg-[#1c152b] hover:bg-[#271e3b] border-amber-300/45 text-amber-100'
-                : 'bg-[#130f20] hover:bg-[#1e1830] border-white/15 text-stone-200'
-            }`}
-          >
-            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{t.replayStage}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onMenu}
-            className="min-h-[44px] px-3 rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-sm transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
-          >
-            {t.menu}
-          </button>
-        </div>
       </footer>
     </div>
   );

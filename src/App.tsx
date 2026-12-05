@@ -1157,31 +1157,17 @@ export default function App() {
     [checkForUpdate, pushScreen, startLevel, updateAvailable]
   );
 
-  const handleAdvanceToNextStage = useCallback(
-    async (fromLevel: number, toLevel: number) => {
-      audioEngine.unlock();
-      if (updateAvailable) return;
-      const hasUpdate = await checkForUpdate();
-      if (hasUpdate) return;
-
-      const currentHearts = computeHeartState(
-        progressRef.current.hearts,
-        progressRef.current.heartsUpdatedAtMs,
-        Date.now()
-      );
-      if (currentHearts.hearts <= 0) {
-        audioEngine.playBlockedTap();
-        triggerHaptic('danger');
-        pushScreen('OUT_OF_HEARTS');
-        return;
-      }
-
-      audioEngine.playTileTap();
-      setStageAdvanceAnim({ fromLevel, toLevel });
-      setNavStack(['MENU', 'CHAPTER_MAP']);
-    },
-    [checkForUpdate, pushScreen, updateAvailable]
-  );
+  const handleBackToMapAfterClear = useCallback((clearedLevel: number) => {
+    audioEngine.unlock();
+    audioEngine.playTileTap();
+    const nextLevel = clearedLevel + 1;
+    if (progressRef.current.currentLevel === nextLevel) {
+      setStageAdvanceAnim({ fromLevel: clearedLevel, toLevel: nextLevel });
+    } else {
+      setStageAdvanceAnim(null);
+    }
+    setNavStack(['MENU', 'CHAPTER_MAP']);
+  }, []);
 
   const attemptStartDailyShrine = useCallback(async () => {
     audioEngine.unlock();
@@ -3512,12 +3498,7 @@ export default function App() {
             timeRemainingSec={Math.ceil(timeRemainingMs / 1000)}
             clearTimeMs={clearTimeMs}
             maxCombo={maxCombo}
-            onNextLevel={() =>
-              void handleAdvanceToNextStage(
-                levelData.config.level,
-                levelData.config.level + 1
-              )
-            }
+            onBackToMap={() => handleBackToMapAfterClear(levelData.config.level)}
             onReplayLevel={() =>
               levelData.config.isDaily
                 ? void attemptStartDailyShrine()
@@ -3640,9 +3621,8 @@ export default function App() {
               audioEngine.playStarChime(2);
               triggerHaptic('match');
             }}
-            onAdvanceComplete={(targetLvl) => {
+            onAdvanceComplete={() => {
               setStageAdvanceAnim(null);
-              startLevel(targetLvl);
             }}
             onSelectLevel={(lvl) => {
               setStageAdvanceAnim(null);

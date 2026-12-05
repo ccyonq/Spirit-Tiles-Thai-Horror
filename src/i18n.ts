@@ -49,6 +49,7 @@ export interface TranslationDict {
   modePvpTitle: string;
   modePvpDesc: string;
   replayStage: string;
+  backToMap: string;
   movingToStage: string;
   enterStageNow: string;
   signInGoogle: string;
@@ -161,6 +162,22 @@ export interface TranslationDict {
   chestRewardToast: string;
   lockedLevel: string;
   chapterNames: string[];
+  // Stage Info Preview Modal
+  stagePreviewTiles: string;
+  stagePreviewTime: string;
+  stagePreviewReward: string;
+  stagePreviewHazards: string;
+  stagePreviewNoHazards: string;
+  stagePreviewPossibleDrops: string;
+  stagePreviewMilestoneBonus: string;
+  stagePreviewNotCleared: string;
+  stagePreviewMastered: string;
+  stagePreviewPlay: string;
+  hazardSaiSin: string;
+  hazardCursed: string;
+  hazardShadow: string;
+  hazardMirage: string;
+  hazardKrasue: string;
   // Profile / Settings
   ghostBadge: string;
   displayName: string;
@@ -444,6 +461,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     modePvpTitle: 'PvP',
     modePvpDesc: '1v1 spirit duel on identical boards. Match 3 to send curse tiles to your rival or counter-deflect incoming attacks.',
     replayStage: 'Replay Stage',
+    backToMap: 'Back to Map',
     movingToStage: 'Advancing to Level {level}...',
     enterStageNow: 'Enter Now',
     signInGoogle: 'Sign in with Google',
@@ -558,6 +576,21 @@ export const i18n: Record<Lang, TranslationDict> = {
       'Celestial Cloud Heaven',
       'Naraka Spirit Abyss',
     ],
+    stagePreviewTiles: 'Tiles',
+    stagePreviewTime: 'Time Limit',
+    stagePreviewReward: 'Spirit Gold',
+    stagePreviewHazards: 'Active Hazards',
+    stagePreviewNoHazards: 'Classic board · No active curses',
+    stagePreviewPossibleDrops: 'Possible Item Drops',
+    stagePreviewMilestoneBonus: 'Milestone · +6% Drop Rate',
+    stagePreviewNotCleared: 'Not cleared yet',
+    stagePreviewMastered: '3 / 3 Mastered',
+    stagePreviewPlay: 'Start Stage',
+    hazardSaiSin: 'Sai Sin',
+    hazardCursed: 'Cursed',
+    hazardShadow: 'Shadow',
+    hazardMirage: 'Mirage',
+    hazardKrasue: 'Krasue Roam',
     ghostBadge: 'Spirit Badge',
     displayName: 'Display Name',
     saveProfile: 'Save Profile',
@@ -1004,6 +1037,7 @@ export const i18n: Record<Lang, TranslationDict> = {
     modePvpTitle: 'ประลอง PvP',
     modePvpDesc: 'ดวลสด 1v1 บนกระดานเดียวกัน จับคู่ 3 เพื่อส่งไพ่คำสาปให้คู่แข่ง หรือจับคู่ให้ทันเพื่อสะท้อนการโจมตีกลับ',
     replayStage: 'เล่นซ้ำด่านนี้',
+    backToMap: 'กลับสู่แผนที่',
     movingToStage: 'กำลังเดินทางสู่ด่าน {level}...',
     enterStageNow: 'เข้าด่านทันที',
     signInGoogle: 'เข้าสู่ระบบด้วย Google',
@@ -1118,6 +1152,21 @@ export const i18n: Record<Lang, TranslationDict> = {
       'สวรรค์ชั้นฟ้า',
       'แดนยมโลกอาถรรพ์',
     ],
+    stagePreviewTiles: 'จำนวนไพ่',
+    stagePreviewTime: 'เวลาด่าน',
+    stagePreviewReward: 'เหรียญอาคม',
+    stagePreviewHazards: 'อาถรรพ์ในด่าน',
+    stagePreviewNoHazards: 'กระดานปกติ · ไม่มีคำสาป',
+    stagePreviewPossibleDrops: 'ไอเทมที่มีโอกาสดรอป',
+    stagePreviewMilestoneBonus: 'ด่านโบนัส · โอกาสดรอป +6%',
+    stagePreviewNotCleared: 'ยังไม่เคยผ่านด่าน',
+    stagePreviewMastered: 'พิชิตครบ 3 / 3 ดาว',
+    stagePreviewPlay: 'เริ่มด่านนี้',
+    hazardSaiSin: 'สายสิญจน์',
+    hazardCursed: 'ไพ่ต้องสาป',
+    hazardShadow: 'หมอกเงามืด',
+    hazardMirage: 'ภาพลวงตา',
+    hazardKrasue: 'กระสือสลับไพ่',
     ghostBadge: 'ตราวิญญาณ',
     displayName: 'ชื่อผู้เล่น',
     saveProfile: 'บันทึกโปรไฟล์',

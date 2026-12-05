@@ -127,13 +127,13 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090412]/90 px-3 py-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090412]/90 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-[440px] max-h-[92dvh] flex flex-col rounded-2xl border border-amber-500/35 bg-[#0e0a0d] shadow-[0_24px_80px_rgba(0,0,0,0.95)] overflow-hidden">
+      <div className="w-full max-w-[440px] max-h-[90dvh] flex flex-col rounded-2xl border border-amber-500/35 bg-[#0e0a0d] shadow-[0_24px_80px_rgba(0,0,0,0.95)] overflow-hidden">
         {/* Top bar */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-amber-500/20 bg-gradient-to-r from-[#1a0f12] via-[#120b0f] to-[#1a0f12]">
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-amber-500/20 bg-gradient-to-r from-[#1a0f12] via-[#120b0f] to-[#1a0f12]">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-400" />
             <span className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
@@ -145,7 +145,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
           <button
             type="button"
             onClick={handleSkip}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-stone-400 hover:text-stone-100 hover:bg-stone-800/70 transition cursor-pointer"
+            className="min-h-[38px] flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold text-stone-300 hover:text-stone-100 hover:bg-stone-800/70 transition cursor-pointer"
           >
             <span>{t.tutorialSkipBtn}</span>
             <X className="w-3.5 h-3.5" />
@@ -203,7 +203,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
                 </div>
 
                 {/* Mini board tiles */}
-                <div className="flex items-center justify-center gap-2 py-1">
+                <div className="flex items-center justify-center gap-1.5 sm:gap-2 py-1">
                   {INITIAL_MINI_TILES.map((tile) => {
                     const isPicked = pickedIds.includes(tile.id);
                     const isShaking = wrongShakeId === tile.id;
@@ -213,7 +213,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
                         type="button"
                         disabled={isPicked || banished}
                         onClick={() => handleMiniTileTap(tile)}
-                        className={`relative w-14 h-16 rounded-xl border-2 flex flex-col items-center justify-center transition-all ${
+                        className={`relative flex-1 max-w-[54px] min-w-[46px] h-14 sm:h-16 rounded-xl border-2 flex flex-col items-center justify-center transition-all ${
                           isPicked
                             ? 'opacity-15 scale-90 border-stone-800 bg-stone-950'
                             : tile.target
@@ -221,7 +221,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
                               : 'border-stone-700/80 bg-[#191418]/80 opacity-70 hover:opacity-90 cursor-pointer'
                         } ${isShaking ? 'translate-x-1 border-red-500' : ''}`}
                       >
-                        <TileIcon type={tile.type} className="w-9 h-9" />
+                        <TileIcon type={tile.type} className="w-8 h-8 sm:w-9 sm:h-9" />
                       </button>
                     );
                   })}
@@ -323,15 +323,10 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
                 </div>
               </div>
 
-              <div className="rounded-xl border border-red-500/35 bg-gradient-to-br from-red-950/45 to-[#160b10] p-3 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className="text-red-300 uppercase tracking-wider">
-                    {t.bossCurseGaugeLabel}
-                  </span>
-                  <span className="text-amber-300">{t.bossCurseImminent}</span>
-                </div>
-                <div className="h-2 rounded-full bg-stone-900 overflow-hidden border border-red-500/30">
-                  <div className="h-full w-4/5 bg-gradient-to-r from-amber-500 via-red-500 to-rose-400" />
+              <div className="rounded-xl border border-amber-400/35 bg-gradient-to-br from-amber-950/40 to-[#160b10] p-3 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
+                  <Flame className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>{t.feverLabel}</span>
                 </div>
                 <p className="text-[11px] text-stone-200 leading-relaxed">{t.tutorialStep3BossTip}</p>
               </div>
@@ -438,7 +433,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
             type="button"
             disabled={step === 0}
             onClick={handleBack}
-            className="flex items-center gap-1 px-3 py-2.5 rounded-xl text-xs font-bold border border-stone-700 bg-stone-900/80 text-stone-300 hover:bg-stone-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+            className="min-h-[44px] flex items-center gap-1 px-3.5 py-2.5 rounded-xl text-xs font-bold border border-stone-700 bg-stone-900/80 text-stone-300 hover:bg-stone-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>{t.tutorialBackBtn}</span>
@@ -447,7 +442,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
           <button
             type="button"
             onClick={handleNext}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-sm font-black bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 text-stone-950 shadow-[0_6px_22px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+            className="min-h-[44px] flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-sm font-black bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 text-stone-950 shadow-[0_6px_22px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
           >
             <span>{step === TOTAL_STEPS - 1 ? t.tutorialFinishBtn : t.tutorialNextBtn}</span>
             {step < TOTAL_STEPS - 1 && <ChevronRight className="w-4 h-4" />}

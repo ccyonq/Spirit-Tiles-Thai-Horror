@@ -198,15 +198,27 @@ export interface TranslationDict {
   heartLostNotice: string;
   usePotionBtn: string;
   useHighPotionBtn: string;
+  // Leave Match Confirmation
+  leaveMatchTitle: string;
+  leaveMatchHeartWarn: string;
+  leaveMatchEndlessDesc: string;
+  leaveMatchEndlessGoldDesc: string;
+  leaveMatchStayBtn: string;
+  leaveMatchConfirmHeartBtn: string;
+  leaveMatchConfirmFreeBtn: string;
   // Endless Mode
   endlessMode: string;
   endlessModeSub: string;
   endlessModeShort: string;
   endlessModeDesc: string;
   endlessNoHeartsTag: string;
+  endlessRelaxTag: string;
+  endlessFinishBtn: string;
+  endlessFinishConfirm: string;
   endlessWaveLabel: string;
   endlessGoldLabel: string;
   endlessSurvivedStat: string;
+  endlessMatchesStat: string;
   endlessWavesClearedStat: string;
   endlessNoLootNotice: string;
   endlessSummaryTitle: string;
@@ -308,8 +320,8 @@ export interface TranslationDict {
   // Signature Spirit Tile Powers
   powerIncenseToast: string;
   powerLanternToast: string;
-  powerKrisMirageToast: string;
-  powerKrisBossToast: string;
+    powerKrisMirageToast: string;
+  powerKrisUnbindToast: string;
   powerKumanToast: string;
   tilePowersTitle: string;
   tilePowersSub: string;
@@ -534,8 +546,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule3: 'Pick up pulsing red Cursed tiles before their fuse expires or they erupt in mist. Tap cracked Mirage tiles once to shatter their illusion.',
     rule4: 'Use the Spirit Pocket beside the tray to temporarily hold 1 awkward tile.',
     rule5: 'Chain fast matches for Combos! Every 3 combos (x3, x6, x9...) restores +3s, and x5+ triggers Overdrive Fever.',
-    rule6: 'Every 10th level is a Boss requiring a Spirit Coins tribute. Match 3 to recover time, and sustain a x8+ combo streak to keep Boss drain frozen until your combo timer expires!',
-    rule7: 'Clear stages within 45s (30s for Bosses) for random loot drops & Spirit Coins (Bosses grant +15% drop chance on everything). Failing costs 1 Heart (recovers every 30 mins), heal with Potions in your Inventory, and trade items on the Spirit Market!',
+    rule6: 'Difficulty rises organically as you progress, with a relaxing flow-breather stage every 5th level and bonus milestone Spirit Coins.',
+    rule7: 'Clear stages before the candle burns out to earn stars, Spirit Coins, and random loot drops. Failing costs 1 Heart (recovers every 30 mins), heal with Potions in your Inventory, and trade items on the Spirit Market!',
     timeUrgent: 'Hurry!',
     timeoutTitle: 'Midnight Toll',
     timeoutSub: 'The ritual candle burned out before all spirits could be banished.',
@@ -548,10 +560,10 @@ export const i18n: Record<Lang, TranslationDict> = {
     bossDrainLabel: 'Drain',
     bossFrozenLabel: 'FROZEN',
     bossProtectedTag: 'Combo Freeze',
-    bossIntroTip: 'Timer drains faster! Match 3 to regain time · Maintain x8+ combo to freeze Boss drain until the combo timer ends.',
+    bossIntroTip: '',
     spiritCoinsLabel: 'Spirit Coins',
     notEnoughCoinsTitle: 'Need More Spirit Coins',
-    notEnoughCoinsDesc: 'This Boss stage requires {cost} Spirit Coins (you have {have}). Clear earlier stages on the Chapter Map or Daily Shrine to earn more!',
+    notEnoughCoinsDesc: 'Clear stages on the Chapter Map, Endless Mode, or Daily Shrine to earn more Spirit Coins!',
     openChapters: 'Open Chapters',
     heartsLabel: 'Hearts',
     nextHeartIn: 'Next ♥ in',
@@ -561,24 +573,35 @@ export const i18n: Record<Lang, TranslationDict> = {
     heartLostNotice: '-1 Heart · {hearts}/3 remaining',
     usePotionBtn: 'Drink Sacred Herb Potion (+1 ♥)',
     useHighPotionBtn: 'Drink Moonlight High Potion (+3 ♥)',
+    leaveMatchTitle: 'Leave Match?',
+    leaveMatchHeartWarn: 'Are you sure you want to leave this match? Leaving early will cost 1 ♥ Heart ({hearts}/{max} → {next}/{max}).',
+    leaveMatchEndlessDesc: 'Are you sure you want to leave Endless Mode? No ♥ Heart will be lost.',
+    leaveMatchEndlessGoldDesc: 'Leave Endless Mode now and collect +{gold} Spirit Gold? No ♥ Heart will be lost.',
+    leaveMatchStayBtn: 'Keep Playing',
+    leaveMatchConfirmHeartBtn: 'Leave (-1 ♥)',
+    leaveMatchConfirmFreeBtn: 'Leave Match',
     endlessMode: 'Endless Mode',
-    endlessModeSub: '0 ♥ · 60s · Gold & Reduced Loot',
+    endlessModeSub: '0 ♥ · No Timer · Relaxing Strategy',
     endlessModeShort: 'Endless',
-    endlessModeDesc: '0 ♥ · Gold & loot',
-    endlessNoHeartsTag: '0 ♥ Required · Gold & Reduced Loot',
+    endlessModeDesc: '0 ♥ · No Timer',
+    endlessNoHeartsTag: '0 ♥ Required · Relaxing · No Timer',
+    endlessRelaxTag: 'Relaxed · No Timer',
+    endlessFinishBtn: 'Finish & Collect',
+    endlessFinishConfirm: 'Finish run & collect gold?',
     endlessWaveLabel: 'Wave',
     endlessGoldLabel: 'Spirit Gold',
-    endlessSurvivedStat: 'Time Survived',
+    endlessSurvivedStat: 'Session Time',
+    endlessMatchesStat: 'Matches',
     endlessWavesClearedStat: 'Waves Cleared',
-    endlessNoLootNotice: 'All items can drop on wave clear (reduced drop rate vs normal & boss stages).',
+    endlessNoLootNotice: 'All items can drop on wave clear — play at your own pace with no countdown timer.',
     endlessSummaryTitle: 'Endless Ritual Complete',
-    endlessSummarySub: 'The longer you endure & clear waves, the richer your Spirit Gold and relic drops.',
-    endlessWaveClearToast: 'Wave {wave} cleared! +{sec}s & +{gold} Spirit Gold!',
+    endlessSummarySub: 'Plan every move at your own pace — every match and wave cleared adds Spirit Gold and relic drops.',
+    endlessWaveClearToast: 'Wave {wave} cleared! +{gold} Spirit Gold!',
     endlessPlayAgain: 'Play Endless Again (0 ♥)',
-    endlessTipTitle: 'Tip: Farm Gold & Loot in Endless Mode',
-    endlessTipDesc: 'Endless Mode needs 0 Hearts with a 60s countdown. Survive & clear waves to farm Spirit Gold and all items (at half the normal stage drop rate, lower than normal & boss stages), or buy Potions in the Spirit Market!',
-    playEndlessBtn: 'Play Endless Mode (0 ♥ · Gold & Loot)',
-    endlessRule: 'Endless Mode costs 0 Hearts with a 60s countdown! Survive longer & clear waves to farm Spirit Gold and all items (reduced drop rate vs normal & boss stages), then spend gold on Potions in the Spirit Market.',
+    endlessTipTitle: 'Tip: Relax & Farm Gold in Endless Mode',
+    endlessTipDesc: 'Endless Mode needs 0 Hearts and has no countdown timer! Play strategically at your own pace to farm Spirit Gold and dropped items, or buy Potions in the Spirit Market.',
+    playEndlessBtn: 'Play Endless Mode (0 ♥ · No Timer)',
+    endlessRule: 'Endless Mode costs 0 Hearts and has no timer! Take your time to plan smart matches, draft Shrine Blessings every 2 waves, and farm Spirit Gold and items to trade or buy Potions.',
     inventory: 'Inventory',
     inventorySub: 'Owned relics & elixirs · Drink healing potions or trade items on the Spirit Market',
     inventoryEmpty: 'Your ritual satchel is empty. Clear stages to find dropped items!',
@@ -667,44 +690,44 @@ export const i18n: Record<Lang, TranslationDict> = {
     powerIncenseToast: 'Incense Smoke! Cursed timers frozen for 4.5s.',
     powerLanternToast: 'Spirit Lantern! Combo +1.5s & Shadow peek active.',
     powerKrisMirageToast: 'Sacred Kris! Shattered a Mirage decoy.',
-    powerKrisBossToast: 'Sacred Kris! Pushed Boss Curse Gauge back 35%!',
+    powerKrisUnbindToast: 'Sacred Kris! Cut through a curse seal.',
     powerKumanToast: 'Kuman Thong Blessing! +{coins} Spirit Coins',
     tilePowersTitle: 'Signature Spirit Tile Powers',
     tilePowersSub: 'Matching 3 of these special tiles triggers instant ritual effects:',
     tilePowerLotusDesc: 'Holy Seal wave: snaps a Sai Sin thread or reveals Shadow mist.',
     tilePowerIncenseDesc: 'Freezes all Cursed tile countdowns on the board for 4.5s.',
     tilePowerLanternDesc: 'Extends Combo window +1.5s and reveals hidden Shadow tiles for 2.5s.',
-    tilePowerKrisDesc: 'Shatters 1 Mirage decoy or knocks a Boss Curse Gauge back 35%.',
+    tilePowerKrisDesc: 'Shatters 1 Mirage decoy, or snaps a Sai Sin lock / reveals a Shadow tile.',
     tilePowerKumanDesc: 'Drops +2 Spirit Coins per match (+3 during Overdrive Fever).',
-    bossCurseGaugeLabel: 'Boss Curse',
+    bossCurseGaugeLabel: 'Curse',
     bossCurseImminent: 'INCOMING!',
-    bossPracticeBanner: 'Practice Mode · 0 ♥ · Free',
-    bossPracticeBtn: 'Practice Boss (Free · 0 ♥)',
-    bossPracticeSub: 'Learn patterns with no heart or coin cost',
-    bossPracticeCompleteTitle: 'Boss Practice Cleared',
-    bossPracticeCompleteSub: 'You mastered this shrine pattern! Challenge the real Boss to claim stars, coins & loot.',
-    bossChallengeRealBtn: 'Challenge Real Boss',
-    bossRefundNotice: '50% Boss Tribute Refunded: +{coins} Spirit Coins',
+    bossPracticeBanner: '',
+    bossPracticeBtn: '',
+    bossPracticeSub: '',
+    bossPracticeCompleteTitle: '',
+    bossPracticeCompleteSub: '',
+    bossChallengeRealBtn: '',
+    bossRefundNotice: '',
     dailyHeartRestoredNotice: 'Daily Shrine Blessing: +1 ♥ Restored!',
     blessingModalTitle: 'Shrine Blessing',
-    blessingModalSub: 'Wave {wave} Cleared · Choose 1 passive blessing for this Endless run',
-    blessingPickHint: 'Timer paused while choosing',
+    blessingModalSub: 'Wave {wave} Cleared · Choose 1 strategic blessing for this Endless run',
+    blessingPickHint: 'Take your time — no timer',
     blessingActiveTitle: 'Active Blessings',
     blessingStackTag: 'x{count}',
     blessings: {
-      matchTime: {
-        name: 'Candle of Endurance',
-        desc: 'Gain +0.6s extra time on every match-3 clear.',
-        shortTag: '+0.6s/Match',
+      waveRewind: {
+        name: 'Ritual Recall',
+        desc: 'Gain +1 free Rewind charge now and +1 every 2 waves cleared.',
+        shortTag: '+Rewind',
       },
       comboExtend: {
         name: 'Swift Chant',
-        desc: 'Combo timer lasts +1.5s longer so streaks stay alive.',
+        desc: 'Combo chain window lasts +1.5s longer for easier Fever streaks.',
         shortTag: '+1.5s Combo',
       },
       autoSnap: {
         name: 'Sacred Thread Cutter',
-        desc: 'Every 2nd match snaps 1 Sai Sin lock or reveals 1 Shadow.',
+        desc: 'Every 2nd match snaps 1 Sai Sin lock or reveals 1 Shadow tile.',
         shortTag: 'Auto Snap',
       },
       doubleGold: {
@@ -714,13 +737,13 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       mirrorSight: {
         name: 'Mirror Sight',
-        desc: 'Automatically shatters all Mirage decoys at wave start.',
+        desc: 'Automatically shatters all Mirage decoys at the start of each wave.',
         shortTag: 'No Mirage',
       },
-      candleHeal: {
-        name: 'Altar Flame',
-        desc: 'Instantly restores +10s and raises max timer cap by +10s.',
-        shortTag: '+10s Heal',
+      pocketSanctuary: {
+        name: 'Sanctuary Pouch',
+        desc: 'Gain +1 free Spirit Pocket use now and at the start of every wave.',
+        shortTag: '+Pocket/Wave',
       },
     },
     tabBestiary: 'Bestiary',
@@ -760,7 +783,7 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       candleRelic: {
         name: 'Sacred Beeswax Candle',
-        desc: 'Starts Campaign, Boss & Daily stages with +5s extra ritual time.',
+        desc: 'Starts Campaign & Daily stages with +5s extra ritual time.',
         milestoneHint: 'Banish 25 total triplets',
       },
       spiritPouch: {
@@ -794,12 +817,12 @@ export const i18n: Record<Lang, TranslationDict> = {
     tutorialStep1TrayLabel: 'Mini Altar Tray',
     tutorialStep2Title: 'Signature Spirit Tile Powers',
     tutorialStep2Desc: 'Five special tiles trigger bonus magic whenever you banish a triplet—prioritize them when curses close in!',
-    tutorialStep3Title: 'Hazards & Boss Counter-Play',
-    tutorialStep3Desc: 'Watch out for Sai Sin locks, hidden Shadow mist, ticking red Cursed fuses, and cracked Mirage decoys.',
-    tutorialStep3BossTip: 'Bosses fill a visible Curse Gauge before striking. Match Kris Daggers to knock it back 35%, chain x8+ combos to freeze drain, or test Bosses risk-free in Practice Mode (50% coin refund on real Boss defeat)!',
-    tutorialStep4Title: 'Thai Amulets & Shrine Blessings',
+    tutorialStep3Title: 'Shrine Hazards & Combo Flow',
+    tutorialStep3Desc: 'As stages progress, watch out for Sai Sin locks, hidden Shadow mist, ticking red Cursed fuses, and cracked Mirage decoys.',
+    tutorialStep3BossTip: 'Chain matches quickly to build Combos! Every 3 combos restores +3s on timed stages, x5+ ignites Overdrive Fever, and matching Sacred Kris or White Lotus clears active board hazards.',
+    tutorialStep4Title: 'Thai Amulets & Relaxing Endless Mode',
     tutorialStep4Desc: 'Banishing spirits unlocks Bestiary Mastery and passive Thai Amulets—equip up to 2 in Bestiary → Amulets for permanent perks.',
-    tutorialStep4EndlessTip: 'In Endless Mode (0 ♥), every 2 cleared waves pause the clock to let you draft 1 of 3 roguelike Shrine Blessings!',
+    tutorialStep4EndlessTip: 'Endless Mode (0 ♥) has NO timer—think strategically at your own pace and draft 1 of 3 Shrine Blessings every 2 waves!',
     tutorialStep5Title: 'PvP Counter-Deflect & Daily Heart',
     tutorialStep5Desc: 'In PvP 1v1, incoming enemy attacks warn you for 1.8s—complete a Match-3 in time to DEFLECT and bounce +3 tiles back! x3+ combos attach Mirage/Cursed traps, or duel the Instant Spirit Bot anytime.',
     tutorialStep5DailyTip: 'Daily Cursed Shrine restores +1 ♥ when cleared below max hearts, and Endless / PvP require 0 ♥!',
@@ -859,7 +882,7 @@ export const i18n: Record<Lang, TranslationDict> = {
       phitakhon: {
         title: 'Phi Ta Khon (ผีตาโขน)',
         danger: 'Class A · Trickster Spirit',
-        lore: 'Painted spirit mask of the ghostly Dan Sai festival. As a Boss, it swirls the board and swaps uncovered tiles to disrupt your rhythm.',
+        lore: 'Painted spirit mask of the ghostly Dan Sai festival. Known for mischievous laughter echoing through moonlit courtyards.',
       },
       kuman: {
         title: 'Kuman Thong (กุมารทอง)',
@@ -898,8 +921,8 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       kris: {
         title: 'Sacred Kris (มีดหมอ)',
-        danger: 'Power · Break Mirage / Boss -35%',
-        lore: 'Wavy ceremonial exorcism blade. Matching 3 shatters 1 Mirage decoy immediately, or pushes a Boss’s Curse Attack gauge back by 35%.',
+        danger: 'Power · Shatter Mirage / Cut Seal',
+        lore: 'Wavy ceremonial exorcism blade. Matching 3 shatters 1 Mirage decoy immediately, or cuts through a Sai Sin lock or Shadow shroud.',
       },
       betel: {
         title: 'Betel Offering (หมากพลู)',
@@ -1067,8 +1090,8 @@ export const i18n: Record<Lang, TranslationDict> = {
     rule3: 'รีบเก็บไพ่ต้องสาปสีแดงก่อนเวลาจะหมด และแตะไพ่กระจกลวงตา 1 ครั้งเพื่อทำลายภาพลวงตา',
     rule4: 'ใช้ช่องเก็บวิญญาณข้างแท่นบูชาเพื่อพักไพ่ที่ไม่เข้าพวกไว้ชั่วคราว 1 ใบ',
     rule5: 'จับคู่ต่อเนื่องเพื่อสะสมคอมโบ! ทุกๆ 3 คอมโบ (x3, x6, x9...) ฟื้นเวลา +3 วินาที และ x5+ เข้าสู่อาคมเดือด',
-    rule6: 'ทุกๆ 10 ด่านคือบอสที่ต้องจ่ายเหรียญอาคมบูชา จับคู่ 3 เพื่อฟื้นเวลา และรักษาคอมโบ x8+ เพื่อแช่แข็งบอสจนกว่าเวลาคอมโบจะหมด!',
-    rule7: 'เคลียร์ด่านให้ทัน 45 วินาที (บอส 30 วินาที) เพื่อลุ้นดรอปไอเทมและรับเหรียญอาคม (ด่านบอสเพิ่มโอกาสดรอปทุกชิ้น +15%) หากพลาดจะเสีย 1 หัวใจ (ฟื้นฟูทุก 30 นาที) ใช้ยาฟื้นหัวใจในคลังและซื้อขายกับผู้เล่นอื่นได้ที่ตลาดอาคม!',
+    rule6: 'ระดับความท้าทายจะค่อยๆ เพิ่มขึ้นอย่างเป็นธรรมชาติ พร้อมด่านพักจังหวะทุกๆ 5 ด่านและโบนัสเหรียญอาคมพิเศษ',
+    rule7: 'เคลียร์ด่านให้ทันก่อนเทียนพิธีดับเพื่อรับดาว เหรียญอาคม และลุ้นดรอปไอเทม หากพลาดจะเสีย 1 หัวใจ (ฟื้นฟูทุก 30 นาที) ใช้ยาฟื้นหัวใจในคลังและซื้อขายกับผู้เล่นอื่นได้ที่ตลาดอาคม!',
     timeUrgent: 'เร่งมือ!',
     timeoutTitle: 'หมดเวลาพิธี',
     timeoutSub: 'เทียนพิธีดับลงก่อนจะปราบวิญญาณทั้งหมดสำเร็จ',
@@ -1081,10 +1104,10 @@ export const i18n: Record<Lang, TranslationDict> = {
     bossDrainLabel: 'ดูดเวลา',
     bossFrozenLabel: 'ผนึกแช่แข็ง',
     bossProtectedTag: 'แช่แข็งคอมโบ',
-    bossIntroTip: 'บอสดูดเวลาเร็วขึ้น! จับคู่ 3 ฟื้นเวลา · รักษาคอมโบ x8+ แช่แข็งบอสจนกว่าเวลาคอมโบจะหมด',
+    bossIntroTip: '',
     spiritCoinsLabel: 'เหรียญอาคม',
     notEnoughCoinsTitle: 'เหรียญอาคมไม่เพียงพอ',
-    notEnoughCoinsDesc: 'ด่านบอสนี้ต้องใช้ {cost} เหรียญอาคม (คุณมี {have}) กลับไปเคลียร์ด่านในแผนที่หรือด่านรายวันเพื่อรับเหรียญเพิ่ม!',
+    notEnoughCoinsDesc: 'เคลียร์ด่านในแผนที่ โหมดไร้ที่สิ้นสุด หรือด่านรายวันเพื่อสะสมเหรียญอาคมเพิ่มเติม!',
     openChapters: 'เปิดแผนที่ด่าน',
     heartsLabel: 'หัวใจ',
     nextHeartIn: 'หัวใจถัดไปใน',
@@ -1094,24 +1117,35 @@ export const i18n: Record<Lang, TranslationDict> = {
     heartLostNotice: 'เสีย 1 หัวใจ · เหลือ {hearts}/3 ดวง',
     usePotionBtn: 'ดื่มยาสมุนไพรศักดิ์สิทธิ์ (+1 ♥)',
     useHighPotionBtn: 'ดื่มมหาโอสถจันทรา (+3 ♥)',
+    leaveMatchTitle: 'ออกจากด่านนี้หรือไม่?',
+    leaveMatchHeartWarn: 'คุณแน่ใจหรือไม่ว่าต้องการออกจากด่าน? หากออกกลางคันจะเสียหัวใจ 1 ♥ ({hearts}/{max} → {next}/{max})',
+    leaveMatchEndlessDesc: 'คุณต้องการออกจากโหมดไร้ที่สิ้นสุดหรือไม่? จะไม่เสียหัวใจ ♥',
+    leaveMatchEndlessGoldDesc: 'ต้องการออกจากโหมดไร้ที่สิ้นสุดและรับ +{gold} เหรียญอาคมตอนนี้หรือไม่? จะไม่เสียหัวใจ ♥',
+    leaveMatchStayBtn: 'เล่นต่อ',
+    leaveMatchConfirmHeartBtn: 'ออก (เสีย 1 ♥)',
+    leaveMatchConfirmFreeBtn: 'ออกจากโหมด',
     endlessMode: 'โหมดไร้ที่สิ้นสุด',
-    endlessModeSub: 'ไม่ใช้ ♥ · 60 วิ · ฟาร์มเหรียญและไอเทม',
+    endlessModeSub: 'ไม่ใช้ ♥ · ไม่มีเวลา · เล่นชิลล์วางแผน',
     endlessModeShort: 'ไร้ที่สิ้นสุด',
-    endlessModeDesc: '0 ♥ · เหรียญ+ของ',
-    endlessNoHeartsTag: 'ไม่ใช้ ♥ · เหรียญอาคมและของดรอป',
+    endlessModeDesc: '0 ♥ · ไม่จำกัดเวลา',
+    endlessNoHeartsTag: 'ไม่ใช้ ♥ · ผ่อนคลาย · ไม่จำกัดเวลา',
+    endlessRelaxTag: 'ผ่อนคลาย · ไม่จำกัดเวลา',
+    endlessFinishBtn: 'จบและรับรางวัล',
+    endlessFinishConfirm: 'จบรอบและรับเหรียญเลยไหม?',
     endlessWaveLabel: 'ระลอก',
     endlessGoldLabel: 'เหรียญอาคมที่ฟาร์มได้',
-    endlessSurvivedStat: 'เวลาที่รอดชีวิต',
+    endlessSurvivedStat: 'เวลาที่เล่น',
+    endlessMatchesStat: 'จับคู่สำเร็จ',
     endlessWavesClearedStat: 'ผ่านแล้ว',
-    endlessNoLootNotice: 'ดรอปได้ทุกไอเทมเมื่อผ่านแต่ละระลอก (โอกาสดรอปต่ำกว่าด่านปกติและด่านบอส)',
+    endlessNoLootNotice: 'ดรอปได้ทุกไอเทมเมื่อผ่านแต่ละระลอก — เล่นได้ตามจังหวะของคุณโดยไม่มีเวลากดดัน',
     endlessSummaryTitle: 'จบพิธีโหมดไร้ที่สิ้นสุด',
-    endlessSummarySub: 'ยิ่งเอาชีวิตรอดและผ่านหลายระลอก ยิ่งได้รับเหรียญอาคมและลุ้นดรอปของขลังมากขึ้น',
-    endlessWaveClearToast: 'ผ่านระลอกที่ {wave}! +{sec} วิ และ +{gold} เหรียญอาคม!',
+    endlessSummarySub: 'วางแผนได้ตามสบายไร้เวลากดดัน ทุกการจับคู่และระลอกที่ผ่านจะมอบเหรียญอาคมและของขลัง',
+    endlessWaveClearToast: 'ผ่านระลอกที่ {wave}! +{gold} เหรียญอาคม!',
     endlessPlayAgain: 'เล่นโหมดไร้ที่สิ้นสุดอีกครั้ง (0 ♥)',
-    endlessTipTitle: 'เคล็ดลับ: ฟาร์มเหรียญและของในโหมดไร้ที่สิ้นสุด',
-    endlessTipDesc: 'โหมดไร้ที่สิ้นสุดไม่ต้องใช้หัวใจ มีเวลานับถอยหลัง 60 วินาที ยิ่งรอดนานและผ่านหลายระลอกยิ่งได้เหรียญอาคม พร้อมโอกาสดรอปทุกไอเทม (อัตราดรอปต่ำกว่าด่านปกติและบอสครึ่งหนึ่ง) หรือนำเหรียญไปซื้อน้ำยาในตลาดอาคม!',
-    playEndlessBtn: 'เล่นโหมดไร้ที่สิ้นสุด (0 ♥ · เหรียญ+ของ)',
-    endlessRule: 'โหมดไร้ที่สิ้นสุดไม่ใช้หัวใจ มีเวลานับถอยหลัง 60 วินาที! ยิ่งรอดนานและผ่านหลายระลอกยิ่งได้เหรียญอาคมและดรอปได้ทุกไอเทม (โอกาสดรอปต่ำกว่าด่านปกติและด่านบอส) เพื่อนำไปใช้หรือซื้อน้ำยาในตลาดอาคม',
+    endlessTipTitle: 'เคล็ดลับ: เล่นชิลล์ฟาร์มเหรียญในโหมดไร้ที่สิ้นสุด',
+    endlessTipDesc: 'โหมดไร้ที่สิ้นสุดไม่ใช้หัวใจและไม่จำกัดเวลา! ค่อยๆ วางแผนจับคู่เพื่อฟาร์มเหรียญอาคมและของดรอป หรือนำเหรียญไปซื้อน้ำยาในตลาดอาคม',
+    playEndlessBtn: 'เล่นโหมดไร้ที่สิ้นสุด (0 ♥ · ไม่จำกัดเวลา)',
+    endlessRule: 'โหมดไร้ที่สิ้นสุดไม่ใช้หัวใจและไม่มีเวลานับถอยหลัง! ค่อยๆ วางแผนจับคู่อย่างผ่อนคลาย เลือกพรศาลเจ้าทุก 2 ระลอก และฟาร์มเหรียญอาคมกับไอเทมไปใช้หรือซื้อน้ำยาในตลาดอาคม',
     inventory: 'คลังไอเทม',
     inventorySub: 'ของขลังและน้ำยาที่คุณครอบครอง · กดใช้น้ำยาเพื่อฟื้นฟูหัวใจหรือนำไปขายในตลาดอาคม',
     inventoryEmpty: 'ยังไม่มีไอเทมในคลัง ลองเคลียร์ด่านเพื่อสุ่มรับของดรอป!',
@@ -1200,39 +1234,39 @@ export const i18n: Record<Lang, TranslationDict> = {
     powerIncenseToast: 'ควันธูปสะกด! แช่แข็งเวลาไพ่ต้องสาป 4.5 วิ',
     powerLanternToast: 'โคมวิญญาณ! ต่อคอมโบ +1.5 วิ และส่องทะลุเงามืด',
     powerKrisMirageToast: 'มีดหมออาคม! ทำลายภาพลวงตา 1 ใบทันที',
-    powerKrisBossToast: 'มีดหมออาคม! ผลักเกจคำสาปบอสถอยหลัง 35%!',
+    powerKrisUnbindToast: 'มีดหมออาคม! ตัดผนึกคำสาป 1 จุดสำเร็จ',
     powerKumanToast: 'โชคกุมารทอง! +{coins} เหรียญอาคม',
     tilePowersTitle: 'พลังพิเศษประจำไพ่ผีไทย',
     tilePowersSub: 'เมื่อจับคู่ 3 ใบของไพ่พิเศษเหล่านี้ จะปลดปล่อยอาคมเสริมทันที:',
     tilePowerLotusDesc: 'คลื่นมนตรา: ตัดสายสิญจน์ 1 เส้น หรือเปิดหมอกมืดบนกระดาน',
     tilePowerIncenseDesc: 'หยุดเวลาไพ่ต้องสาปสีแดงทุกใบไว้ชั่วคราว 4.5 วินาที',
     tilePowerLanternDesc: 'ต่อเวลาคอมโบ +1.5 วิ และส่องเห็นไพ่ใต้เงามืดนาน 2.5 วิ',
-    tilePowerKrisDesc: 'ทำลายภาพลวงตา 1 ใบทันที หรือลดเกจโจมตีบอสลง 35%',
+    tilePowerKrisDesc: 'ทำลายภาพลวงตา 1 ใบทันที หรือตัดสายสิญจน์/เปิดเงามืด 1 ใบ',
     tilePowerKumanDesc: 'รับโบนัส +2 เหรียญอาคมต่อครั้ง (+3 ระหว่างอาคมเดือด)',
-    bossCurseGaugeLabel: 'เกจคำสาปบอส',
+    bossCurseGaugeLabel: 'คำสาป',
     bossCurseImminent: 'กำลังโจมตี!',
-    bossPracticeBanner: 'โหมดฝึกซ้อมบอส · 0 ♥ · ฟรี',
-    bossPracticeBtn: 'ฝึกซ้อมบอส (ฟรี · 0 ♥)',
-    bossPracticeSub: 'ซ้อมจับจังหวะบอสโดยไม่เสียหัวใจหรือเหรียญ',
-    bossPracticeCompleteTitle: 'ฝึกซ้อมบอสสำเร็จ!',
-    bossPracticeCompleteSub: 'คุณจับจังหวะบอสได้แล้ว! ท้าดวลบอสจริงเพื่อรับดาว เหรียญ และไอเทมดรอป',
-    bossChallengeRealBtn: 'ท้าดวลบอสจริง',
-    bossRefundNotice: 'คืนค่าบูชาบอส 50%: +{coins} เหรียญอาคม',
+    bossPracticeBanner: '',
+    bossPracticeBtn: '',
+    bossPracticeSub: '',
+    bossPracticeCompleteTitle: '',
+    bossPracticeCompleteSub: '',
+    bossChallengeRealBtn: '',
+    bossRefundNotice: '',
     dailyHeartRestoredNotice: 'พรศาลรายวัน: ฟื้นฟู +1 ♥!',
     blessingModalTitle: 'พรศาลเจ้า',
-    blessingModalSub: 'ผ่านระลอกที่ {wave} · เลือกพรเสริมพลัง 1 อย่างสำหรับรอบนี้',
-    blessingPickHint: 'หยุดเวลาชั่วคราวขณะเลือกพร',
+    blessingModalSub: 'ผ่านระลอกที่ {wave} · เลือกพรกลยุทธ์ 1 อย่างสำหรับรอบนี้',
+    blessingPickHint: 'เลือกได้ตามสบาย — ไม่จำกัดเวลา',
     blessingActiveTitle: 'พรที่ใช้งานอยู่',
     blessingStackTag: 'x{count}',
     blessings: {
-      matchTime: {
-        name: 'เทียนต่อชะตา',
-        desc: 'รับเวลาเพิ่ม +0.6 วินาที ทุกครั้งที่จับคู่ 3 สำเร็จ',
-        shortTag: '+0.6 วิ/คู่',
+      waveRewind: {
+        name: 'มนต์ย้อนกาล',
+        desc: 'รับสิทธิ์ย้อนเวลาฟรี +1 ครั้งทันที และเพิ่ม +1 ทุกๆ 2 ระลอก',
+        shortTag: '+ย้อนเวลา',
       },
       comboExtend: {
         name: 'คาถารัวเร็ว',
-        desc: 'ต่ออายุแถบคอมโบให้นานขึ้นอีก +1.5 วินาที',
+        desc: 'ต่ออายุแถบคอมโบให้นานขึ้นอีก +1.5 วินาทีเพื่อเก็บอาคมเดือดง่ายขึ้น',
         shortTag: 'คอมโบ +1.5 วิ',
       },
       autoSnap: {
@@ -1250,10 +1284,10 @@ export const i18n: Record<Lang, TranslationDict> = {
         desc: 'ทำลายภาพลวงตาทุกใบอัตโนมัติทันทีที่เริ่มระลอกใหม่',
         shortTag: 'ไร้ภาพลวงตา',
       },
-      candleHeal: {
-        name: 'เปลวเทียนศักดิ์สิทธิ์',
-        desc: 'ฟื้นเวลาทันที +10 วิ และเพิ่มเพดานเวลาสูงสุด +10 วิ',
-        shortTag: 'ฟื้น +10 วิ',
+      pocketSanctuary: {
+        name: 'ย่ามศักดิ์สิทธิ์',
+        desc: 'รับสิทธิ์ใช้ช่องเก็บฟรี +1 ครั้งทันที และรับเพิ่มทุกต้นระลอกใหม่',
+        shortTag: '+ช่องเก็บ/ระลอก',
       },
     },
     tabBestiary: 'ตำนานผี',
@@ -1293,7 +1327,7 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       candleRelic: {
         name: 'เทียนขี้ผึ้งปลุกเสก',
-        desc: 'เริ่มด่านหลัก ด่านบอส และด่านรายวันด้วยเวลาพิเศษเพิ่ม +5 วินาที',
+        desc: 'เริ่มด่านหลักและด่านรายวันด้วยเวลาพิเศษเพิ่ม +5 วินาที',
         milestoneHint: 'ปราบวิญญาณสะสมครบ 25 ชุด',
       },
       spiritPouch: {
@@ -1327,12 +1361,12 @@ export const i18n: Record<Lang, TranslationDict> = {
     tutorialStep1TrayLabel: 'แท่นบูชาจำลอง',
     tutorialStep2Title: 'พลังพิเศษของไพ่ผีไทย',
     tutorialStep2Desc: 'ไพ่พิเศษ 5 ชนิดจะปลดปล่อยพลังอาคมเมื่อจับคู่ครบ 3 ใบ เลือกจับคู่ให้ถูกจังหวะเพื่อพลิกเกม!',
-    tutorialStep3Title: 'คำสาปและวิธีรับมือบอส',
-    tutorialStep3Desc: 'ระวังไพ่พันสายสิญจน์ เงามืด ไพ่ต้องสาปนับถอยหลังสีแดง และไพ่ภาพลวงตาที่ต้องแตะ 1 ครั้งเพื่อสลาย',
-    tutorialStep3BossTip: 'บอสมีเกจคำสาปแสดงก่อนโจมตี ใช้มีดหมอผลักเกจถอย 35% ทำคอมโบ x8+ แช่แข็งเวลา หรือลองโหมดฝึกซ้อมบอสฟรี (หากแพ้บอสจริงยังได้เหรียญคืน 50%)!',
-    tutorialStep4Title: 'เครื่องรางไทย & พรศาลเจ้า',
+    tutorialStep3Title: 'อุปสรรคคำสาป & คอมโบต่อเนื่อง',
+    tutorialStep3Desc: 'เมื่อเล่นด่านลึกขึ้น ระวังไพ่พันสายสิญจน์ เงามืด ไพ่ต้องสาปนับถอยหลังสีแดง และไพ่ภาพลวงตาที่ต้องแตะ 1 ครั้งเพื่อสลาย',
+    tutorialStep3BossTip: 'จับคู่ต่อเนื่องเพื่อสะสมคอมโบ! ทุกๆ 3 คอมโบฟื้นเวลา +3 วิ ในด่านจับเวลา และ x5+ เข้าสู่อาคมเดือด พร้อมใช้มีดหมอหรือดอกบัวขาวล้างอุปสรรคบนกระดาน',
+    tutorialStep4Title: 'เครื่องรางไทย & โหมดไร้ที่สิ้นสุดแบบชิลล์',
     tutorialStep4Desc: 'ปราบวิญญาณสะสมเพื่อปลดล็อกเครื่องรางไทยในสมุดขลัง → เครื่องราง สวมใส่ได้สูงสุด 2 ชิ้นเพื่อรับบัฟถาวร',
-    tutorialStep4EndlessTip: 'ในโหมดไร้ที่สิ้นสุด (0 ♥) ทุกๆ 2 ระลอกที่ผ่านจะหยุดเวลาให้เลือกพรศาลเจ้า 1 จาก 3 แบบ!',
+    tutorialStep4EndlessTip: 'โหมดไร้ที่สิ้นสุด (0 ♥) ไม่จำกัดเวลา! ค่อยๆ วางแผนจับคู่และเลือกพรศาลเจ้า 1 จาก 3 แบบทุกๆ 2 ระลอก',
     tutorialStep5Title: 'สะท้อนโจมตี PvP & ฟื้นหัวใจรายวัน',
     tutorialStep5Desc: 'ในโหมด PvP 1v1 การโจมตีของคู่แข่งจะเตือนล่วงหน้า 1.8 วิ หากคุณจับคู่ 3 ทันจะสะท้อน +3 ไพ่กลับไปทันที! คอมโบ x3+ ติดกับดักลวงตา/ต้องสาป หรือกดดวลบอท AI ได้ตลอดเวลา',
     tutorialStep5DailyTip: 'เคลียร์ด่านรายวันเมื่อหัวใจไม่เต็มรับ +1 ♥ ฟรี และโหมดไร้ที่สิ้นสุด/PvP ใช้ 0 ♥!',
@@ -1392,7 +1426,7 @@ export const i18n: Record<Lang, TranslationDict> = {
       phitakhon: {
         title: 'ผีตาโขน',
         danger: 'ระดับ A · วิญญาณเจ้าเล่ห์',
-        lore: 'หน้ากากวิญญาณแห่งเทศกาลเมืองเลย เมื่อเป็นบอสจะป่วนพิธีด้วยการสลับตำแหน่งไพ่บนกระดาน',
+        lore: 'หน้ากากวิญญาณแห่งเทศกาลเมืองเลย มักส่งเสียงหัวเราะลึกลับก้องกังวานท่ามกลางลานวัดยามจันทร์เต็มดวง',
       },
       kuman: {
         title: 'กุมารทอง',
@@ -1431,8 +1465,8 @@ export const i18n: Record<Lang, TranslationDict> = {
       },
       kris: {
         title: 'มีดหมอ',
-        danger: 'พลังพิเศษ · สลายมายา / ลดเกจบอส 35%',
-        lore: 'มีดอาคมลงอักขระโบราณ เมื่อจับคู่ 3 ใบจะทำลายภาพลวงตา 1 ใบทันที หรือผลักเกจโจมตีของบอสถอยหลัง 35%',
+        danger: 'พลังพิเศษ · สลายมายา / ตัดผนึก',
+        lore: 'มีดอาคมลงอักขระโบราณ เมื่อจับคู่ 3 ใบจะทำลายภาพลวงตา 1 ใบทันที หรือช่วยตัดสายสิญจน์และสลายเงามืด',
       },
       betel: {
         title: 'หมากพลู',
@@ -1474,11 +1508,7 @@ export function getLevelDisplayName(level: number, lang: Lang): string {
   if (level === 0) {
     return dict.dailyBannerLabel;
   }
-  if (level % 10 === 0) {
-    const bossIndex = Math.floor(level / 10 - 1) % dict.bossNames.length;
-    return dict.bossNames[bossIndex];
-  }
-  const idx = (level - 1) % dict.levelNames.length;
+  const idx = (Math.max(1, level) - 1) % dict.levelNames.length;
   return dict.levelNames[idx];
 }
 

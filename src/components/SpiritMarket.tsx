@@ -122,7 +122,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
           <button
             type="button"
             onClick={onRefresh}
-            className="min-w-[40px] min-h-[40px] rounded-2xl flex items-center justify-center text-purple-200 hover:text-amber-200 hover:bg-[#25173d] transition cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-2xl flex items-center justify-center text-purple-200 hover:text-amber-200 hover:bg-[#25173d] transition cursor-pointer"
             aria-label="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -173,7 +173,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeSort('asc')}
-                className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                   sortDir === 'asc'
                     ? 'bg-amber-400 text-[#221006]'
                     : 'text-purple-200/70 hover:text-purple-50'
@@ -184,7 +184,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeSort('desc')}
-                className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                   sortDir === 'desc'
                     ? 'bg-amber-400 text-[#221006]'
                     : 'text-purple-200/70 hover:text-purple-50'
@@ -259,7 +259,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                           type="button"
                           disabled={Boolean(actionPendingId)}
                           onClick={() => void onCancelListing(listing)}
-                          className="min-h-[38px] px-3.5 rounded-xl bg-[#27193f] hover:bg-[#332152] border border-purple-300/30 border-b-[3px] border-b-[#0a0514] text-purple-100 text-xs font-bold transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          className="min-h-[42px] px-3.5 rounded-xl bg-[#27193f] hover:bg-[#332152] border border-purple-300/30 border-b-[3px] border-b-[#0a0514] text-purple-100 text-xs font-bold transition cursor-pointer whitespace-nowrap disabled:opacity-50"
                         >
                           {isBusy ? '...' : t.marketCancelBtn}
                         </button>
@@ -268,7 +268,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                           type="button"
                           disabled={!currentUser || !canAfford || Boolean(actionPendingId)}
                           onClick={() => void onBuyListing(listing)}
-                          className={`min-h-[38px] px-4 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                          className={`min-h-[42px] px-4 rounded-xl text-xs font-bold transition whitespace-nowrap ${
                             currentUser && canAfford
                               ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:brightness-110 border-b-[3px] border-b-amber-800 text-[#221006] cursor-pointer'
                               : 'bg-[#1a112a] text-purple-300/40 cursor-not-allowed'
@@ -338,6 +338,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                     <div className="mt-1.5 relative">
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={1}
                         max={99999}
                         step={1}
@@ -386,7 +387,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                       type="button"
                       disabled={Boolean(actionPendingId)}
                       onClick={() => void onCancelListing(listing)}
-                      className="min-h-[38px] px-3.5 rounded-xl bg-[#27193f] hover:bg-[#332152] border border-purple-300/30 text-purple-100 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                      className="min-h-[42px] px-3.5 rounded-xl bg-[#27193f] hover:bg-[#332152] border border-purple-300/30 text-purple-100 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                     >
                       {actionPendingId === listing.id ? '...' : t.marketCancelBtn}
                     </button>

@@ -1196,12 +1196,13 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
     [boardTiles, phase]
   );
 
-  // Board geometry
-  const { unitSize, tilePx, boardWidthPx, boardHeightPx } = useMemo(() => {
-    const availW = Math.max(220, boardBounds.width - 12);
-    const availH = Math.max(220, boardBounds.height - 12);
+  // Board geometry (responsive to all phone widths/heights, accounting for 3D layer lift)
+  const { unitSize, tilePx, boardWidthPx, boardHeightPx, layerLiftPx } = useMemo(() => {
+    const liftPx = 14;
+    const availW = Math.max(200, boardBounds.width - 12);
+    const availH = Math.max(170, boardBounds.height - liftPx - 14);
     const u = Math.max(
-      18,
+      13,
       Math.min(34, Math.floor(Math.min(availW / levelData.gridCols, availH / levelData.gridRows)))
     );
     return {
@@ -1209,6 +1210,7 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
       tilePx: u * 2,
       boardWidthPx: levelData.gridCols * u,
       boardHeightPx: levelData.gridRows * u,
+      layerLiftPx: liftPx,
     };
   }, [boardBounds.width, boardBounds.height, levelData.gridCols, levelData.gridRows]);
 
@@ -1706,7 +1708,7 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
                 onChange={(e) => setRoomCodeInput(sanitizeRoomCodeInput(e.target.value))}
                 placeholder={t.pvpRoomCodePlaceholder}
                 maxLength={8}
-                className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl bg-[#120a20] border border-purple-300/25 text-sm font-mono font-bold tracking-widest text-amber-100 placeholder:text-purple-300/35 placeholder:tracking-normal placeholder:font-sans focus:outline-none focus:border-amber-300/65"
+                className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl bg-[#120a20] border border-purple-300/25 text-base sm:text-sm font-mono font-bold tracking-widest text-amber-100 placeholder:text-purple-300/35 placeholder:tracking-normal placeholder:font-sans focus:outline-none focus:border-amber-300/65"
               />
               <button
                 type="submit"
@@ -2024,7 +2026,7 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
           <button
             type="button"
             onClick={() => setConfirmSurrender((v) => !v)}
-            className="min-w-[36px] min-h-[36px] rounded-xl bg-[#24153c] border border-purple-300/25 flex items-center justify-center text-purple-200 hover:text-rose-300 transition cursor-pointer shrink-0"
+            className="min-w-[42px] min-h-[42px] rounded-xl bg-[#24153c] border border-purple-300/25 flex items-center justify-center text-purple-200 hover:text-rose-300 transition cursor-pointer shrink-0"
             aria-label={t.pvpSurrenderBtn}
           >
             <Flag className="w-4 h-4" />
@@ -2132,14 +2134,14 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
               <button
                 type="button"
                 onClick={() => setConfirmSurrender(false)}
-                className="px-2.5 py-1 rounded-lg bg-[#25173d] text-purple-100 font-bold cursor-pointer"
+                className="min-h-[36px] px-3 py-1 rounded-lg bg-[#25173d] text-purple-100 font-bold cursor-pointer"
               >
                 {t.marketCancelBtn}
               </button>
               <button
                 type="button"
                 onClick={handleSurrender}
-                className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer"
+                className="min-h-[36px] px-3 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer"
               >
                 {t.pvpSurrenderBtn}
               </button>
@@ -2166,25 +2168,27 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
           </div>
         )}
 
-        <GameBoard
-          renderedBoardTiles={renderedBoardTiles}
-          unitSize={unitSize}
-          tilePx={tilePx}
-          boardWidthPx={boardWidthPx}
-          boardHeightPx={boardHeightPx}
-          isSwirling={isSwirling}
-          isShaking={isShaking}
-          isEnteringBoard={isEnteringBoard}
-          unboundFlashIds={EMPTY_ID_SET}
-          revealedFlashIds={EMPTY_ID_SET}
-          shroudedFlashIds={EMPTY_ID_SET}
-          swappedFlashIds={EMPTY_ID_SET}
-          incomingFlashIds={incomingFlashIds}
-          shadowTitle={t.shadowTitle}
-          tileLabels={t.tiles}
-          onTapTileId={handleTapTileId}
-          tileDomRefs={tileDomRefs}
-        />
+        <div style={{ paddingTop: `${layerLiftPx}px` }}>
+          <GameBoard
+            renderedBoardTiles={renderedBoardTiles}
+            unitSize={unitSize}
+            tilePx={tilePx}
+            boardWidthPx={boardWidthPx}
+            boardHeightPx={boardHeightPx}
+            isSwirling={isSwirling}
+            isShaking={isShaking}
+            isEnteringBoard={isEnteringBoard}
+            unboundFlashIds={EMPTY_ID_SET}
+            revealedFlashIds={EMPTY_ID_SET}
+            shroudedFlashIds={EMPTY_ID_SET}
+            swappedFlashIds={EMPTY_ID_SET}
+            incomingFlashIds={incomingFlashIds}
+            shadowTitle={t.shadowTitle}
+            tileLabels={t.tiles}
+            onTapTileId={handleTapTileId}
+            tileDomRefs={tileDomRefs}
+          />
+        </div>
 
         {/* 3-2-1 Duel Countdown Overlay */}
         {phase === 'COUNTDOWN' && (
@@ -2221,7 +2225,7 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
       </div>
 
       {/* Bottom Altar Tray + Fair PvP Tools (1 Pocket + 1 Free Shuffle) */}
-      <footer className="shrink-0 px-3 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#140b24]/96 border-t border-purple-300/20 space-y-2">
+      <footer className="shrink-0 px-3 pt-1.5 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.25rem))] bg-[#140b24]/96 border-t border-purple-300/20 space-y-2">
         <div className="flex items-center gap-2">
           {/* 7-Slot Spirit Altar Tray */}
           <div
@@ -2311,7 +2315,7 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
             type="button"
             onClick={handlePvpShuffle}
             disabled={phase !== 'PLAYING' || shuffleLeft <= 0}
-            className="min-h-[34px] px-2.5 rounded-xl bg-[#24153d] hover:bg-[#311d52] disabled:opacity-40 border border-cyan-300/35 border-b-[3px] border-b-[#0a0514] text-amber-100 font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[40px] px-3 rounded-xl bg-[#24153d] hover:bg-[#311d52] disabled:opacity-40 border border-cyan-300/35 border-b-[3px] border-b-[#0a0514] text-amber-100 font-bold flex items-center gap-1.5 transition cursor-pointer"
           >
             <ItemIcon itemId="shuffle" className="w-5 h-5 rounded-md shrink-0" />
             <span>{t.spiritWind}</span>

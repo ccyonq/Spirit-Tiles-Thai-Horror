@@ -1,8 +1,7 @@
 import { ALL_TILE_TYPES, TileType } from './tileArt';
 
 export const MAX_TRAY_SLOTS = 7;
-
-export type BossKind = 'krasue' | 'phitakhon' | 'mirror';
+export const CURSED_FUSE_MS = 15000;
 
 export interface BoardTile {
   id: string;
@@ -31,13 +30,7 @@ export interface LevelConfig {
   dailyDateKey?: string;
   isEndless: boolean;
   endlessWave?: number;
-  isBoss: boolean;
-  isPractice?: boolean;
-  bossKind?: BossKind;
   isBreather: boolean;
-  bossTier: number;
-  bossDrainMultiplier: number;
-  matchTimeBonusSec: number;
   triplets: number;
   numTypes: number;
   maxLayers: number;
@@ -96,23 +89,15 @@ export function getTodayDateKey(): string {
   return `${y}-${m}-${d}`;
 }
 
-function getBossKindForLevel(level: number): BossKind {
-  const bossTier = Math.max(1, Math.floor(level / 10));
-  const mod = (bossTier - 1) % 3;
-  if (mod === 0) return 'krasue';
-  if (mod === 1) return 'phitakhon';
-  return 'mirror';
-}
-
-/** Sawtooth difficulty curve: ramp 9 levels, tense Boss every 10th level, brisk breather after */
+/**
+ * Organic, addicting difficulty curve across all regular stages:
+ * - Smooth early onboarding (Lv 1–9) introducing one mechanic at a time
+ * - Logarithmic progression (Lv 10+) with a gentle every-5th-stage flow breather
+ * - Fair, complexity-proportional timer so every board feels exciting and winnable
+ */
 function getLevelConfig(level: number): LevelConfig {
   const safeLevel = Math.max(1, Math.floor(level));
-  const isBoss = safeLevel % 10 === 0;
-  const isBreather = safeLevel > 10 && safeLevel % 10 === 1;
-  const bossTier = isBoss ? Math.floor(safeLevel / 10) : 0;
-  const bossKind = isBoss ? getBossKindForLevel(safeLevel) : undefined;
-  const cycle = Math.floor((safeLevel - 1) / 10);
-  const step = (safeLevel - 1) % 10;
+  const isBreather = safeLevel >= 10 && safeLevel % 5 === 0;
 
   let triplets: number;
   let numTypes: number;
@@ -123,95 +108,109 @@ function getLevelConfig(level: number): LevelConfig {
     numTypes = 4;
     maxLayers = 2;
   } else if (safeLevel === 2) {
-    triplets = 9;
+    triplets = 8;
+    numTypes = 5;
+    maxLayers = 2;
+  } else if (safeLevel === 3) {
+    triplets = 10;
     numTypes = 6;
     maxLayers = 3;
-  } else if (safeLevel === 3) {
+  } else if (safeLevel === 4) {
     triplets = 11;
+    numTypes = 6;
+    maxLayers = 3;
+  } else if (safeLevel === 5) {
+    triplets = 12;
     numTypes = 7;
     maxLayers = 3;
-  } else if (safeLevel === 4) {
+  } else if (safeLevel === 6) {
     triplets = 13;
-    numTypes = 8;
-    maxLayers = 4;
-  } else if (safeLevel === 5) {
+    numTypes = 7;
+    maxLayers = 3;
+  } else if (safeLevel === 7) {
+    triplets = 14;
+    numTypes = 7;
+    maxLayers = 3;
+  } else if (safeLevel === 8) {
     triplets = 15;
     numTypes = 8;
     maxLayers = 4;
-  } else if (isBreather) {
-    triplets = Math.min(14 + cycle * 2, 23);
-    numTypes = Math.min(8 + Math.floor(cycle / 2), 11);
-    maxLayers = Math.min(4 + Math.floor(cycle / 2), 5);
-  } else if (isBoss) {
-    triplets = Math.min(20 + (bossTier - 1) * 3, 30);
-    numTypes = Math.min(9 + (bossTier - 1), ALL_TILE_TYPES.length);
-    maxLayers = Math.min(4 + Math.floor(bossTier / 2), 6);
+  } else if (safeLevel === 9) {
+    triplets = 16;
+    numTypes = 8;
+    maxLayers = 4;
   } else {
-    triplets = Math.min(13 + cycle * 2 + step, 27);
-    numTypes = Math.min(7 + Math.floor((cycle + step) / 2), ALL_TILE_TYPES.length);
-    maxLayers = Math.min(3 + Math.floor((cycle * 2 + step) / 4), 5);
+    const progress = safeLevel - 10;
+    const waveStep = safeLevel % 5; // 1..4 ramps slightly, 0 is a flow breather
+    const rawTriplets = Math.round(15 + Math.log2(progress + 2) * 2.45 + waveStep * 0.45);
+    triplets = Math.min(25, Math.max(14, isBreather ? rawTriplets - 2 : rawTriplets));
+    numTypes = Math.min(
+      ALL_TILE_TYPES.length,
+      8 + Math.floor((safeLevel - 8) / 4)
+    );
+    maxLayers = safeLevel >= 18 ? 5 : 4;
   }
 
   const saiSinCount =
     safeLevel < 6
       ? 0
       : isBreather
-        ? Math.min(3 + cycle, 8)
-        : isBoss
-          ? Math.min(8 + (bossTier - 1) * 2, 14)
-          : Math.min(3 + cycle + Math.floor(step * 0.75), 11);
+        ? Math.min(5, 2 + Math.floor(safeLevel / 10))
+        : Math.min(8, 2 + Math.floor((safeLevel - 6) * 0.42));
 
   const shadowRatio =
     safeLevel < 11
       ? 0
       : isBreather
-        ? 0.28
-        : isBoss
-          ? Math.min(0.5 + (bossTier - 1) * 0.05, 0.72)
-          : Math.min(0.32 + step * 0.03, 0.55);
+        ? 0.18
+        : Number(Math.min(0.42, 0.16 + (safeLevel - 11) * 0.015).toFixed(2));
 
   const cursedCount =
     safeLevel < 4
       ? 0
-      : isBoss
-        ? Math.min(2 + Math.floor(bossTier / 2), 4)
-        : safeLevel >= 12
+      : isBreather
+        ? 1
+        : safeLevel >= 15
           ? 2
           : 1;
 
   const mirageCount =
-    isBoss && bossKind === 'mirror'
-      ? Math.min(4 + bossTier, 7)
-      : safeLevel >= 22 && safeLevel % 3 === 0
-        ? 2
-        : 0;
+    safeLevel < 16
+      ? 0
+      : isBreather
+        ? 1
+        : safeLevel >= 32
+          ? 3
+          : safeLevel >= 22
+            ? 2
+            : 1;
 
-  const krasueRoam = safeLevel >= 8 || (isBoss && bossKind === 'krasue');
+  const krasueRoam = safeLevel >= 9 && !isBreather;
 
-  const bossDrainMultiplier = isBoss
-    ? Math.min(1.78, Number((1.45 + (bossTier - 1) * 0.08).toFixed(2)))
-    : 1.0;
-
-  const matchTimeBonusSec = isBoss
-    ? Math.max(2.0, Number((2.8 - (bossTier - 1) * 0.2).toFixed(1)))
-    : 0;
-
-  // All normal stages have 45s timer; Boss stages have 30s timer
-  const timeLimitSec = isBoss ? 30 : 45;
+  // Organically scaled timer proportional to board size & active hazards (50s – 115s)
+  const timeLimitSec = Math.min(
+    115,
+    Math.max(
+      50,
+      Math.round(
+        34 +
+          triplets * 2.45 +
+          saiSinCount * 1.1 +
+          cursedCount * 2.0 +
+          shadowRatio * 14 +
+          mirageCount * 1.5
+      )
+    )
+  );
 
   const patterns = ['pagoda', 'cross', 'pillars', 'diamond', 'altar', 'crypt'];
-  const patternName = isBoss ? 'boss_shrine' : patterns[(safeLevel - 1) % patterns.length];
+  const patternName = patterns[(safeLevel - 1) % patterns.length];
 
   return {
     level: safeLevel,
     isDaily: false,
     isEndless: false,
-    isBoss,
-    bossKind,
     isBreather,
-    bossTier,
-    bossDrainMultiplier,
-    matchTimeBonusSec,
     triplets,
     numTypes,
     maxLayers,
@@ -314,10 +313,6 @@ function buildLayoutSlots(
           case 'altar':
             include = layer === 0 ? true : dx <= 4.2 && dy <= 4.5;
             weight = 10 - (dx * 0.6 + dy * 0.8);
-            break;
-          case 'boss_shrine':
-            include = dx <= 5.2 - layer * 0.35 && dy <= 6.2 - layer * 0.4;
-            weight = 12 - (dx * 0.5 + dy * 0.5) + (layer > 0 ? 1.5 : 0);
             break;
           default:
             include = true;
@@ -423,7 +418,7 @@ function buildSolvableBoardFromConfig(config: LevelConfig, rand: () => number): 
   const actualTriplets = Math.floor(slots.length / 3);
 
   // Ensure Krasue appears when krasueRoam is active; include Lotus/Yant for Holy Seal excitement
-  let basePalette = shuffleArray(ALL_TILE_TYPES, rand).slice(0, config.numTypes);
+  const basePalette = shuffleArray(ALL_TILE_TYPES, rand).slice(0, config.numTypes);
   if (config.krasueRoam && !basePalette.includes('krasue')) {
     basePalette[0] = 'krasue';
   }
@@ -493,7 +488,7 @@ function buildSolvableBoardFromConfig(config: LevelConfig, rand: () => number): 
     shadow: false,
     revealed: true,
     cursed: false,
-    cursedMs: 13000,
+    cursedMs: CURSED_FUSE_MS,
   }));
 
   // 1. Place Sai Sin Bound Tiles (Lv 6+) with 0% deadlock guarantee
@@ -537,11 +532,11 @@ function buildSolvableBoardFromConfig(config: LevelConfig, rand: () => number): 
     const chosenCursed = shuffleArray(curseCandidates, rand).slice(0, config.cursedCount);
     for (const t of chosenCursed) {
       t.cursed = true;
-      t.cursedMs = 13000;
+      t.cursedMs = CURSED_FUSE_MS;
     }
   }
 
-  // 4. Place Cursed Mirror Mirage Decoy Tiles (Boss Mirror & Lv 22+)
+  // 4. Place Cursed Mirror Mirage Decoy Tiles (Lv 16+ & higher Endless waves)
   if (config.mirageCount > 0) {
     const mirageCandidates = tiles.filter((t) => !t.shadow && !t.cursed);
     const chosenMirage = shuffleArray(mirageCandidates, rand).slice(0, config.mirageCount);
@@ -567,99 +562,71 @@ export function generateSolvableLevel(level: number): GeneratedLevel {
   return buildSolvableBoardFromConfig(config, Math.random);
 }
 
-/** Generate free Practice Boss level (0 hearts, 0 coins, no rewards) */
-export function generatePracticeBossLevel(level: number): GeneratedLevel {
-  const safeBossLevel = Math.max(10, Math.round(level / 10) * 10);
-  const baseConfig = getLevelConfig(safeBossLevel);
-  const config: LevelConfig = {
-    ...baseConfig,
-    isBoss: true,
-    isPractice: true,
-    isDaily: false,
-    isEndless: false,
-  };
-  return buildSolvableBoardFromConfig(config, Math.random);
-}
-
 /** Generate global deterministic Daily Cursed Shrine level seeded by YYYY-MM-DD */
 export function generateDailyShrineLevel(dateKey: string = getTodayDateKey()): GeneratedLevel {
   const rand = createRng(`spirit-tiles-daily-${dateKey}`);
   const dayHash = hashStringSeed(dateKey);
-  const patterns = ['pagoda', 'cross', 'pillars', 'diamond', 'altar', 'boss_shrine'];
+  const patterns = ['pagoda', 'cross', 'pillars', 'diamond', 'altar', 'crypt'];
   const config: LevelConfig = {
     level: 0,
     isDaily: true,
     dailyDateKey: dateKey,
     isEndless: false,
-    isBoss: false,
     isBreather: false,
-    bossTier: 0,
-    bossDrainMultiplier: 1.0,
-    matchTimeBonusSec: 0,
-    triplets: 21,
-    numTypes: 10,
-    maxLayers: 5,
-    saiSinCount: 8,
-    shadowRatio: 0.35,
+    triplets: 19,
+    numTypes: 9,
+    maxLayers: 4,
+    saiSinCount: 6,
+    shadowRatio: 0.3,
     cursedCount: 2,
-    mirageCount: 3,
+    mirageCount: 2,
     krasueRoam: true,
-    timeLimitSec: 45,
+    timeLimitSec: 88,
     patternName: patterns[dayHash % patterns.length],
   };
 
   return buildSolvableBoardFromConfig(config, rand);
 }
 
-// === Endless Survival Mode (0 Hearts Required, 60s Countdown, Gold-Only Farming) ===
-export const ENDLESS_COUNTDOWN_SEC = 60;
-export const ENDLESS_WAVE_BONUS_SEC = 20;
-const ENDLESS_GOLD_INTERVAL_SEC = 3;
-
+// === Relaxing Strategic Endless Mode (0 Hearts Required, No Timer, Match & Wave Gold) ===
 export function getEndlessWaveClearBonus(wave: number): number {
   const safeWave = Math.max(1, Math.floor(wave));
-  return Math.min(20, 4 + safeWave);
+  return Math.min(28, 6 + safeWave * 2);
 }
 
-export function calculateEndlessSurvivalGold(survivedMs: number, waveBonusGold: number): number {
-  const survivedSec = Math.max(0, Math.floor(survivedMs / 1000));
-  const timeGold = Math.floor(survivedSec / ENDLESS_GOLD_INTERVAL_SEC);
-  return Math.max(0, timeGold + Math.max(0, Math.floor(waveBonusGold)));
+export function calculateEndlessStrategicGold(matchesCleared: number, waveBonusGold: number): number {
+  const matchGold = Math.max(0, Math.floor(matchesCleared));
+  return Math.max(0, matchGold + Math.max(0, Math.floor(waveBonusGold)));
 }
 
-/** Generate escalating Endless Mode wave with 60s countdown base */
+/** Generate escalating relaxing Endless Mode wave with no countdown timer or timed curses */
 export function generateEndlessWave(wave: number): GeneratedLevel {
   const safeWave = Math.max(1, Math.floor(wave));
   const patterns = ['pagoda', 'cross', 'pillars', 'diamond', 'altar', 'crypt'];
 
-  const triplets = Math.min(8 + (safeWave - 1) * 2, 18);
+  const triplets = Math.min(8 + (safeWave - 1) * 2, 20);
   const numTypes = Math.min(6 + Math.floor((safeWave - 1) / 2), ALL_TILE_TYPES.length);
   const maxLayers = Math.min(3 + Math.floor((safeWave - 1) / 2), 5);
-  const saiSinCount = safeWave >= 2 ? Math.min(2 + (safeWave - 2) * 2, 8) : 0;
-  const shadowRatio = safeWave >= 3 ? Math.min(0.2 + (safeWave - 3) * 0.06, 0.44) : 0;
-  const cursedCount = safeWave >= 2 ? (safeWave >= 5 ? 2 : 1) : 0;
-  const mirageCount = safeWave >= 4 ? Math.min(2 + Math.floor((safeWave - 4) / 2), 4) : 0;
-  const krasueRoam = safeWave >= 4;
+  const saiSinCount = safeWave >= 2 ? Math.min(2 + (safeWave - 2), 7) : 0;
+  const shadowRatio = safeWave >= 3 ? Number(Math.min(0.16 + (safeWave - 3) * 0.04, 0.38).toFixed(2)) : 0;
+  const mirageCount = safeWave >= 4 ? Math.min(1 + Math.floor((safeWave - 4) / 2), 3) : 0;
+  const krasueRoam = safeWave >= 5;
 
   const config: LevelConfig = {
     level: safeWave,
     isDaily: false,
     isEndless: true,
     endlessWave: safeWave,
-    isBoss: false,
     isBreather: false,
-    bossTier: 0,
-    bossDrainMultiplier: 1.0,
-    matchTimeBonusSec: 0,
     triplets,
     numTypes,
     maxLayers,
     saiSinCount,
     shadowRatio,
-    cursedCount,
+    cursedCount: 0, // Zero countdown pressure in relaxing Endless Mode
     mirageCount,
     krasueRoam,
-    timeLimitSec: ENDLESS_COUNTDOWN_SEC,
+    timeLimitSec: 0, // Timer disabled in Endless Mode
     patternName: patterns[(safeWave - 1) % patterns.length],
   };
 
@@ -689,11 +656,7 @@ export function generatePvpBoard(seed: string): GeneratedLevel {
     level: 1,
     isDaily: false,
     isEndless: false,
-    isBoss: false,
     isBreather: false,
-    bossTier: 0,
-    bossDrainMultiplier: 1.0,
-    matchTimeBonusSec: 2.5,
     triplets: PVP_INITIAL_TRIPLETS,
     numTypes: 8,
     maxLayers: 3,
@@ -1114,17 +1077,9 @@ export function calculateLevelStars(
   return 1;
 }
 
-/** Scaling Spirit Coins entry tribute required to challenge Boss levels (every 10th level) */
-export function getBossEntryCost(level: number): number {
-  if (level <= 0 || level % 10 !== 0) return 0;
-  const tier = Math.floor(level / 10);
-  return Math.min(300, tier * 30);
-}
-
-/** Spirit Coins earned upon clearing a stage (scales upward with stage level) */
+/** Spirit Coins earned upon clearing a stage (scales upward organically with stage level) */
 export function calculateStageCoinReward(
   level: number,
-  isBoss: boolean,
   isDaily: boolean,
   stars: number
 ): number {
@@ -1133,12 +1088,9 @@ export function calculateStageCoinReward(
   if (isDaily) {
     return 25 + safeStars * 5;
   }
-  if (isBoss) {
-    const tier = Math.max(1, Math.floor(safeLevel / 10));
-    return 30 + tier * 12 + safeStars * 5;
-  }
-  const levelBase = Math.min(120, 3 + safeLevel + Math.floor((safeLevel - 1) / 3));
-  return levelBase + safeStars * 2;
+  const levelBase = Math.min(120, 4 + safeLevel + Math.floor((safeLevel - 1) / 3));
+  const milestoneBonus = safeLevel % 5 === 0 ? 6 : 0;
+  return levelBase + milestoneBonus + safeStars * 2;
 }
 
 // === 3 Hearts System ===
@@ -1216,25 +1168,25 @@ export function isUsablePotionItem(itemId: InventoryItemId): boolean {
 
 /**
  * Roll stage-clear loot:
- * - Rewind, Spirit Wind, Third Eye, Pocket share a single 25% drop roll (max 1 drops).
- * - Potion has a 20% drop chance (green border, heals 1 heart).
- * - High Potion has a 5% drop chance (purple border, heals 3 hearts).
- * - Boss stages grant +15% drop chance to every roll in the pool.
+ * - Rewind, Spirit Wind, Third Eye, Pocket share a single 28% drop roll (max 1 drops).
+ * - Potion has a 22% drop chance (green border, heals 1 heart).
+ * - High Potion has a 6% drop chance (purple border, heals 3 hearts).
+ * - Every 5th milestone stage grants +6% bonus drop chance.
  */
-export function rollStageLoot(isBoss: boolean = false): InventoryItemId[] {
+export function rollStageLoot(isMilestone: boolean = false): InventoryItemId[] {
   const dropped: InventoryItemId[] = [];
-  const bossBonus = isBoss ? 0.15 : 0;
+  const milestoneBonus = isMilestone ? 0.06 : 0;
 
-  if (Math.random() < 0.25 + bossBonus) {
+  if (Math.random() < 0.28 + milestoneBonus) {
     const picked = TOOL_DROP_ITEMS[Math.floor(Math.random() * TOOL_DROP_ITEMS.length)];
     dropped.push(picked);
   }
 
-  if (Math.random() < 0.2 + bossBonus) {
+  if (Math.random() < 0.22 + milestoneBonus) {
     dropped.push('potion');
   }
 
-  if (Math.random() < 0.05 + bossBonus) {
+  if (Math.random() < 0.06 + milestoneBonus) {
     dropped.push('highPotion');
   }
 
@@ -1429,32 +1381,32 @@ export function getSpiritMasteryTier(count: number): {
   return { tier: 0, nextTarget: 1, progressRatio: 0 };
 }
 
-// === Roguelike Endless Shrine Blessings ===
+// === Roguelike Endless Shrine Blessings (Timer-Free Strategic Perks) ===
 export type EndlessBlessingId =
-  | 'matchTime'
+  | 'waveRewind'
   | 'comboExtend'
   | 'autoSnap'
   | 'doubleGold'
   | 'mirrorSight'
-  | 'candleHeal';
+  | 'pocketSanctuary';
 
 export const ALL_ENDLESS_BLESSINGS: EndlessBlessingId[] = [
-  'matchTime',
+  'waveRewind',
   'comboExtend',
   'autoSnap',
   'doubleGold',
   'mirrorSight',
-  'candleHeal',
+  'pocketSanctuary',
 ];
 
-/** Pick 3 distinct Endless Shrine Blessings, preferring non-owned perks while keeping repeatable candleHeal/matchTime available */
+/** Pick 3 distinct Endless Shrine Blessings, preferring non-owned perks while keeping repeatable utility perks available */
 export function rollEndlessBlessingChoices(
   activeIds: EndlessBlessingId[],
   count = 3
 ): EndlessBlessingId[] {
   const activeSet = new Set(activeIds);
   const unowned = ALL_ENDLESS_BLESSINGS.filter((b) => !activeSet.has(b));
-  const repeatable: EndlessBlessingId[] = ['candleHeal', 'matchTime', 'comboExtend'];
+  const repeatable: EndlessBlessingId[] = ['pocketSanctuary', 'waveRewind', 'comboExtend'];
 
   const pool = shuffleArray(unowned);
   if (pool.length < count) {

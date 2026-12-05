@@ -13,21 +13,21 @@ interface EndlessBlessingModalProps {
 }
 
 const BLESSING_TILE_ICON: Record<EndlessBlessingId, TileType> = {
-  matchTime: 'incense',
+  waveRewind: 'incense',
   comboExtend: 'lantern',
   autoSnap: 'lotus',
   doubleGold: 'kuman',
   mirrorSight: 'mirror',
-  candleHeal: 'sanphraphum',
+  pocketSanctuary: 'sanphraphum',
 };
 
 const BLESSING_ACCENT: Record<EndlessBlessingId, string> = {
-  matchTime: 'border-orange-400/50 hover:border-orange-300 bg-orange-950/30',
+  waveRewind: 'border-orange-400/50 hover:border-orange-300 bg-orange-950/30',
   comboExtend: 'border-sky-400/50 hover:border-sky-300 bg-sky-950/30',
   autoSnap: 'border-emerald-400/50 hover:border-emerald-300 bg-emerald-950/30',
   doubleGold: 'border-amber-400/50 hover:border-amber-300 bg-amber-950/30',
   mirrorSight: 'border-purple-400/50 hover:border-purple-300 bg-purple-950/30',
-  candleHeal: 'border-rose-400/50 hover:border-rose-300 bg-rose-950/30',
+  pocketSanctuary: 'border-cyan-400/50 hover:border-cyan-300 bg-cyan-950/30',
 };
 
 export const EndlessBlessingModal: React.FC<EndlessBlessingModalProps> = ({
@@ -46,18 +46,18 @@ export const EndlessBlessingModal: React.FC<EndlessBlessingModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090412]/90 px-3 py-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090412]/90 px-3 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-[430px] rounded-2xl border border-amber-500/40 bg-[#100a0e] shadow-[0_24px_70px_rgba(0,0,0,0.95)] overflow-hidden">
+      <div className="w-full max-w-[430px] max-h-[90dvh] flex flex-col rounded-2xl border border-amber-500/40 bg-[#100a0e] shadow-[0_24px_70px_rgba(0,0,0,0.95)] overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-3.5 text-center border-b border-amber-500/20 bg-gradient-to-b from-amber-950/45 to-transparent">
+        <div className="shrink-0 px-4 py-3.5 text-center border-b border-amber-500/20 bg-gradient-to-b from-amber-950/45 to-transparent">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase tracking-widest text-amber-300 mb-1.5">
             <Sparkles className="w-3 h-3" />
             <span>{t.blessingPickHint}</span>
           </div>
-          <h2 className="text-xl font-black text-amber-200 tracking-tight">
+          <h2 className="text-lg sm:text-xl font-black text-amber-200 tracking-tight">
             {t.blessingModalTitle}
           </h2>
           <p className="text-xs text-stone-300 mt-0.5">
@@ -66,7 +66,7 @@ export const EndlessBlessingModal: React.FC<EndlessBlessingModalProps> = ({
         </div>
 
         {/* 3 Blessing Choices */}
-        <div className="p-3.5 space-y-2.5">
+        <div className="p-3 sm:p-3.5 space-y-2.5 overflow-y-auto flex-1 min-h-0">
           {choices.map((id) => {
             const meta = t.blessings[id];
             const ownedCount = activeCounts[id] || 0;
@@ -75,13 +75,13 @@ export const EndlessBlessingModal: React.FC<EndlessBlessingModalProps> = ({
                 key={id}
                 type="button"
                 onClick={() => onSelect(id)}
-                className={`w-full text-left flex items-center gap-3 p-3 rounded-xl border-2 transition-all active:scale-[0.98] cursor-pointer ${BLESSING_ACCENT[id]}`}
+                className={`w-full min-h-[64px] text-left flex items-center gap-3 p-3 rounded-xl border-2 transition-all active:scale-[0.98] cursor-pointer ${BLESSING_ACCENT[id]}`}
               >
-                <div className="w-12 h-12 shrink-0 rounded-xl bg-black/50 border border-white/15 flex items-center justify-center shadow-inner">
-                  <TileIcon type={BLESSING_TILE_ICON[id]} className="w-9 h-9" />
+                <div className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-xl bg-black/50 border border-white/15 flex items-center justify-center shadow-inner">
+                  <TileIcon type={BLESSING_TILE_ICON[id]} className="w-8 h-8 sm:w-9 sm:h-9" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-black text-amber-100 leading-tight">
                       {meta.name}
                     </span>
@@ -101,7 +101,7 @@ export const EndlessBlessingModal: React.FC<EndlessBlessingModalProps> = ({
 
         {/* Active Blessings Footer */}
         {activeBlessings.length > 0 && (
-          <div className="px-4 py-2.5 border-t border-stone-800/80 bg-[#0b070a]">
+          <div className="shrink-0 px-4 py-2.5 border-t border-stone-800/80 bg-[#0b070a]">
             <div className="text-[10px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">
               {t.blessingActiveTitle}
             </div>

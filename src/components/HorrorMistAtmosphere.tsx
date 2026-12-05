@@ -5,7 +5,6 @@ interface HorrorMistAtmosphereProps {
   /** 'menu' shows the enchanted midnight Thai spirit house + soft moonlit glow; 'gameover' adds berry-crimson twilight fog; 'game' uses the quiet framed shrine courtyard for board clarity & zero background GPU churn */
   variant: 'menu' | 'game' | 'gameover';
   isTimerCritical?: boolean;
-  isBossFrozen?: boolean;
   isFeverActive?: boolean;
 }
 
@@ -27,7 +26,7 @@ const FIREFLY_MOTES: FireflyMote[] = [
 ];
 
 export const HorrorMistAtmosphere: React.FC<HorrorMistAtmosphereProps> = React.memo(
-  ({ variant, isTimerCritical = false, isBossFrozen = false, isFeverActive = false }) => {
+  ({ variant, isTimerCritical = false, isFeverActive = false }) => {
     const isMenu = variant === 'menu';
     const isGameOver = variant === 'gameover';
     const backdropSrc = isMenu || isGameOver ? HORROR_MENU_BACKDROP_IMG : HORROR_BOARD_BACKDROP_IMG;
@@ -95,15 +94,6 @@ export const HorrorMistAtmosphere: React.FC<HorrorMistAtmosphereProps> = React.m
             style={{
               background:
                 'radial-gradient(ellipse 72% 72% at 50% 50%, transparent 56%, rgba(244, 63, 94, 0.42) 100%)',
-            }}
-          />
-        )}
-        {isBossFrozen && (
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse 74% 74% at 50% 50%, transparent 60%, rgba(103, 232, 249, 0.28) 100%)',
             }}
           />
         )}

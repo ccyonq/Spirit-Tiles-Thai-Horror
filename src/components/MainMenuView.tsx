@@ -1,9 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BookOpen,
   Coins,
   Download,
-  Ghost,
   Heart,
   Map as MapIcon,
   Music,
@@ -17,16 +16,12 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { audioEngine, triggerHaptic } from '../audio';
-import { AMULET_SPECS, MAX_EQUIPPED_AMULETS, MAX_HEARTS } from '../game';
+import { MAX_EQUIPPED_AMULETS, MAX_HEARTS } from '../game';
 import { i18n, type Lang } from '../i18n';
-import {
-  HeroTileTrio,
-  TILE_ACCENT_COLORS,
-  TileIcon,
-  type TileType,
-} from '../tileArt';
+import { TILE_ACCENT_COLORS, TileIcon, type TileType } from '../tileArt';
 import type { PlayerProgress } from '../firebase';
 import { formatRecoveryCountdown } from './PortraitScreens';
+import chibiLobbyGuardianImg from '../assets/images/chibi_lobby_guardian_1796465544161.jpg';
 
 export interface MainMenuViewProps {
   lang: Lang;
@@ -44,47 +39,62 @@ export interface MainMenuViewProps {
   onInstallApp: () => void;
   onOpenIOSGuide: () => void;
   onOpenHowToPlay: () => void;
+  onOpenProfile: () => void;
   onOpenAmulets: () => void;
   onPressPlay: () => void;
   onOpenChapters: () => void;
-  onOpenBestiary: () => void;
   onOpenInventory: () => void;
   onOpenMarket: () => void;
   onOpenRankings: () => void;
   onOpenSettings: () => void;
 }
 
-/**
- * Shared inline style factory replicating the exact 3D tactile Spirit Tile look
- * (dark nocturnal jewel gradient, glowing jewel rim, chunky 3D bottom lip, and top sheen).
- */
-export function buildSpiritTileButtonStyle(
-  tile: TileType,
-  options?: { muted?: boolean; lipPx?: number; strongGlow?: boolean }
-): React.CSSProperties {
-  const lip = options?.lipPx ?? 4;
-  if (options?.muted) {
-    return {
-      background: 'linear-gradient(180deg, #211633 0%, #110a1d 100%)',
-      borderTop: '1.5px solid rgba(196, 181, 253, 0.22)',
-      borderLeft: '1.5px solid rgba(196, 181, 253, 0.18)',
-      borderRight: '1.5px solid rgba(196, 181, 253, 0.18)',
-      borderBottom: `${lip}px solid #090412`,
-      boxShadow: '0 4px 12px rgba(5, 2, 14, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
-    };
-  }
-  const accent = TILE_ACCENT_COLORS[tile];
-  return {
-    background: `linear-gradient(180deg, ${accent.bgTop} 0%, ${accent.bgBottom} 100%)`,
-    borderTop: `2px solid ${accent.rim}`,
-    borderLeft: `1.5px solid ${accent.rim}`,
-    borderRight: `1.5px solid ${accent.rim}`,
-    borderBottom: `${lip}px solid ${accent.edgeBottom}`,
-    boxShadow: options?.strongGlow
-      ? `0 12px 28px rgba(5, 2, 14, 0.72), 0 0 22px ${accent.glow}, inset 0 1px 0 rgba(255, 255, 255, 0.28)`
-      : `0 6px 14px rgba(5, 2, 14, 0.68), 0 0 10px ${accent.glow}, inset 0 1px 0 rgba(255, 255, 255, 0.22)`,
-  };
-}
+const LOBBY_FIREFLIES: Array<{
+  left: string;
+  top: string;
+  size: number;
+  delay: string;
+  duration: string;
+  driftX: string;
+  color: string;
+}> = [
+  { left: '16%', top: '62%', size: 5, delay: '0s', duration: '5.4s', driftX: '18px', color: '#fde68a' },
+  { left: '28%', top: '44%', size: 4, delay: '1.1s', duration: '6.2s', driftX: '-14px', color: '#6ee7b7' },
+  { left: '42%', top: '68%', size: 6, delay: '0.5s', duration: '5.8s', driftX: '12px', color: '#fef08a' },
+  { left: '66%', top: '38%', size: 4, delay: '2.1s', duration: '5.1s', driftX: '-16px', color: '#fde68a' },
+  { left: '78%', top: '58%', size: 5, delay: '0.8s', duration: '6.4s', driftX: '-12px', color: '#f9a8d4' },
+  { left: '84%', top: '42%', size: 4, delay: '2.8s', duration: '5.6s', driftX: '14px', color: '#6ee7b7' },
+  { left: '54%', top: '74%', size: 5, delay: '1.7s', duration: '6.0s', driftX: '-18px', color: '#fef08a' },
+  { left: '22%', top: '32%', size: 3.5, delay: '3.2s', duration: '5.2s', driftX: '16px', color: '#fde68a' },
+];
+
+const LOBBY_STARS: Array<{ left: string; top: string; size: number; delay: string }> = [
+  { left: '19%', top: '14%', size: 4, delay: '0.2s' },
+  { left: '34%', top: '18%', size: 3, delay: '1.4s' },
+  { left: '68%', top: '15%', size: 4.5, delay: '0.9s' },
+  { left: '81%', top: '21%', size: 3.5, delay: '2.1s' },
+  { left: '74%', top: '28%', size: 3, delay: '1.7s' },
+];
+
+const FLOATING_LOBBY_TILES: Array<{
+  type: TileType;
+  posClass: string;
+  animClass: string;
+  delay: string;
+}> = [
+  {
+    type: 'lotus',
+    posClass: 'right-4 top-[30%]',
+    animClass: 'animate-lobby-tile-b',
+    delay: '0s',
+  },
+  {
+    type: 'lantern',
+    posClass: 'right-6 top-[56%]',
+    animClass: 'animate-lobby-tile-a',
+    delay: '0.9s',
+  },
+];
 
 export const MainMenuView: React.FC<MainMenuViewProps> = ({
   lang,
@@ -102,10 +112,10 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
   onInstallApp,
   onOpenIOSGuide,
   onOpenHowToPlay,
+  onOpenProfile,
   onOpenAmulets,
   onPressPlay,
   onOpenChapters,
-  onOpenBestiary,
   onOpenInventory,
   onOpenMarket,
   onOpenRankings,
@@ -113,7 +123,8 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
 }) => {
   const t = i18n[lang];
   const equippedAmulets = progress.equippedAmulets || [];
-  const playerName = progress.displayName || fallbackDisplayName || '';
+  const playerName = progress.displayName || fallbackDisplayName || 'Hunter';
+  const [chibiTapCount, setChibiTapCount] = useState(0);
 
   const tapAnd = (fn: () => void) => () => {
     audioEngine.unlock();
@@ -122,80 +133,189 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
     fn();
   };
 
-  const dockItems: Array<{
-    id: string;
-    label: string;
-    tile: TileType;
-    iconClass: string;
-    icon: React.ReactNode;
-    onClick: () => void;
-  }> = [
-    {
-      id: 'map',
-      label: t.chapterMap,
-      tile: 'krasue',
-      iconClass: 'text-emerald-200',
-      icon: <MapIcon className="w-[19px] h-[19px]" />,
-      onClick: tapAnd(onOpenChapters),
-    },
-    {
-      id: 'bestiary',
-      label: t.compendium,
-      tile: 'lotus',
-      iconClass: 'text-pink-200',
-      icon: <Ghost className="w-[19px] h-[19px]" />,
-      onClick: tapAnd(onOpenBestiary),
-    },
-    {
-      id: 'inventory',
-      label: t.inventory,
-      tile: 'lantern',
-      iconClass: 'text-cyan-200',
-      icon: <Package className="w-[19px] h-[19px]" />,
-      onClick: tapAnd(onOpenInventory),
-    },
-    {
-      id: 'market',
-      label: t.market,
-      tile: 'sanphraphum',
-      iconClass: 'text-orange-200',
-      icon: <Store className="w-[19px] h-[19px]" />,
-      onClick: tapAnd(onOpenMarket),
-    },
-    {
-      id: 'rankings',
-      label: t.leaderboard,
-      tile: 'kuman',
-      iconClass: 'text-yellow-200',
-      icon: <Trophy className="w-[19px] h-[19px]" />,
-      onClick: tapAnd(onOpenRankings),
-    },
-    {
-      id: 'settings',
-      label: t.settings,
-      tile: 'phitakhon',
-      iconClass: 'text-purple-200',
-      icon: <Settings className="w-[19px] h-[19px]" />,
-      onClick: tapAnd(onOpenSettings),
-    },
-  ];
+  const handleTapChibiStage = () => {
+    audioEngine.unlock();
+    audioEngine.playStarChime((chibiTapCount % 3) + 1);
+    triggerHaptic('tap');
+    setChibiTapCount((c) => c + 1);
+  };
 
   return (
-    <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-[max(0.85rem,env(safe-area-inset-top))] pb-[max(1rem,calc(env(safe-area-inset-bottom)+0.4rem))]">
-      <div className="min-h-full flex flex-col justify-between gap-3 sm:gap-4">
-        {/* === TOP MINI SPIRIT-TILE CONTROLS BAR === */}
-        <header className="flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2">
+    <div
+      className="relative z-10 flex-1 min-h-0 flex flex-col justify-between overflow-hidden select-none"
+      style={{
+        background: 'linear-gradient(180deg, #0b0916 0%, #141028 52%, #080610 100%)',
+      }}
+    >
+      {/* === ANIMATED CHIBI CHARACTER LOBBY STAGE === */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        {/* Living floating chibi shrine guardian key art */}
+        <div
+          key={chibiTapCount}
+          className={`w-full h-full ${chibiTapCount > 0 ? 'animate-chibi-tap' : ''}`}
+        >
+          <img
+            src={chibiLobbyGuardianImg}
+            alt="Animated chibi Thai spirit guardian holding a glowing golden lantern in a moonlit temple courtyard"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center animate-lobby-scene-float"
+          />
+        </div>
+
+        {/* Warm pulsing lantern & moonbeam light halos synced over the chibi centerpiece */}
+        <div
+          aria-hidden="true"
+          className="absolute left-1/2 top-[53%] -translate-x-1/2 -translate-y-1/2 w-[230px] h-[230px] rounded-full animate-lobby-lantern-aura"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(254, 240, 138, 0.34) 0%, rgba(245, 158, 11, 0.14) 45%, transparent 72%)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute left-1/2 top-[20%] -translate-x-1/2 -translate-y-1/2 w-[220px] h-[220px] rounded-full animate-lobby-lantern-aura"
+          style={{
+            animationDelay: '1.4s',
+            background:
+              'radial-gradient(circle, rgba(253, 224, 71, 0.22) 0%, rgba(167, 139, 250, 0.08) 52%, transparent 74%)',
+          }}
+        />
+
+        {/* Twinkling night stars */}
+        {LOBBY_STARS.map((star, idx) => (
+          <span
+            key={idx}
+            aria-hidden="true"
+            className="absolute rounded-full bg-amber-100 animate-lobby-twinkle"
+            style={{
+              left: star.left,
+              top: star.top,
+              width: `${star.size}px`,
+              height: `${star.size}px`,
+              animationDelay: star.delay,
+              boxShadow: '0 0 8px rgba(254, 240, 138, 0.9)',
+            }}
+          />
+        ))}
+
+        {/* Drifting golden spirit fireflies */}
+        {LOBBY_FIREFLIES.map((ff, idx) => (
+          <span
+            key={idx}
+            aria-hidden="true"
+            className="absolute rounded-full animate-lobby-firefly"
+            style={
+              {
+                left: ff.left,
+                top: ff.top,
+                width: `${ff.size}px`,
+                height: `${ff.size}px`,
+                backgroundColor: ff.color,
+                boxShadow: `0 0 10px ${ff.color}`,
+                animationDelay: ff.delay,
+                animationDuration: ff.duration,
+                '--ff-x': ff.driftX,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+
+        {/* Gentle orbiting miniature Spirit Tiles on the right flank tying the chibi hero to the tiles */}
+        {FLOATING_LOBBY_TILES.map((ft) => {
+          const pal = TILE_ACCENT_COLORS[ft.type];
+          return (
+            <div
+              key={ft.type}
+              aria-hidden="true"
+              className={`absolute ${ft.posClass} ${ft.animClass} opacity-88`}
+              style={{ animationDelay: ft.delay }}
+            >
+              <div
+                className="w-10 h-10 rounded-xl p-[3px] border-[1.5px] border-b-[4px]"
+                style={{
+                  borderColor: pal.rim,
+                  borderBottomColor: pal.edgeBottom,
+                  background: `linear-gradient(180deg, ${pal.bgTop} 0%, ${pal.bgBottom} 100%)`,
+                  boxShadow: `0 8px 18px rgba(0,0,0,0.65), 0 0 14px ${pal.glow}`,
+                }}
+              >
+                <TileIcon type={ft.type} className="w-full h-full rounded-[7px]" />
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Measured top & bottom obsidian HUD scrims so center chibi artwork stays vivid & unobstructed */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(8,6,14,0.84) 0%, rgba(8,6,14,0.22) 17%, rgba(8,6,14,0.03) 48%, rgba(8,6,14,0.28) 72%, rgba(7,5,13,0.94) 92%, rgba(7,5,13,0.99) 100%)',
+          }}
+        />
+      </div>
+
+      {/* === TOP LOBBY HUD BAR (PROFILE PLATE + CURRENCY + SYSTEM ICONS) === */}
+      <header className="relative z-20 shrink-0 px-3 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2 flex items-start justify-between gap-2">
+        {/* Top-Left: Framed Avatar & Player Nameplate -> Tap to edit Name & Icon */}
+        <button
+          type="button"
+          onClick={tapAnd(onOpenProfile)}
+          aria-label={t.saveProfile}
+          className="group flex items-center gap-2 pr-3 pl-1 py-1 rounded-xl bg-[#0d0a17]/82 backdrop-blur-md border border-amber-200/35 hover:border-amber-200/70 transition active:scale-[0.98] cursor-pointer min-w-0 max-w-[54%] shadow-[0_6px_18px_rgba(0,0,0,0.58)]"
+        >
+          <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-amber-300/80 bg-[#171128] shrink-0 shadow-[0_0_12px_rgba(251,191,36,0.28)]">
+            <TileIcon type={progress.avatarBadge} className="w-full h-full" />
+            <span className="absolute bottom-0 right-0 px-1 bg-[#0b0814]/92 text-[9px] font-mono font-bold text-amber-200 leading-tight rounded-tl tabular-nums">
+              {progress.highestLevel}
+            </span>
+          </div>
+          <div className="min-w-0 text-left">
+            <div className="text-xs font-bold text-amber-50 truncate leading-tight">
+              {playerName}
+            </div>
+            <div className="mt-0.5 flex items-center gap-1.5 text-[10px] font-mono text-amber-200/90 tabular-nums whitespace-nowrap">
+              <span>{progress.totalStars} ★</span>
+              <span className="text-white/25">·</span>
+              <span className="text-stone-300/80">
+                {t.level} {progress.currentLevel}
+              </span>
+            </div>
+          </div>
+        </button>
+
+        {/* Top-Right: Resource Counters + Clean Minimal Utility Icons */}
+        <div className="flex flex-col items-end gap-1.5 shrink-0">
+          {/* Smoked-Glass Currency & Hearts Strip */}
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#0d0a17]/82 backdrop-blur-md border border-amber-200/25 shadow-[0_4px_14px_rgba(0,0,0,0.5)] text-[11px] font-mono font-bold tabular-nums">
+            <span className="inline-flex items-center gap-1 text-rose-200">
+              <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500 shrink-0" />
+              <span>
+                {hearts}/{MAX_HEARTS}
+              </span>
+              {hearts < MAX_HEARTS && nextHeartInMs > 0 && (
+                <span className="text-[10px] text-rose-200/75">
+                  {formatRecoveryCountdown(nextHeartInMs)}
+                </span>
+              )}
+            </span>
+            <span className="w-px h-3 bg-amber-200/20" />
+            <span className="inline-flex items-center gap-1 text-amber-200">
+              <Coins className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>{progress.spiritCoins}</span>
+            </span>
+          </div>
+
+          {/* Compact System Controls (Lang, Music, SFX, Settings) */}
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={tapAnd(() => onSetLang(lang === 'th' ? 'en' : 'th'))}
-              style={buildSpiritTileButtonStyle('yant', { lipPx: 4 })}
-              className="min-w-[46px] min-h-[44px] px-3 rounded-[14px] text-xs font-extrabold tracking-wide text-amber-100 hover:brightness-115 active:translate-y-[2px] transition cursor-pointer whitespace-nowrap flex items-center justify-center"
               aria-label={t.language}
+              className="min-w-[36px] min-h-[34px] px-2 rounded-lg bg-[#0d0a17]/76 hover:bg-[#1a142b]/90 backdrop-blur-md border border-white/15 hover:border-amber-200/45 text-[10px] font-bold text-amber-100 transition active:scale-95 cursor-pointer"
             >
               {lang === 'th' ? 'ไทย' : 'EN'}
             </button>
-
             <button
               type="button"
               onClick={() => {
@@ -206,19 +326,14 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
               }}
               title={t.music}
               aria-label={t.music}
-              style={buildSpiritTileButtonStyle('phitakhon', {
-                muted: !progress.musicEnabled,
-                lipPx: 4,
-              })}
-              className="min-w-[44px] min-h-[44px] rounded-[14px] flex items-center justify-center hover:brightness-115 active:translate-y-[2px] transition cursor-pointer"
+              className="w-[34px] h-[34px] rounded-lg bg-[#0d0a17]/76 hover:bg-[#1a142b]/90 backdrop-blur-md border border-white/15 hover:border-amber-200/45 flex items-center justify-center transition active:scale-95 cursor-pointer"
             >
               <Music
-                className={`w-4 h-4 ${
-                  progress.musicEnabled ? 'text-purple-200' : 'text-purple-300/35'
+                className={`w-3.5 h-3.5 ${
+                  progress.musicEnabled ? 'text-amber-200' : 'text-stone-500'
                 }`}
               />
             </button>
-
             <button
               type="button"
               onClick={() => {
@@ -228,242 +343,200 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
               }}
               title={t.sfx}
               aria-label={t.sfx}
-              style={buildSpiritTileButtonStyle('kuman', {
-                muted: !progress.sfxEnabled,
-                lipPx: 4,
-              })}
-              className="min-w-[44px] min-h-[44px] rounded-[14px] flex items-center justify-center hover:brightness-115 active:translate-y-[2px] transition cursor-pointer"
+              className="w-[34px] h-[34px] rounded-lg bg-[#0d0a17]/76 hover:bg-[#1a142b]/90 backdrop-blur-md border border-white/15 hover:border-amber-200/45 flex items-center justify-center transition active:scale-95 cursor-pointer"
             >
               {progress.sfxEnabled ? (
-                <Volume2 className="w-4 h-4 text-amber-200" />
+                <Volume2 className="w-3.5 h-3.5 text-amber-200" />
               ) : (
-                <VolumeX className="w-4 h-4 text-purple-300/35" />
+                <VolumeX className="w-3.5 h-3.5 text-stone-500" />
               )}
             </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {!isInstalled && isInstallable && (
-              <button
-                type="button"
-                onClick={tapAnd(onInstallApp)}
-                title={t.installApp}
-                aria-label={t.installApp}
-                style={buildSpiritTileButtonStyle('krasue', { lipPx: 4 })}
-                className="min-w-[44px] min-h-[44px] rounded-[14px] flex items-center justify-center text-emerald-200 hover:brightness-115 active:translate-y-[2px] transition cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-              </button>
-            )}
-            {!isInstalled && !isInstallable && isIOS && (
-              <button
-                type="button"
-                onClick={tapAnd(onOpenIOSGuide)}
-                title={t.installIOS}
-                aria-label={t.installIOS}
-                style={buildSpiritTileButtonStyle('krasue', { lipPx: 4 })}
-                className="min-w-[44px] min-h-[44px] rounded-[14px] flex items-center justify-center text-emerald-200 hover:brightness-115 active:translate-y-[2px] transition cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-              </button>
-            )}
-
             <button
               type="button"
-              onClick={tapAnd(onOpenHowToPlay)}
-              title={t.howToPlay}
-              aria-label={t.howToPlay}
-              style={buildSpiritTileButtonStyle('lantern', { lipPx: 4 })}
-              className="min-w-[44px] min-h-[44px] rounded-[14px] flex items-center justify-center text-cyan-200 hover:brightness-115 active:translate-y-[2px] transition cursor-pointer"
+              onClick={tapAnd(onOpenSettings)}
+              title={t.settings}
+              aria-label={t.settings}
+              className="w-[34px] h-[34px] rounded-lg bg-[#0d0a17]/76 hover:bg-[#1a142b]/90 backdrop-blur-md border border-white/15 hover:border-amber-200/45 flex items-center justify-center text-stone-200 hover:text-amber-100 transition active:scale-95 cursor-pointer"
             >
-              <BookOpen className="w-4 h-4" />
+              <Settings className="w-3.5 h-3.5" />
             </button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* === CENTERPIECE HERO SHRINE & PLAYER SPIRIT ALTAR === */}
-        <div className="my-auto py-2 flex flex-col items-center text-center">
-          <div className="relative mb-3">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-6 rounded-full opacity-75 blur-2xl"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(52,211,153,0.22) 0%, rgba(192,132,252,0.18) 45%, transparent 72%)',
-              }}
-            />
-            <HeroTileTrio className="relative z-10" />
-          </div>
+      {/* === OPEN CENTER HERO STAGE WITH SLIM LEFT SIDE-RAIL & INTERACTIVE CHIBI TAP ZONE === */}
+      <div className="relative z-20 flex-1 min-h-0 flex items-start justify-between px-3 pt-2 pointer-events-none">
+        {/* Left Floating Quick-Feature Column (Market, Guide, Install) */}
+        <div className="pointer-events-auto flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={tapAnd(onOpenMarket)}
+            className="group flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
+          >
+            <div className="w-11 h-11 rounded-xl bg-[#0e0b19]/80 group-hover:bg-[#1c1530]/92 backdrop-blur-md border border-amber-200/30 group-hover:border-amber-200/60 flex items-center justify-center text-amber-100 shadow-[0_6px_16px_rgba(0,0,0,0.55)]">
+              <Store className="w-[18px] h-[18px]" />
+            </div>
+            <span
+              className="text-[10px] font-semibold text-stone-200/95 leading-none whitespace-nowrap"
+              style={{ textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}
+            >
+              {lang === 'th' ? 'ตลาด' : 'Market'}
+            </span>
+          </button>
 
+          <button
+            type="button"
+            onClick={tapAnd(onOpenHowToPlay)}
+            className="group flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
+          >
+            <div className="w-11 h-11 rounded-xl bg-[#0e0b19]/80 group-hover:bg-[#1c1530]/92 backdrop-blur-md border border-amber-200/30 group-hover:border-amber-200/60 flex items-center justify-center text-stone-200 group-hover:text-amber-100 shadow-[0_6px_16px_rgba(0,0,0,0.55)]">
+              <BookOpen className="w-[18px] h-[18px]" />
+            </div>
+            <span
+              className="text-[10px] font-semibold text-stone-200/95 leading-none whitespace-nowrap"
+              style={{ textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}
+            >
+              {lang === 'th' ? 'วิธีเล่น' : 'Guide'}
+            </span>
+          </button>
+
+          {!isInstalled && (isInstallable || isIOS) && (
+            <button
+              type="button"
+              onClick={tapAnd(isInstallable ? onInstallApp : onOpenIOSGuide)}
+              className="group flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
+            >
+              <div className="w-11 h-11 rounded-xl bg-[#0e0b19]/80 group-hover:bg-[#1c1530]/92 backdrop-blur-md border border-emerald-300/40 flex items-center justify-center text-emerald-200 shadow-[0_6px_16px_rgba(0,0,0,0.55)]">
+                <Download className="w-[18px] h-[18px]" />
+              </div>
+              <span
+                className="text-[10px] font-semibold text-emerald-200/95 leading-none whitespace-nowrap"
+                style={{ textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}
+              >
+                {lang === 'th' ? 'ติดตั้ง' : 'Install'}
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* Invisible center tap area so tapping the chibi character triggers a happy chime & bounce */}
+        <button
+          type="button"
+          onClick={handleTapChibiStage}
+          aria-label={t.appTitle}
+          className="pointer-events-auto flex-1 h-full min-h-[180px] cursor-pointer focus:outline-none"
+        />
+      </div>
+
+      {/* === LOWER TITLE LOCKUP + MLBB-STYLE BOTTOM LOBBY BAR & ANGLED GOLD PLAY CTA === */}
+      <div className="relative z-20 shrink-0 flex flex-col">
+        {/* Clean Regal Game Logo Floating Above Lobby Bar */}
+        <div className="pointer-events-none px-4 pb-3 flex flex-col items-start">
           <h1
-            className="font-display text-[36px] sm:text-[40px] font-bold tracking-tight text-amber-50 text-balance leading-none"
+            className="font-display text-[32px] sm:text-[36px] font-bold tracking-tight text-amber-50 leading-none"
             style={{
-              textShadow: '0 4px 18px rgba(8,3,18,0.95), 0 0 28px rgba(251,191,36,0.2)',
+              textShadow:
+                '0 3px 16px rgba(0,0,0,0.95), 0 0 28px rgba(251,191,36,0.28)',
             }}
           >
             {t.appTitle}
           </h1>
-
-          {/* Subtle Temple Diamond Hairline & Subtitle */}
-          <div className="mt-2 flex items-center justify-center gap-2 max-w-[300px]">
-            <span className="h-px w-6 bg-gradient-to-r from-transparent to-amber-300/45" />
-            <p className="text-xs sm:text-[13px] font-medium text-rose-200/85 tracking-wide truncate">
-              {t.appSubtitle}
-            </p>
-            <span className="h-px w-6 bg-gradient-to-l from-transparent to-amber-300/45" />
-          </div>
-
-          {/* Carved Dark-Velvet Shrine Player Info & Hearts Bar */}
-          <div className="mt-4 w-full max-w-[360px] rounded-2xl bg-[#150c25]/82 border border-purple-300/20 border-b-[4px] border-b-[#080312] px-3.5 py-2.5 shadow-[0_10px_24px_rgba(5,2,14,0.58),inset_0_1px_0_rgba(255,255,255,0.1)] flex flex-col items-center gap-1.5">
-            <div className="flex items-center justify-center gap-2 text-xs text-purple-100/95 tabular-nums flex-wrap">
-              <span className="inline-flex items-center gap-1.5 min-w-0">
-                <span className="w-5 h-5 rounded-md overflow-hidden border border-amber-200/45 bg-[#231438] shrink-0 flex items-center justify-center">
-                  <TileIcon type={progress.avatarBadge} className="w-full h-full" />
-                </span>
-                {playerName && (
-                  <span className="font-semibold text-amber-50 truncate max-w-[96px]">
-                    {playerName}
-                  </span>
-                )}
-              </span>
-              <span aria-hidden="true" className="text-purple-300/35">
-                ·
-              </span>
-              <span>
-                {t.bestLevel} {progress.highestLevel}
-              </span>
-              <span aria-hidden="true" className="text-purple-300/35">
-                ·
-              </span>
-              <span className="text-amber-300 font-semibold">{progress.totalStars} ★</span>
-              <span aria-hidden="true" className="text-purple-300/35">
-                ·
-              </span>
-              <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                <Coins className="w-3.5 h-3.5 text-amber-300" />
-                <span>{progress.spiritCoins}</span>
-              </span>
-            </div>
-
-            <div className="h-px w-full bg-gradient-to-r from-transparent via-purple-300/18 to-transparent" />
-
-            <div className="flex items-center justify-center gap-2 text-xs tabular-nums">
-              <div className="flex items-center gap-1">
-                {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
-                  const filled = idx < hearts;
-                  return (
-                    <Heart
-                      key={idx}
-                      className={`w-4 h-4 ${
-                        filled
-                          ? 'text-rose-400 fill-rose-500 drop-shadow-[0_0_6px_rgba(244,63,94,0.5)]'
-                          : 'text-purple-900/95 fill-purple-950/65'
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-              <span className="text-purple-100 font-bold">
-                {hearts}/{MAX_HEARTS}
-              </span>
-              {hearts < MAX_HEARTS && nextHeartInMs > 0 && (
-                <span className="font-mono text-[11px] text-rose-200/90">
-                  · {formatRecoveryCountdown(nextHeartInMs)}
-                </span>
-              )}
-            </div>
-          </div>
+          <p
+            className="mt-1 text-xs font-medium text-amber-200/90 tracking-wide"
+            style={{ textShadow: '0 2px 10px rgba(0,0,0,0.95)' }}
+          >
+            {t.appSubtitle}
+          </p>
         </div>
 
-        {/* === LOWER INTERACTION STACK: AMULET TILE + HERO PLAY TILE + 6-TILE ALTAR DOCK === */}
-        <div className="space-y-2.5 shrink-0">
-          {/* Tactile Sacred-Parchment Equipped Amulets Tile Bar */}
-          <button
-            type="button"
-            onClick={tapAnd(onOpenAmulets)}
-            style={buildSpiritTileButtonStyle('yant', { lipPx: 4 })}
-            className="w-full px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2.5 hover:brightness-110 active:translate-y-[2px] transition cursor-pointer"
-          >
-            <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span className="text-[11px] font-bold text-amber-100">{t.tabAmulets}</span>
-              <span className="text-[10px] font-mono text-amber-200/75 tabular-nums">
-                ({equippedAmulets.length}/{MAX_EQUIPPED_AMULETS})
-              </span>
-            </div>
-
-            <div className="flex-1 min-w-0 flex items-center justify-end gap-1.5 overflow-hidden">
-              {equippedAmulets.length > 0 ? (
-                equippedAmulets.map((aid) => (
-                  <span
-                    key={aid}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#160d07]/75 border border-amber-200/35 text-[10px] font-semibold text-amber-100 min-w-0 overflow-hidden ${
-                      equippedAmulets.length > 1 ? 'max-w-[calc(50%-3px)]' : 'max-w-full'
-                    }`}
-                  >
-                    <TileIcon
-                      type={AMULET_SPECS[aid].iconTile}
-                      className="w-3.5 h-3.5 rounded shrink-0"
-                    />
-                    <span className="truncate">{t.amulets[aid].name}</span>
-                  </span>
-                ))
-              ) : (
-                <span className="text-[10px] text-amber-200/70 truncate">
-                  {t.amuletMenuEmpty}
-                </span>
-              )}
-            </div>
-          </button>
-
-          {/* Dominant Hero PLAY Spirit Tile CTA */}
-          <button
-            type="button"
-            onClick={tapAnd(onPressPlay)}
-            disabled={isCheckingUpdate}
-            style={{
-              background: 'linear-gradient(180deg, #b91c48 0%, #7d0d2e 52%, #4c071d 100%)',
-              borderTop: '2.5px solid #fda4af',
-              borderLeft: '2px solid #fb7185',
-              borderRight: '2px solid #fb7185',
-              borderBottom: '7px solid #2b0410',
-              boxShadow:
-                '0 14px 32px rgba(5, 2, 14, 0.78), 0 0 28px rgba(244, 63, 94, 0.45), inset 0 1px 0 rgba(255, 241, 242, 0.4)',
-            }}
-            className="relative w-full min-h-[64px] rounded-[22px] overflow-hidden disabled:opacity-80 text-amber-50 font-display font-bold text-2xl tracking-wide hover:brightness-110 active:translate-y-[3px] transition cursor-pointer flex items-center justify-center gap-3 whitespace-nowrap"
-          >
-            {/* Subtle Inner Tile Border Highlight matching board tiles */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-[4px] rounded-[16px] border border-rose-200/20"
-            />
-            <span className="relative z-10 w-8 h-8 rounded-xl bg-amber-300/20 border border-amber-200/50 flex items-center justify-center shadow-inner">
-              <Play className="w-4 h-4 text-amber-200 fill-amber-200 ml-0.5 shrink-0" />
-            </span>
-            <span className="relative z-10 drop-shadow-[0_2px_6px_rgba(30,4,14,0.85)]">
-              {isCheckingUpdate ? t.checkingUpdateLabel : t.playBtn}
-            </span>
-          </button>
-
-          {/* 6-Slot Enchanted Altar Shelf Utility Dock (Matches In-Game 7-Slot Tray) */}
-          <nav
-            aria-label="Utility menu"
-            className="grid grid-cols-6 gap-1.5 p-2 rounded-[22px] bg-[#150b24]/95 border-2 border-amber-300/28 border-b-[5px] border-b-[#080312] shadow-[inset_0_2px_12px_rgba(5,2,14,0.85),0_10px_24px_rgba(5,2,14,0.65)]"
-          >
-            {dockItems.map((item) => (
+        {/* Mobile Legends-Style Sleek Bottom Lobby Dock + Raised Diagonal PLAY Button */}
+        <div className="relative bg-[#0b0814]/94 backdrop-blur-md border-t border-amber-200/25 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-end">
+            {/* Left 59%: Clean 4-Item Flat Game HUD Bar (Chapters | Amulets | Bag | Rankings) */}
+            <nav
+              aria-label="Lobby navigation"
+              className="flex-1 min-w-0 grid grid-cols-4 items-center px-1.5 py-1.5"
+            >
               <button
-                key={item.id}
                 type="button"
-                onClick={item.onClick}
-                title={item.label}
-                aria-label={item.label}
-                style={buildSpiritTileButtonStyle(item.tile, { lipPx: 4 })}
-                className={`min-h-[48px] rounded-[13px] flex items-center justify-center hover:brightness-115 active:translate-y-[2px] transition cursor-pointer ${item.iconClass}`}
+                onClick={tapAnd(onOpenChapters)}
+                className="min-h-[52px] flex flex-col items-center justify-center gap-1 text-stone-200 hover:text-amber-200 active:scale-95 transition cursor-pointer"
               >
-                {item.icon}
+                <MapIcon className="w-[19px] h-[19px]" />
+                <span className="text-[10px] font-semibold leading-none whitespace-nowrap">
+                  {t.chapterMap}
+                </span>
               </button>
-            ))}
-          </nav>
+
+              <button
+                type="button"
+                onClick={tapAnd(onOpenAmulets)}
+                className="relative min-h-[52px] flex flex-col items-center justify-center gap-1 text-amber-100 hover:text-amber-200 active:scale-95 transition cursor-pointer border-l border-white/10"
+              >
+                <div className="relative">
+                  <Sparkles className="w-[19px] h-[19px] text-amber-300" />
+                  <span className="absolute -top-1.5 -right-3 px-1 rounded bg-amber-400 text-[#180d03] font-mono text-[8.5px] font-extrabold leading-tight tabular-nums shadow">
+                    {equippedAmulets.length}/{MAX_EQUIPPED_AMULETS}
+                  </span>
+                </div>
+                <span className="text-[10px] font-semibold leading-none whitespace-nowrap">
+                  {t.tabAmulets}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={tapAnd(onOpenInventory)}
+                className="min-h-[52px] flex flex-col items-center justify-center gap-1 text-stone-200 hover:text-amber-200 active:scale-95 transition cursor-pointer border-l border-white/10"
+              >
+                <Package className="w-[19px] h-[19px]" />
+                <span className="text-[10px] font-semibold leading-none whitespace-nowrap">
+                  {lang === 'th' ? 'กระเป๋า' : 'Bag'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={tapAnd(onOpenRankings)}
+                className="min-h-[52px] flex flex-col items-center justify-center gap-1 text-stone-200 hover:text-amber-200 active:scale-95 transition cursor-pointer border-l border-white/10"
+              >
+                <Trophy className="w-[19px] h-[19px]" />
+                <span className="text-[10px] font-semibold leading-none whitespace-nowrap">
+                  {t.leaderboard}
+                </span>
+              </button>
+            </nav>
+
+            {/* Right 41%: Signature Raised Diagonal-Cut Metallic Gold PLAY Button */}
+            <div className="shrink-0 w-[41%] max-w-[176px] -mt-3.5 pr-2.5 pb-1.5">
+              <button
+                type="button"
+                onClick={tapAnd(onPressPlay)}
+                disabled={isCheckingUpdate}
+                style={{
+                  clipPath: 'polygon(14px 0%, 100% 0%, 100% 100%, 0% 100%)',
+                  background:
+                    'linear-gradient(180deg, #fef08a 0%, #f59e0b 46%, #b45309 100%)',
+                  boxShadow:
+                    '0 -2px 24px rgba(245, 158, 11, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.72)',
+                }}
+                className="relative w-full min-h-[62px] pl-4 pr-3 rounded-r-xl flex items-center justify-center gap-2 text-[#1b0f03] font-display font-extrabold text-xl tracking-wider uppercase hover:brightness-110 active:scale-[0.98] disabled:opacity-75 transition cursor-pointer whitespace-nowrap"
+              >
+                {/* Brushed gold inner rim highlight */}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    clipPath: 'polygon(13px 0%, 100% 0%, 100% 100%, 0% 100%)',
+                  }}
+                  className="pointer-events-none absolute inset-[2px] rounded-r-[10px] border border-amber-100/55"
+                />
+                <Play className="relative z-10 w-5 h-5 fill-[#1b0f03] shrink-0" />
+                <span className="relative z-10">
+                  {isCheckingUpdate ? t.checkingUpdateLabel : t.playBtn}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

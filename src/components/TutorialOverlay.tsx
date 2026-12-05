@@ -127,16 +127,16 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090412]/90 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040d]/85 backdrop-blur-sm px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-[440px] max-h-[90dvh] flex flex-col rounded-2xl border border-amber-500/35 bg-[#0e0a0d] shadow-[0_24px_80px_rgba(0,0,0,0.95)] overflow-hidden">
+      <div className="w-full max-w-[440px] max-h-[90dvh] flex flex-col rounded-2xl border border-amber-200/35 bg-[#100c1d] shadow-[0_24px_80px_rgba(0,0,0,0.95)] overflow-hidden">
         {/* Top bar */}
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-amber-500/20 bg-gradient-to-r from-[#1a0f12] via-[#120b0f] to-[#1a0f12]">
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-amber-200/20 bg-[#0b0815]">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-400" />
-            <span className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
+            <Sparkles className="w-4 h-4 text-amber-300" />
+            <span className="text-xs font-bold text-amber-200">
               {t.tutorialStepLabel
                 .replace('{cur}', String(step + 1))
                 .replace('{total}', String(TOTAL_STEPS))}
@@ -145,7 +145,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
           <button
             type="button"
             onClick={handleSkip}
-            className="min-h-[38px] flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold text-stone-300 hover:text-stone-100 hover:bg-stone-800/70 transition cursor-pointer"
+            className="min-h-[36px] flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-stone-300 hover:text-amber-100 hover:bg-[#1a142d] transition cursor-pointer"
           >
             <span>{t.tutorialSkipBtn}</span>
             <X className="w-3.5 h-3.5" />
@@ -428,12 +428,12 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
         </div>
 
         {/* Footer nav */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-amber-500/20 bg-[#120b0f]">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-amber-200/20 bg-[#0b0815]">
           <button
             type="button"
             disabled={step === 0}
             onClick={handleBack}
-            className="min-h-[44px] flex items-center gap-1 px-3.5 py-2.5 rounded-xl text-xs font-bold border border-stone-700 bg-stone-900/80 text-stone-300 hover:bg-stone-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+            className="min-h-[44px] flex items-center gap-1 px-3.5 py-2.5 rounded-xl text-xs font-bold border border-white/15 bg-[#161126] text-stone-200 hover:bg-[#221a3a] disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>{t.tutorialBackBtn}</span>
@@ -442,7 +442,13 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
           <button
             type="button"
             onClick={handleNext}
-            className="min-h-[44px] flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-sm font-black bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 text-stone-950 shadow-[0_6px_22px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+            style={{
+              background:
+                'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
+              boxShadow:
+                '0 6px 20px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
+            }}
+            className="min-h-[44px] flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-sm font-display font-extrabold text-[#1b0f03] hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
           >
             <span>{step === TOTAL_STEPS - 1 ? t.tutorialFinishBtn : t.tutorialNextBtn}</span>
             {step < TOTAL_STEPS - 1 && <ChevronRight className="w-4 h-4" />}

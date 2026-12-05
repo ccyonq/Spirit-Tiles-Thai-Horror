@@ -1,19 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   AlertTriangle,
   BookOpen,
   Calendar,
-  Check,
   ChevronLeft,
   Clock,
   Coins,
   Download,
   Flame,
-  Ghost,
-  Gift,
   Heart,
   Infinity as InfinityIcon,
-  Lock,
   LogIn,
   LogOut,
   Map as MapIcon,
@@ -38,21 +34,17 @@ import {
   MAX_EQUIPPED_AMULETS,
   MAX_HEARTS,
   getAmuletMilestoneProgress,
-  getSpiritMasteryTier,
   isAmuletMilestoneMet,
   isUsablePotionItem,
   type AmuletId,
   type InventoryItemId,
 } from '../game';
-import { getChapterTitle, i18n, type Lang } from '../i18n';
+import { i18n, type Lang } from '../i18n';
 import {
-  ALL_TILE_TYPES,
-  GHOST_BADGES,
   HeroTileTrio,
   ItemIcon,
   StatusEmblem,
   TileIcon,
-  type GhostBadge,
 } from '../tileArt';
 import {
   getItemCountFromProgress,
@@ -62,16 +54,20 @@ import {
 } from '../firebase';
 import { ChapterJourneyMap, type StageAdvanceAnim } from './ChapterJourneyMap';
 import { GameModeSelect } from './GameModeSelect';
-import { buildSpiritTileButtonStyle } from './MainMenuView';
+
+const GOLD_CTA_STYLE: React.CSSProperties = {
+  background: 'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
+  boxShadow: '0 8px 22px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
+};
 
 function getItemCardBorderClass(itemId: InventoryItemId): string {
   if (itemId === 'potion') {
-    return 'border-2 border-emerald-300/75 border-b-[4px] border-b-[#062b22] bg-[#112622]/90 shadow-[0_8px_20px_rgba(16,185,129,0.2)]';
+    return 'border border-emerald-400/45 bg-[#0f1d1d]/92 shadow-[0_8px_20px_rgba(0,0,0,0.45)]';
   }
   if (itemId === 'highPotion') {
-    return 'border-2 border-fuchsia-300/80 border-b-[4px] border-b-[#230b33] bg-[#241236]/90 shadow-[0_8px_22px_rgba(217,70,239,0.24)]';
+    return 'border border-fuchsia-400/45 bg-[#1b1129]/92 shadow-[0_8px_20px_rgba(0,0,0,0.45)]';
   }
-  return 'border border-purple-300/20 border-b-[4px] border-b-[#0a0514] bg-[#1c122e]/92 shadow-[0_8px_18px_rgba(6,3,15,0.5)]';
+  return 'border border-amber-200/20 bg-[#120e20]/92 shadow-[0_6px_16px_rgba(0,0,0,0.45)]';
 }
 
 function formatSeconds(totalSec: number): string {
@@ -111,14 +107,13 @@ const PortraitTopBar: React.FC<PortraitTopBarProps> = ({
   icon,
   rightSlot,
 }) => (
-  <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/92 flex items-center justify-between gap-2">
+  <header className="shrink-0 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-amber-200/22 bg-[#0c0916]/94 backdrop-blur-md flex items-center justify-between gap-2">
     <div className="min-w-[44px] flex items-center justify-start">
       {onBack && (
         <button
           type="button"
           onClick={onBack}
-          style={buildSpiritTileButtonStyle('phitakhon', { lipPx: 4 })}
-          className="min-w-[44px] min-h-[44px] -ml-1 rounded-[14px] flex items-center justify-center text-purple-100 hover:brightness-115 active:translate-y-[2px] transition cursor-pointer shrink-0"
+          className="min-w-[40px] min-h-[40px] -ml-0.5 rounded-xl bg-[#130f22]/90 hover:bg-[#1e1735] border border-amber-200/25 hover:border-amber-200/55 flex items-center justify-center text-stone-100 hover:text-amber-100 transition active:scale-95 cursor-pointer shrink-0"
           aria-label={backLabel}
         >
           <ChevronLeft className="w-5 h-5" />
@@ -242,8 +237,8 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         )}
 
         <div className="w-full mb-3 grid grid-cols-2 gap-2.5 text-left">
-          <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
-            <div className="text-[11px] text-purple-200/70 flex items-center gap-1">
+          <div className="py-3 px-3.5 rounded-xl bg-[#120e20]/92 border border-amber-200/20">
+            <div className="text-[11px] text-stone-300/75 flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-emerald-300" />
               <span>{isDaily ? t.dailyClearTimeStat : t.timeRemainingStat}</span>
             </div>
@@ -251,8 +246,8 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
               {isDaily ? formatDurationMs(clearTimeMs) : formatSeconds(timeRemainingSec)}
             </div>
           </div>
-          <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
-            <div className="text-[11px] text-purple-200/70 flex items-center gap-1">
+          <div className="py-3 px-3.5 rounded-xl bg-[#120e20]/92 border border-amber-200/20">
+            <div className="text-[11px] text-stone-300/75 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5 text-amber-300" />
               <span>{t.maxComboStat}</span>
             </div>
@@ -263,9 +258,9 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
 
         {/* Spirit Coins + Stage-End Dropped Loot */}
-        <div className="w-full py-3.5 px-4 rounded-2xl bg-[#1c122e]/92 border border-amber-300/30 border-b-[4px] border-b-[#0a0514] space-y-3 text-sm text-left">
+        <div className="w-full py-3.5 px-4 rounded-xl bg-[#120e20]/92 border border-amber-200/25 space-y-3 text-sm text-left">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-purple-200/75 shrink-0">{t.spiritCoinsLabel}</span>
+            <span className="text-stone-300/80 shrink-0">{t.spiritCoinsLabel}</span>
             <span className="font-mono font-bold text-amber-300 flex items-center gap-1 tabular-nums">
               <Coins className="w-4 h-4 text-amber-300" />+{coinsEarned}
             </span>
@@ -322,23 +317,31 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-4 sm:px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/18 bg-[#120a20]/95 space-y-2.5">
+      <footer className="shrink-0 px-4 sm:px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-amber-200/18 bg-[#0c0916]/95 space-y-2.5">
         {isDaily ? (
           <button
             type="button"
             onClick={onOpenDailyRankings}
-            style={buildSpiritTileButtonStyle('phitakhon', { lipPx: 5, strongGlow: true })}
-            className="w-full min-h-[52px] rounded-2xl text-purple-50 font-bold text-base hover:brightness-115 active:translate-y-[2px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+            style={{
+              background: 'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
+              boxShadow:
+                '0 8px 22px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
+            }}
+            className="w-full min-h-[50px] rounded-xl text-[#1b0f03] font-display font-extrabold text-base tracking-wide hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
           >
-            <Trophy className="w-4 h-4 text-amber-200" />
+            <Trophy className="w-4 h-4" />
             <span>{t.lbTabDaily}</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={onNextLevel}
-            style={buildSpiritTileButtonStyle('kuman', { lipPx: 5, strongGlow: true })}
-            className="w-full min-h-[52px] rounded-2xl text-amber-100 font-bold text-base hover:brightness-115 active:translate-y-[2px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+            style={{
+              background: 'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
+              boxShadow:
+                '0 8px 22px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
+            }}
+            className="w-full min-h-[50px] rounded-xl text-[#1b0f03] font-display font-extrabold text-base tracking-wide hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
           >
             <span>
               {t.nextLevel} ({t.level} {level + 1})
@@ -349,11 +352,11 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
           <button
             type="button"
             onClick={onReplayLevel}
-            style={buildSpiritTileButtonStyle(!isDaily && stars < 3 ? 'yant' : 'lantern', {
-              muted: isDaily || stars >= 3,
-              lipPx: 4,
-            })}
-            className="min-h-[46px] px-3 rounded-[14px] font-semibold text-sm text-amber-100 hover:brightness-115 active:translate-y-[2px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5"
+            className={`min-h-[44px] px-3 rounded-xl border font-semibold text-sm transition active:scale-[0.98] cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
+              !isDaily && stars < 3
+                ? 'bg-[#1c152b] hover:bg-[#271e3b] border-amber-300/45 text-amber-100'
+                : 'bg-[#130f20] hover:bg-[#1e1830] border-white/15 text-stone-200'
+            }`}
           >
             <RefreshCw className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">{t.replayStage}</span>
@@ -361,8 +364,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
           <button
             type="button"
             onClick={onMenu}
-            style={buildSpiritTileButtonStyle('phitakhon', { muted: true, lipPx: 4 })}
-            className="min-h-[46px] px-3 rounded-[14px] text-purple-100 font-semibold text-sm hover:brightness-115 active:translate-y-[2px] transition cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] px-3 rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-sm transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
           >
             {t.menu}
           </button>
@@ -586,13 +588,14 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
         </div>
       </main>
 
-      <footer className="relative z-10 shrink-0 px-4 sm:px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-rose-300/15 bg-[#120a20]/95 space-y-2">
+      <footer className="relative z-10 shrink-0 px-4 sm:px-5 pt-2.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-amber-200/18 bg-[#0c0916]/95 space-y-2">
         {!hasHeartsForRetry ? (
           <>
             <button
               type="button"
               onClick={onStartEndless}
-              className="w-full min-h-[48px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(251,191,36,0.32)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap"
+              style={GOLD_CTA_STYLE}
+              className="w-full min-h-[48px] rounded-xl text-[#1b0f03] font-display font-extrabold text-sm tracking-wide flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
             >
               <InfinityIcon className="w-4 h-4 shrink-0" />
               <span>{t.playEndlessBtn}</span>
@@ -607,7 +610,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => onUsePotion('potion')}
-                    className="w-full min-h-[44px] px-2 rounded-2xl bg-[#112c26]/90 hover:bg-[#163a32] border-2 border-emerald-300/80 border-b-[4px] border-b-[#06221b] text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+                    className="w-full min-h-[44px] px-2 rounded-xl bg-[#0f2321]/92 hover:bg-[#14302d] border border-emerald-400/50 text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                   >
                     <ItemIcon itemId="potion" className="w-5 h-5 rounded-md shrink-0" />
                     <span className="truncate">
@@ -619,7 +622,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => onUsePotion('highPotion')}
-                    className="w-full min-h-[44px] px-2 rounded-2xl bg-[#2a1440]/90 hover:bg-[#381b54] border-2 border-fuchsia-300/85 border-b-[4px] border-b-[#19082b] text-fuchsia-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+                    className="w-full min-h-[44px] px-2 rounded-xl bg-[#201233]/92 hover:bg-[#2b1845] border border-fuchsia-400/50 text-fuchsia-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
                   >
                     <ItemIcon itemId="highPotion" className="w-5 h-5 rounded-md shrink-0" />
                     <span className="truncate">
@@ -633,7 +636,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenInventory}
-                className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <Package className="w-4 h-4 text-emerald-300" />
                 <span>{t.inventory}</span>
@@ -641,7 +644,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMarket}
-                className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <Store className="w-4 h-4 text-amber-300" />
                 <span>{t.market}</span>
@@ -652,7 +655,11 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-rose-500 via-rose-600 to-rose-700 hover:brightness-110 border border-rose-300/55 border-b-[4px] border-b-rose-950 text-amber-50 font-display font-bold text-base tracking-wide shadow-[0_10px_28px_rgba(244,63,94,0.45)] flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+            style={{
+              background: 'linear-gradient(180deg, #fb7185 0%, #e11d48 52%, #9f1239 100%)',
+              boxShadow: '0 8px 24px rgba(225, 29, 72, 0.42), inset 0 1px 0 rgba(255, 228, 230, 0.45)',
+            }}
+            className="w-full min-h-[50px] rounded-xl text-amber-50 font-display font-extrabold text-base tracking-wide flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className="w-4 h-4 text-amber-200" />
             <span>{t.retry}</span>
@@ -662,7 +669,7 @@ export const GameOverView: React.FC<GameOverScreenProps> = ({
         <button
           type="button"
           onClick={onMenu}
-          className="w-full min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-sm transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+          className="w-full min-h-[44px] rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-sm transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
         >
           {t.menu}
         </button>
@@ -714,7 +721,7 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
           <button
             type="button"
             onClick={onRefresh}
-            className="min-w-[44px] min-h-[44px] rounded-2xl bg-[#24163b]/80 hover:bg-[#311f4f] border border-purple-300/20 flex items-center justify-center text-purple-100 hover:text-amber-50 transition cursor-pointer"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-[#130f22]/90 hover:bg-[#1e1735] border border-amber-200/25 flex items-center justify-center text-stone-200 hover:text-amber-100 transition cursor-pointer"
             aria-label="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -723,15 +730,15 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
       />
 
       {/* Mode Switcher Tabs */}
-      <div className="shrink-0 px-4 pt-3 pb-2 space-y-2 bg-[#120a20]/85">
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#190f2b] border border-purple-300/20">
+      <div className="shrink-0 px-4 pt-3 pb-2 space-y-2 bg-[#0c0916]/90 border-b border-amber-200/15">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#130f22] border border-amber-200/20">
           <button
             type="button"
             onClick={() => onChangeTab('allTime')}
-            className={`min-h-[40px] rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap px-2 ${
+            className={`min-h-[38px] rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap px-2 ${
               activeTab === 'allTime'
-                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05] shadow-sm'
-                : 'text-purple-200/70 hover:text-amber-50'
+                ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-500 text-[#1b0f03] shadow-sm'
+                : 'text-stone-300/75 hover:text-amber-50'
             }`}
           >
             {t.lbTabAllTime}
@@ -739,10 +746,10 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
           <button
             type="button"
             onClick={() => onChangeTab('daily')}
-            className={`min-h-[40px] rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap px-2 ${
+            className={`min-h-[38px] rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap px-2 ${
               activeTab === 'daily'
-                ? 'bg-gradient-to-b from-fuchsia-400 to-purple-600 text-amber-50 shadow-sm'
-                : 'text-purple-200/70 hover:text-amber-50'
+                ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-500 text-[#1b0f03] shadow-sm'
+                : 'text-stone-300/75 hover:text-amber-50'
             }`}
           >
             {t.lbTabDaily}
@@ -750,7 +757,7 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
         </div>
 
         {activeTab === 'daily' && (
-          <div className="text-center text-[11px] font-medium text-fuchsia-200/90 tabular-nums">
+          <div className="text-center text-[11px] font-medium text-amber-200/85 tabular-nums">
             {t.dailyBannerLabel} · {dailyDateKey}
           </div>
         )}
@@ -893,257 +900,147 @@ export const LeaderboardView: React.FC<LeaderboardScreenProps> = ({
   );
 };
 
-/* === SPIRIT COMPENDIUM (BESTIARY) PORTRAIT SCREEN === */
-interface CompendiumScreenProps {
+/* === THAI AMULETS PORTRAIT SCREEN === */
+interface AmuletsScreenProps {
   lang: Lang;
   progress: PlayerProgress;
-  initialTab?: 'bestiary' | 'amulets';
   onToggleEquipAmulet?: (id: AmuletId) => void;
   onUnlockAmuletWithCoins?: (id: AmuletId) => void;
   onBack: () => void;
 }
 
-export const CompendiumView: React.FC<CompendiumScreenProps> = ({
+export const AmuletsView: React.FC<AmuletsScreenProps> = ({
   lang,
   progress,
-  initialTab = 'bestiary',
   onToggleEquipAmulet,
   onUnlockAmuletWithCoins,
   onBack,
 }) => {
   const t = i18n[lang];
-  const [activeTab, setActiveTab] = useState<'bestiary' | 'amulets'>(initialTab);
-  const unlockedCount = ALL_TILE_TYPES.filter(
-    (type) => (progress.banishedCounts[type] ?? 0) > 0
-  ).length;
   const equippedSet = new Set(progress.equippedAmulets || []);
   const unlockedAmuletSet = new Set(progress.unlockedAmulets || []);
 
   return (
-    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
+    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in bg-[#0b0814]/94">
       <PortraitTopBar
-        title={t.compendium}
+        title={t.tabAmulets}
         backLabel={t.close}
         onBack={onBack}
-        icon={<Ghost className="w-4 h-4 text-rose-300 shrink-0" />}
+        icon={<Shield className="w-4 h-4 text-amber-300 shrink-0" />}
         rightSlot={
-          activeTab === 'amulets' ? (
-            <span className="font-mono text-xs font-bold text-amber-200 flex items-center gap-1 tabular-nums">
-              <Coins className="w-3.5 h-3.5 text-amber-300" />
-              {progress.spiritCoins}
-            </span>
-          ) : (
-            <span className="font-mono text-xs font-bold text-amber-200 tabular-nums">
-              {unlockedCount}/{ALL_TILE_TYPES.length}
-            </span>
-          )
+          <span className="font-mono text-xs font-bold text-amber-200 flex items-center gap-1 tabular-nums">
+            <Coins className="w-3.5 h-3.5 text-amber-300" />
+            {progress.spiritCoins}
+          </span>
         }
       />
 
-      {/* 2-Tab Switcher: Bestiary & Thai Amulets */}
-      <div className="shrink-0 px-4 pt-3 pb-2 bg-[#120a20]/85 border-b border-purple-300/15">
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#0c0617] border border-purple-300/20">
-          <button
-            type="button"
-            onClick={() => setActiveTab('bestiary')}
-            className={`min-h-[38px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              activeTab === 'bestiary'
-                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05]'
-                : 'text-purple-200/75 hover:text-amber-100'
-            }`}
-          >
-            <Ghost className="w-3.5 h-3.5" />
-            <span>{t.tabBestiary}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('amulets')}
-            className={`min-h-[38px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              activeTab === 'amulets'
-                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05]'
-                : 'text-purple-200/75 hover:text-amber-100'
-            }`}
-          >
-            <Shield className="w-3.5 h-3.5" />
-            <span>
-              {t.tabAmulets} ({progress.equippedAmulets?.length ?? 0}/{MAX_EQUIPPED_AMULETS})
-            </span>
-          </button>
-        </div>
-      </div>
-
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
-        {activeTab === 'bestiary' ? (
-          <>
-            <p className="text-xs text-purple-200/75 leading-relaxed px-0.5">{t.compendiumSub}</p>
+        <div className="flex items-center justify-between gap-2 px-1">
+          <span className="text-xs font-bold text-amber-200 tabular-nums">
+            {t.amuletEquippedSlots.replace(
+              '{count}',
+              String(progress.equippedAmulets?.length ?? 0)
+            )}
+          </span>
+          <span className="text-[11px] text-stone-300/75 truncate">
+            {t.amuletMenuEmpty}
+          </span>
+        </div>
 
-            <div className="space-y-2.5">
-              {ALL_TILE_TYPES.map((type) => {
-                const count = progress.banishedCounts[type] ?? 0;
-                const unlocked = count > 0;
-                const entry = t.spiritLore[type];
-                const mastery = getSpiritMasteryTier(count);
-                return (
-                  <div
-                    key={type}
-                    style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 118px' }}
-                    className={`p-3.5 rounded-2xl border border-b-[4px] border-b-[#0a0514] flex items-start gap-3.5 ${
-                      unlocked
-                        ? 'bg-[#1c122e]/92 border-amber-300/30 shadow-[0_8px_18px_rgba(6,3,15,0.5)]'
-                        : 'bg-[#140c24]/80 border-purple-300/12'
-                    }`}
-                  >
-                    <div
-                      className={`w-14 h-14 rounded-2xl bg-[#110a1f] border border-purple-300/25 p-[2px] overflow-hidden shrink-0 flex items-center justify-center ${
-                        unlocked ? '' : 'brightness-0 opacity-35'
-                      }`}
-                    >
-                      <TileIcon type={type} className="w-full h-full rounded-[12px]" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-amber-50 truncate">
-                          {unlocked ? entry.title : '???'}
+        <div className="space-y-2.5">
+          {ALL_AMULET_IDS.map((id) => {
+            const spec = AMULET_SPECS[id];
+            const meta = t.amulets[id];
+            const milestone = getAmuletMilestoneProgress(id, progress.banishedCounts);
+            const milestoneMet = isAmuletMilestoneMet(id, progress.banishedCounts);
+            const isUnlocked = unlockedAmuletSet.has(id) || milestoneMet;
+            const isEquipped = equippedSet.has(id);
+            const canBuy = !isUnlocked && progress.spiritCoins >= spec.coinCost;
+            const pct = Math.min(100, Math.round((milestone.current / milestone.target) * 100));
+
+            return (
+              <div
+                key={id}
+                className={`p-3.5 rounded-xl border space-y-2.5 transition ${
+                  isEquipped
+                    ? 'bg-[#1b1429]/95 border-amber-300/65 shadow-[0_0_20px_rgba(251,191,36,0.16)]'
+                    : isUnlocked
+                      ? 'bg-[#120e20]/92 border-emerald-400/35'
+                      : 'bg-[#0f0c1b]/90 border-amber-200/18'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-[#0a0714] border border-amber-300/35 p-1 shrink-0 flex items-center justify-center">
+                    <TileIcon type={spec.iconTile} className="w-full h-full rounded-[8px]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-amber-50 truncate">
+                        {meta.name}
+                      </span>
+                      {isEquipped && (
+                        <span className="text-[11px] font-bold text-amber-300 whitespace-nowrap">
+                          {t.amuletEquippedTag}
                         </span>
-                        <span className="text-[11px] font-mono font-semibold text-amber-300 tabular-nums whitespace-nowrap">
-                          {t.banishedCountLabel}: {count}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 mt-0.5">
-                        <span className="text-[11px] font-medium text-emerald-300/90 truncate">
-                          {unlocked ? entry.danger : t.lockedLevel}
-                        </span>
-                        {mastery.tier > 0 && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-200 whitespace-nowrap">
-                            {mastery.tier === 3
-                              ? t.masteryMaxTag
-                              : t.masteryTierLabel.replace('{tier}', String(mastery.tier))}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-purple-100/75 mt-1.5 leading-relaxed">
-                        {unlocked ? entry.lore : t.compendiumLocked}
-                      </p>
-                      {unlocked && (
-                        <div className="mt-2 h-1.5 rounded-full bg-stone-900/90 overflow-hidden border border-purple-300/15">
-                          <div
-                            className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all"
-                            style={{ width: `${Math.round(mastery.progressRatio * 100)}%` }}
-                          />
-                        </div>
                       )}
                     </div>
+                    <p className="text-xs text-stone-200/80 mt-0.5 leading-snug">{meta.desc}</p>
                   </div>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-bold text-amber-200">
-                {t.amuletEquippedSlots.replace(
-                  '{count}',
-                  String(progress.equippedAmulets?.length ?? 0)
-                )}
-              </span>
-              <span className="text-[11px] text-purple-200/70">{t.amuletMenuEmpty}</span>
-            </div>
+                </div>
 
-            <div className="space-y-2.5">
-              {ALL_AMULET_IDS.map((id) => {
-                const spec = AMULET_SPECS[id];
-                const meta = t.amulets[id];
-                const milestone = getAmuletMilestoneProgress(id, progress.banishedCounts);
-                const milestoneMet = isAmuletMilestoneMet(id, progress.banishedCounts);
-                const isUnlocked = unlockedAmuletSet.has(id) || milestoneMet;
-                const isEquipped = equippedSet.has(id);
-                const canBuy = !isUnlocked && progress.spiritCoins >= spec.coinCost;
-                const pct = Math.min(100, Math.round((milestone.current / milestone.target) * 100));
-
-                return (
-                  <div
-                    key={id}
-                    className={`p-3.5 rounded-2xl border border-b-[4px] border-b-[#0a0514] space-y-2.5 ${
-                      isEquipped
-                        ? 'bg-[#251833]/95 border-amber-300/70 shadow-[0_0_20px_rgba(251,191,36,0.18)]'
-                        : isUnlocked
-                          ? 'bg-[#1c122e]/92 border-emerald-400/35'
-                          : 'bg-[#150d25]/88 border-purple-300/20'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-[#110a1f] border border-amber-300/35 p-1 shrink-0 flex items-center justify-center">
-                        <TileIcon type={spec.iconTile} className="w-full h-full rounded-[10px]" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-amber-50 truncate">
-                            {meta.name}
-                          </span>
-                          {isEquipped && (
-                            <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/50 text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
-                              {t.amuletEquippedTag}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-purple-100/80 mt-0.5 leading-snug">{meta.desc}</p>
-                      </div>
+                {!isUnlocked ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] text-stone-300/75">
+                      <span>{meta.milestoneHint}</span>
+                      <span className="font-mono font-bold text-amber-300 tabular-nums">
+                        {t.amuletMilestoneLabel
+                          .replace('{cur}', String(Math.min(milestone.current, milestone.target)))
+                          .replace('{target}', String(milestone.target))}
+                      </span>
                     </div>
-
-                    {!isUnlocked ? (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-[11px] text-purple-200/75">
-                          <span>{meta.milestoneHint}</span>
-                          <span className="font-mono font-bold text-amber-300 tabular-nums">
-                            {t.amuletMilestoneLabel
-                              .replace('{cur}', String(Math.min(milestone.current, milestone.target)))
-                              .replace('{target}', String(milestone.target))}
-                          </span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-stone-900 overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-amber-500 to-amber-300"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        {onUnlockAmuletWithCoins && (
-                          <button
-                            type="button"
-                            disabled={!canBuy}
-                            onClick={() => onUnlockAmuletWithCoins(id)}
-                            className={`w-full min-h-[38px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
-                              canBuy
-                                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05] cursor-pointer active:translate-y-[1px]'
-                                : 'bg-[#120a20] text-purple-300/40 border border-purple-300/15 cursor-not-allowed'
-                            }`}
-                          >
-                            <Coins className="w-3.5 h-3.5" />
-                            <span>{t.amuletBuyBtn.replace('{cost}', String(spec.coinCost))}</span>
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      onToggleEquipAmulet && (
-                        <button
-                          type="button"
-                          onClick={() => onToggleEquipAmulet(id)}
-                          className={`w-full min-h-[38px] rounded-xl text-xs font-bold transition cursor-pointer active:translate-y-[1px] ${
-                            isEquipped
-                              ? 'bg-[#2a173d] hover:bg-[#381f52] border border-amber-300/45 text-amber-200'
-                              : 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#05241b] shadow-sm hover:brightness-105'
-                          }`}
-                        >
-                          {isEquipped ? t.amuletUnequipBtn : t.amuletEquipBtn}
-                        </button>
-                      )
+                    <div className="h-1.5 rounded-full bg-stone-900 overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-amber-500 to-amber-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    {onUnlockAmuletWithCoins && (
+                      <button
+                        type="button"
+                        disabled={!canBuy}
+                        onClick={() => onUnlockAmuletWithCoins(id)}
+                        style={canBuy ? GOLD_CTA_STYLE : undefined}
+                        className={`w-full min-h-[40px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                          canBuy
+                            ? 'text-[#1b0f03] cursor-pointer hover:brightness-110 active:scale-[0.98]'
+                            : 'bg-[#0c0916] text-stone-500 border border-white/10 cursor-not-allowed'
+                        }`}
+                      >
+                        <Coins className="w-3.5 h-3.5" />
+                        <span>{t.amuletBuyBtn.replace('{cost}', String(spec.coinCost))}</span>
+                      </button>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          </>
-        )}
+                ) : (
+                  onToggleEquipAmulet && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleEquipAmulet(id)}
+                      className={`w-full min-h-[40px] rounded-xl text-xs font-bold transition cursor-pointer active:scale-[0.98] ${
+                        isEquipped
+                          ? 'bg-[#1c152e] hover:bg-[#271e40] border border-amber-300/45 text-amber-200'
+                          : 'bg-gradient-to-b from-emerald-300 to-emerald-500 text-[#05241b] shadow-sm hover:brightness-105'
+                      }`}
+                    >
+                      {isEquipped ? t.amuletUnequipBtn : t.amuletEquipBtn}
+                    </button>
+                  )
+                )}
+              </div>
+            );
+          })}
+        </div>
       </main>
     </div>
   );
@@ -1272,7 +1169,7 @@ export const ModeSelectView: React.FC<ModeSelectScreenProps> = ({
   );
 };
 
-/* === SETTINGS PORTRAIT SCREEN === */
+/* === SETTINGS PORTRAIT SCREEN (Audio, Language, Account — Profile edited from Top-Left Lobby Plate) === */
 interface SettingsScreenProps {
   lang: Lang;
   progress: PlayerProgress;
@@ -1284,7 +1181,6 @@ interface SettingsScreenProps {
   onToggleMusic: () => void;
   onToggleSfx: () => void;
   onSetLang: (lang: Lang) => void;
-  onSaveProfile: (displayName: string, badge: GhostBadge) => Promise<void>;
   onSignOut: () => void;
   onInstallApp: () => void;
   onOpenIOSGuide: () => void;
@@ -1303,7 +1199,6 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
   onToggleMusic,
   onToggleSfx,
   onSetLang,
-  onSaveProfile,
   onSignOut,
   onInstallApp,
   onOpenIOSGuide,
@@ -1311,55 +1206,19 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
   onBack,
 }) => {
   const t = i18n[lang];
-  const [nameInput, setNameInput] = useState(progress.displayName);
-  const [badgeInput, setBadgeInput] = useState<GhostBadge>(progress.avatarBadge);
-  const [isSaving, setIsSaving] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
-  const savedNoticeTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    setNameInput(progress.displayName);
-    setBadgeInput(progress.avatarBadge);
-  }, [progress.avatarBadge, progress.displayName]);
-
-  useEffect(() => {
-    return () => {
-      if (savedNoticeTimerRef.current !== null) {
-        window.clearTimeout(savedNoticeTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleSave = async () => {
-    if (isSaving) return;
-    setIsSaving(true);
-    try {
-      await onSaveProfile(nameInput, badgeInput);
-      setSavedNotice(true);
-      if (savedNoticeTimerRef.current !== null) {
-        window.clearTimeout(savedNoticeTimerRef.current);
-      }
-      savedNoticeTimerRef.current = window.setTimeout(() => {
-        savedNoticeTimerRef.current = null;
-        setSavedNotice(false);
-      }, 1800);
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   return (
-    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
+    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in bg-[#0b0814]/94">
       <PortraitTopBar
         title={t.settings}
         backLabel={t.close}
         onBack={onBack}
-        icon={<SettingsIcon className="w-4 h-4 text-emerald-300 shrink-0" />}
+        icon={<SettingsIcon className="w-4 h-4 text-amber-300 shrink-0" />}
       />
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
         {/* Audio & Language */}
-        <section className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3.5">
+        <section className="p-4 rounded-xl bg-[#120e20]/92 border border-amber-200/22 space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 text-sm font-medium text-amber-50">
               <Music className="w-4 h-4 text-amber-300" />
@@ -1368,10 +1227,10 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
             <button
               type="button"
               onClick={onToggleMusic}
-              className={`min-h-[40px] px-4 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+              className={`min-h-[38px] px-4 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                 progress.musicEnabled
-                  ? 'bg-[#12332c] text-emerald-200 border border-emerald-300/50'
-                  : 'bg-[#140c24] text-purple-200/60 border border-purple-300/20'
+                  ? 'bg-amber-400/20 text-amber-200 border border-amber-300/55'
+                  : 'bg-[#0b0815] text-stone-400 border border-white/15'
               }`}
             >
               {progress.musicEnabled ? t.on : t.off}
@@ -1383,17 +1242,17 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
               {progress.sfxEnabled ? (
                 <Volume2 className="w-4 h-4 text-amber-300" />
               ) : (
-                <VolumeX className="w-4 h-4 text-purple-300/45" />
+                <VolumeX className="w-4 h-4 text-stone-500" />
               )}
               <span>{t.sfx}</span>
             </div>
             <button
               type="button"
               onClick={onToggleSfx}
-              className={`min-h-[40px] px-4 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+              className={`min-h-[38px] px-4 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                 progress.sfxEnabled
-                  ? 'bg-[#12332c] text-emerald-200 border border-emerald-300/50'
-                  : 'bg-[#140c24] text-purple-200/60 border border-purple-300/20'
+                  ? 'bg-amber-400/20 text-amber-200 border border-amber-300/55'
+                  : 'bg-[#0b0815] text-stone-400 border border-white/15'
               }`}
             >
               {progress.sfxEnabled ? t.on : t.off}
@@ -1402,14 +1261,14 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
 
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-amber-50">{t.language}</span>
-            <div className="flex items-center gap-1 p-1 bg-[#120a20] rounded-xl border border-purple-300/20">
+            <div className="flex items-center gap-1 p-1 bg-[#0b0815] rounded-lg border border-amber-200/20">
               <button
                 type="button"
                 onClick={() => onSetLang('th')}
-                className={`min-h-[34px] px-3.5 text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap ${
+                className={`min-h-[34px] px-3.5 text-xs font-bold rounded-md transition cursor-pointer whitespace-nowrap ${
                   lang === 'th'
-                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05]'
-                    : 'text-purple-200/70 hover:text-amber-50'
+                    ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-500 text-[#1b0f03]'
+                    : 'text-stone-300/75 hover:text-amber-50'
                 }`}
               >
                 ไทย
@@ -1417,21 +1276,22 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onSetLang('en')}
-                className={`min-h-[34px] px-3.5 text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap ${
+                className={`min-h-[34px] px-3.5 text-xs font-bold rounded-md transition cursor-pointer whitespace-nowrap ${
                   lang === 'en'
-                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#1d0f05]'
-                    : 'text-purple-200/70 hover:text-amber-50'
+                    ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-500 text-[#1b0f03]'
+                    : 'text-stone-300/75 hover:text-amber-50'
                 }`}
               >
                 EN
               </button>
             </div>
           </div>
+
           {onStartTutorial && (
             <button
               type="button"
               onClick={onStartTutorial}
-              className="w-full min-h-[42px] rounded-xl bg-[#27173d] hover:bg-[#341f52] border border-amber-300/40 text-amber-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full min-h-[42px] rounded-xl bg-[#18132b] hover:bg-[#231b3d] border border-amber-200/35 text-amber-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-amber-300" />
               <span>{t.tutorialReplayBtn}</span>
@@ -1439,64 +1299,11 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
           )}
         </section>
 
-        {/* Profile & Spirit Badge (Syncs to Leaderboard) */}
-        <section className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3.5">
-          <label className="block">
-            <span className="text-xs font-semibold text-purple-200/75">{t.displayName}</span>
-            <input
-              type="text"
-              maxLength={40}
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              className="mt-1.5 w-full h-12 px-3.5 rounded-xl bg-[#120a20] border border-purple-300/25 focus:border-amber-300 focus:outline-none text-base sm:text-sm text-amber-50"
-            />
-          </label>
-
-          <div>
-            <span className="text-xs font-semibold text-purple-200/75 block mb-2">
-              {t.ghostBadge}
-            </span>
-            <div className="grid grid-cols-4 gap-2">
-              {GHOST_BADGES.map((badge) => (
-                <button
-                  key={badge}
-                  type="button"
-                  onClick={() => setBadgeInput(badge)}
-                  className={`aspect-square rounded-2xl p-[3px] overflow-hidden flex items-center justify-center border-2 transition cursor-pointer ${
-                    badgeInput === badge
-                      ? 'bg-[#2c1538] border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.38)] scale-[1.02]'
-                      : 'bg-[#120a20] border-purple-300/20 hover:border-purple-300/45'
-                  }`}
-                  aria-label={t.tiles[badge]}
-                >
-                  <TileIcon type={badge} className="w-full h-full rounded-[11px]" />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={isSaving}
-            className="w-full min-h-[48px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 hover:brightness-105 disabled:opacity-65 text-[#1d0f05] font-bold text-sm flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
-          >
-            {savedNotice ? (
-              <>
-                <Check className="w-4 h-4 text-[#1d0f05]" />
-                <span>{t.saved}</span>
-              </>
-            ) : (
-              <span>{isSaving ? t.syncing : t.saveProfile}</span>
-            )}
-          </button>
-        </section>
-
         {/* Account & PWA Install */}
-        <section className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-2.5">
+        <section className="p-4 rounded-xl bg-[#120e20]/92 border border-amber-200/22 space-y-2.5">
           {firebaseReady && currentUser && (
             <div className="space-y-2.5">
-              <div className="text-xs text-purple-200/70 flex items-center justify-between gap-2">
+              <div className="text-xs text-stone-300/75 flex items-center justify-between gap-2">
                 <span>{t.signedInAs}</span>
                 <span className="text-amber-50 font-medium truncate max-w-[210px]">
                   {currentUser.email || progress.displayName || currentUser.displayName}
@@ -1505,7 +1312,7 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="w-full min-h-[44px] rounded-2xl bg-[#24163b] hover:bg-[#311f4f] border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-purple-100 text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                className="w-full min-h-[44px] rounded-xl bg-[#18132b] hover:bg-[#241c3e] border border-white/15 text-stone-200 text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t.signOut}</span>
@@ -1517,7 +1324,7 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
             <button
               type="button"
               onClick={onInstallApp}
-              className="w-full min-h-[44px] rounded-2xl bg-[#112c26] hover:bg-[#173a32] border border-emerald-300/45 border-b-[3px] border-b-[#06221b] text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+              className="w-full min-h-[44px] rounded-xl bg-[#0f2321] hover:bg-[#15312e] border border-emerald-400/40 text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
             >
               <Download className="w-4 h-4 text-emerald-300" />
               <span>{t.installApp}</span>
@@ -1528,7 +1335,7 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
             <button
               type="button"
               onClick={onOpenIOSGuide}
-              className="w-full min-h-[44px] rounded-2xl bg-[#112c26] hover:bg-[#173a32] border border-emerald-300/45 border-b-[3px] border-b-[#06221b] text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+              className="w-full min-h-[44px] rounded-xl bg-[#0f2321] hover:bg-[#15312e] border border-emerald-400/40 text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
             >
               <Download className="w-4 h-4 text-emerald-300" />
               <span>{t.installIOS}</span>
@@ -1554,7 +1361,7 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({
 }) => {
   const t = i18n[lang];
   return (
-    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
+    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in bg-[#0b0814]/94">
       <PortraitTopBar
         title={t.howToPlay}
         backLabel={t.close}
@@ -1567,7 +1374,8 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({
           <button
             type="button"
             onClick={onStartTutorial}
-            className="w-full min-h-[48px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(251,191,36,0.3)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer"
+            style={GOLD_CTA_STYLE}
+            className="w-full min-h-[48px] rounded-xl text-[#1b0f03] font-display font-extrabold text-sm tracking-wide flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
           >
             <Sparkles className="w-4 h-4" />
             <span>{t.tutorialStartBtn}</span>
@@ -1575,12 +1383,12 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({
         )}
 
         {/* Signature Spirit Tile Powers Guide */}
-        <div className="p-4 rounded-2xl bg-[#1c122e]/92 border border-amber-300/30 border-b-[4px] border-b-[#0a0514] space-y-2.5">
+        <div className="p-4 rounded-xl bg-[#120e20]/92 border border-amber-200/25 space-y-2.5">
           <div className="flex items-center gap-2 text-xs font-extrabold text-amber-200">
             <Wand2 className="w-4 h-4 text-amber-300 shrink-0" />
             <span>{t.tilePowersTitle}</span>
           </div>
-          <p className="text-[11px] text-purple-200/75">{t.tilePowersSub}</p>
+          <p className="text-[11px] text-stone-300/75">{t.tilePowersSub}</p>
           <div className="space-y-2 text-xs">
             {(
               [
@@ -1592,20 +1400,20 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({
               ] as const
             ).map((row) => (
               <div key={row.type} className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#110a1f] border border-purple-300/25 p-0.5 shrink-0 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#0b0815] border border-amber-200/25 p-0.5 shrink-0 flex items-center justify-center">
                   <TileIcon type={row.type} className="w-full h-full rounded-[6px]" />
                 </div>
                 <div className="min-w-0 leading-snug">
                   <span className={`font-bold ${row.color}`}>{row.label}: </span>
-                  <span className="text-purple-100/80">{row.desc}</span>
+                  <span className="text-stone-200/80">{row.desc}</span>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
-          <ol className="space-y-3 text-xs sm:text-sm text-purple-100/85 leading-relaxed list-decimal list-inside">
+        <div className="p-4 rounded-xl bg-[#120e20]/92 border border-amber-200/20">
+          <ol className="space-y-3 text-xs sm:text-sm text-stone-200/85 leading-relaxed list-decimal list-inside">
             <li>{t.rule1}</li>
             <li>{t.rule2}</li>
             <li>{t.rule3}</li>
@@ -1617,33 +1425,33 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({
           </ol>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] space-y-3 text-xs">
+        <div className="p-4 rounded-xl bg-[#120e20]/92 border border-amber-200/20 space-y-3 text-xs">
           <div className="flex items-center gap-3">
             <ItemIcon itemId="rewind" className="w-9 h-9 rounded-xl border border-amber-300/45 shrink-0" />
             <div className="min-w-0 leading-relaxed">
               <span className="font-bold text-amber-300">{t.rewind}: </span>
-              <span className="text-purple-100/80">{t.rewindDesc}</span>
+              <span className="text-stone-200/80">{t.rewindDesc}</span>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <ItemIcon itemId="shuffle" className="w-9 h-9 rounded-xl border border-cyan-300/45 shrink-0" />
             <div className="min-w-0 leading-relaxed">
               <span className="font-bold text-cyan-300">{t.spiritWind}: </span>
-              <span className="text-purple-100/80">{t.spiritWindDesc}</span>
+              <span className="text-stone-200/80">{t.spiritWindDesc}</span>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <ItemIcon itemId="thirdEye" className="w-9 h-9 rounded-xl border border-purple-300/50 shrink-0" />
             <div className="min-w-0 leading-relaxed">
               <span className="font-bold text-fuchsia-300">{t.thirdEye}: </span>
-              <span className="text-purple-100/80">{t.thirdEyeDesc}</span>
+              <span className="text-stone-200/80">{t.thirdEyeDesc}</span>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <ItemIcon itemId="pocket" className="w-9 h-9 rounded-xl border border-emerald-300/45 shrink-0" />
             <div className="min-w-0 leading-relaxed">
               <span className="font-bold text-emerald-300">{t.spiritPocket}: </span>
-              <span className="text-purple-100/80">{t.spiritPocketDesc}</span>
+              <span className="text-stone-200/80">{t.spiritPocketDesc}</span>
             </div>
           </div>
         </div>
@@ -1762,12 +1570,12 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
   );
 
   return (
-    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
+    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in bg-[#0b0814]/94">
       <PortraitTopBar
         title={t.inventory}
         backLabel={t.close}
         onBack={onBack}
-        icon={<Package className="w-4 h-4 text-emerald-300 shrink-0" />}
+        icon={<Package className="w-4 h-4 text-amber-300 shrink-0" />}
         rightSlot={
           <div className="flex items-center gap-1 font-mono text-xs font-bold text-amber-200 tabular-nums">
             <Coins className="w-3.5 h-3.5 text-amber-300" />
@@ -1777,8 +1585,8 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
       />
 
       {/* Hearts Status Sub-header */}
-      <div className="shrink-0 px-4 pt-3 pb-2 bg-[#120a20]/85">
-        <div className="p-3 rounded-2xl bg-[#1c122e]/92 border border-rose-300/30 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-2">
+      <div className="shrink-0 px-4 pt-3 pb-2 bg-[#0c0916]/90">
+        <div className="p-3 rounded-xl bg-[#120e20]/92 border border-rose-300/30 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
               const filled = idx < progress.hearts;
@@ -1786,7 +1594,7 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
                 <Heart
                   key={idx}
                   className={`w-4 h-4 ${
-                    filled ? 'text-rose-400 fill-rose-500' : 'text-purple-300/20'
+                    filled ? 'text-rose-400 fill-rose-500' : 'text-stone-600/40'
                   }`}
                 />
               );
@@ -1795,7 +1603,7 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
               {progress.hearts}/{MAX_HEARTS} {t.heartsLabel}
             </span>
           </div>
-          <span className="text-[11px] font-mono text-purple-200/75 tabular-nums whitespace-nowrap">
+          <span className="text-[11px] font-mono text-stone-300/75 tabular-nums whitespace-nowrap">
             {progress.hearts >= MAX_HEARTS
               ? t.heartsFull
               : `${t.nextHeartIn} ${formatRecoveryCountdown(nextHeartInMs)}`}
@@ -1804,10 +1612,10 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
       </div>
 
       <main className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-4 space-y-3">
-        <p className="text-xs text-purple-200/75 leading-relaxed px-0.5">{t.inventorySub}</p>
+        <p className="text-xs text-stone-300/75 leading-relaxed px-0.5">{t.inventorySub}</p>
 
         {ownedItems.length === 0 ? (
-          <div className="py-14 px-4 text-center text-sm text-purple-200/70 bg-[#1c122e]/90 rounded-2xl border border-purple-300/20">
+          <div className="py-14 px-4 text-center text-sm text-stone-300/70 bg-[#120e20]/90 rounded-xl border border-amber-200/18">
             {t.inventoryEmpty}
           </div>
         ) : (
@@ -1821,11 +1629,11 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
               return (
                 <div
                   key={itemId}
-                  className={`p-3.5 rounded-2xl flex items-start gap-3.5 ${getItemCardBorderClass(
+                  className={`p-3.5 rounded-xl flex items-start gap-3.5 ${getItemCardBorderClass(
                     itemId
                   )}`}
                 >
-                  <div className="w-14 h-14 rounded-2xl bg-[#160a24] border border-purple-300/30 overflow-hidden shrink-0 flex items-center justify-center shadow-[0_4px_12px_rgba(6,3,15,0.5)]">
+                  <div className="w-13 h-13 rounded-xl bg-[#0a0714] border border-amber-200/25 overflow-hidden shrink-0 flex items-center justify-center">
                     <ItemIcon itemId={itemId} className="w-full h-full" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -1848,7 +1656,7 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
                     >
                       {meta.tag}
                     </div>
-                    <p className="text-xs text-purple-100/75 mt-1.5 leading-relaxed">{meta.desc}</p>
+                    <p className="text-xs text-stone-200/80 mt-1.5 leading-relaxed">{meta.desc}</p>
 
                     {isPotion && (
                       <div className="mt-2.5">
@@ -1856,12 +1664,12 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
                           type="button"
                           disabled={!canDrink}
                           onClick={() => onUsePotion(itemId as 'potion' | 'highPotion')}
-                          className={`min-h-[40px] px-4 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                          className={`min-h-[38px] px-4 rounded-xl text-xs font-bold transition whitespace-nowrap ${
                             canDrink
                               ? itemId === 'highPotion'
-                                ? 'bg-gradient-to-b from-fuchsia-400 to-purple-600 border border-fuchsia-200/60 border-b-[3px] border-b-purple-950 text-amber-50 cursor-pointer active:translate-y-[1px]'
-                                : 'bg-gradient-to-b from-emerald-300 to-emerald-500 border border-emerald-200/70 border-b-[3px] border-b-emerald-800 text-[#05241b] cursor-pointer active:translate-y-[1px]'
-                              : 'bg-[#140c24] text-purple-300/40 border border-purple-300/15 cursor-not-allowed'
+                                ? 'bg-gradient-to-b from-fuchsia-400 to-purple-600 text-amber-50 cursor-pointer active:scale-[0.98]'
+                                : 'bg-gradient-to-b from-emerald-300 to-emerald-500 text-[#05241b] cursor-pointer active:scale-[0.98]'
+                              : 'bg-[#0b0815] text-stone-500 border border-white/10 cursor-not-allowed'
                           }`}
                         >
                           {progress.hearts >= MAX_HEARTS ? t.heartsFull : t.useItem}
@@ -1876,13 +1684,14 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
         )}
       </main>
 
-      <footer className="shrink-0 px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95">
+      <footer className="shrink-0 px-4 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-amber-200/18 bg-[#0c0916]/95">
         <button
           type="button"
           onClick={onOpenMarket}
-          className="w-full min-h-[48px] rounded-2xl bg-[#2b1d2e] hover:bg-[#38253c] border border-amber-300/45 border-b-[4px] border-b-[#120816] text-amber-200 font-bold text-sm flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+          style={GOLD_CTA_STYLE}
+          className="w-full min-h-[48px] rounded-xl text-[#1b0f03] font-display font-extrabold text-sm tracking-wide flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap"
         >
-          <Store className="w-4 h-4 text-amber-300" />
+          <Store className="w-4 h-4" />
           <span>{t.market}</span>
         </button>
       </footer>
@@ -1976,7 +1785,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onUsePotion('potion')}
-                className="w-full min-h-[44px] px-2 rounded-2xl bg-[#112c26]/90 hover:bg-[#163a32] border-2 border-emerald-300/80 border-b-[4px] border-b-[#06221b] text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+                className="w-full min-h-[44px] px-2 rounded-xl bg-[#0f2321]/92 hover:bg-[#14302d] border border-emerald-400/50 text-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <ItemIcon itemId="potion" className="w-5 h-5 rounded-md shrink-0" />
                 <span className="truncate">
@@ -1988,7 +1797,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onUsePotion('highPotion')}
-                className="w-full min-h-[44px] px-2 rounded-2xl bg-[#2a1440]/90 hover:bg-[#381b54] border-2 border-fuchsia-300/85 border-b-[4px] border-b-[#19082b] text-fuchsia-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+                className="w-full min-h-[44px] px-2 rounded-xl bg-[#201233]/92 hover:bg-[#2b1845] border border-fuchsia-400/50 text-fuchsia-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <ItemIcon itemId="highPotion" className="w-5 h-5 rounded-md shrink-0" />
                 <span className="truncate">
@@ -2003,7 +1812,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
           <button
             type="button"
             onClick={onOpenInventory}
-            className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
           >
             <Package className="w-4 h-4 text-emerald-300" />
             <span>{t.inventory}</span>
@@ -2011,7 +1820,7 @@ export const OutOfHeartsView: React.FC<OutOfHeartsScreenProps> = ({
           <button
             type="button"
             onClick={onOpenMarket}
-            className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
           >
             <Store className="w-4 h-4 text-amber-300" />
             <span>{t.market}</span>
@@ -2098,10 +1907,10 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
           </p>
 
           {/* Big Gold Reward Card */}
-          <div className="w-full mb-3 py-4 px-4 rounded-2xl bg-gradient-to-br from-[#34212c] via-[#211535] to-[#170e27] border border-amber-300/45 border-b-[4px] border-b-[#0a0514] flex items-center justify-between gap-3">
+          <div className="w-full mb-3 py-4 px-4 rounded-xl bg-gradient-to-br from-[#231929] via-[#151024] to-[#0f0c1a] border border-amber-300/40 flex items-center justify-between gap-3">
             <div className="text-left">
               <div className="text-xs font-bold text-amber-200">{t.endlessGoldLabel}</div>
-              <div className="text-[11px] text-purple-200/70 mt-0.5">{t.endlessNoHeartsTag}</div>
+              <div className="text-[11px] text-stone-300/75 mt-0.5">{t.endlessNoHeartsTag}</div>
             </div>
             <div className="font-mono text-2xl font-extrabold text-amber-300 flex items-center gap-1.5 tabular-nums">
               <Coins className="w-6 h-6 text-amber-300 shrink-0" />
@@ -2111,8 +1920,8 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
 
           {/* Relaxed Strategy Stats Grid (2x2 for crisp legibility on all phones) */}
           <div className="w-full mb-3 grid grid-cols-2 gap-2 text-left">
-            <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
-              <div className="text-[11px] text-purple-200/70 flex items-center gap-1 truncate">
+            <div className="py-3 px-3.5 rounded-xl bg-[#120e20]/92 border border-amber-200/20">
+              <div className="text-[11px] text-stone-300/75 flex items-center gap-1 truncate">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                 <span className="truncate">{t.endlessMatchesStat}</span>
               </div>
@@ -2120,8 +1929,8 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
                 {matchesCleared}
               </div>
             </div>
-            <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
-              <div className="text-[11px] text-purple-200/70 flex items-center gap-1 truncate">
+            <div className="py-3 px-3.5 rounded-xl bg-[#120e20]/92 border border-amber-200/20">
+              <div className="text-[11px] text-stone-300/75 flex items-center gap-1 truncate">
                 <InfinityIcon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span className="truncate">{t.endlessWavesClearedStat}</span>
               </div>
@@ -2129,8 +1938,8 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
                 {wavesCleared}
               </div>
             </div>
-            <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
-              <div className="text-[11px] text-purple-200/70 flex items-center gap-1 truncate">
+            <div className="py-3 px-3.5 rounded-xl bg-[#120e20]/92 border border-amber-200/20">
+              <div className="text-[11px] text-stone-300/75 flex items-center gap-1 truncate">
                 <Flame className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span className="truncate">{t.maxComboStat}</span>
               </div>
@@ -2138,8 +1947,8 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
                 x{Math.max(1, maxCombo)}
               </div>
             </div>
-            <div className="py-3 px-3.5 rounded-2xl bg-[#1c122e]/92 border border-purple-300/20 border-b-[4px] border-b-[#0a0514]">
-              <div className="text-[11px] text-purple-200/70 flex items-center gap-1 truncate">
+            <div className="py-3 px-3.5 rounded-xl bg-[#120e20]/92 border border-amber-200/20">
+              <div className="text-[11px] text-stone-300/75 flex items-center gap-1 truncate">
                 <Clock className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                 <span className="truncate">{t.endlessSurvivedStat}</span>
               </div>
@@ -2150,7 +1959,7 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
           </div>
 
           {/* Endless Dropped Loot Panel */}
-          <div className="w-full p-3.5 rounded-2xl bg-[#1c122e]/90 border border-purple-300/20 border-b-[4px] border-b-[#0a0514] text-left">
+          <div className="w-full p-3.5 rounded-xl bg-[#120e20]/92 border border-amber-200/20 text-left">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-xs font-semibold text-purple-100 flex items-center gap-1.5">
                 <Package className="w-4 h-4 text-emerald-300 shrink-0" />
@@ -2204,11 +2013,12 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
+      <footer className="shrink-0 px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-amber-200/18 bg-[#0c0916]/95 space-y-2">
         <button
           type="button"
           onClick={onPlayAgain}
-          className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-base shadow-[0_8px_24px_rgba(251,191,36,0.35)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+          style={GOLD_CTA_STYLE}
+          className="w-full min-h-[50px] rounded-xl text-[#1b0f03] font-display font-extrabold text-base tracking-wide hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
         >
           <InfinityIcon className="w-4 h-4" />
           <span>{t.endlessPlayAgain}</span>
@@ -2217,7 +2027,7 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
           <button
             type="button"
             onClick={onOpenMarket}
-            className="min-h-[44px] rounded-2xl bg-[#2b1d2e] hover:bg-[#38253c] border border-amber-300/40 border-b-[3px] border-b-[#120816] text-amber-200 font-semibold text-sm flex items-center justify-center gap-1.5 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] rounded-xl bg-[#18132b] hover:bg-[#231b3e] border border-amber-200/30 text-amber-200 font-semibold text-sm flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
           >
             <Store className="w-4 h-4 text-amber-300" />
             <span>{t.market}</span>
@@ -2225,7 +2035,7 @@ export const EndlessSummaryView: React.FC<EndlessSummaryScreenProps> = ({
           <button
             type="button"
             onClick={onMenu}
-            className="min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-sm transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 font-semibold text-sm transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
           >
             {t.menu}
           </button>
@@ -2276,7 +2086,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
           <button
             type="button"
             onClick={() => onSetLang(lang === 'th' ? 'en' : 'th')}
-            className="min-h-[40px] px-3.5 rounded-2xl bg-[#1c122e]/88 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] text-xs font-bold text-amber-200 hover:border-amber-300/55 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] px-3.5 rounded-xl bg-[#0e0b19]/88 border border-amber-200/25 text-xs font-bold text-amber-100 hover:border-amber-200/60 transition cursor-pointer whitespace-nowrap"
           >
             {lang === 'th' ? 'ไทย · EN' : 'EN · ไทย'}
           </button>
@@ -2294,31 +2104,31 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
           >
             {t.appTitle}
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-rose-200/90 tracking-wide">
+          <p className="mt-1.5 text-sm font-medium text-amber-200/85 tracking-wide">
             {t.appSubtitle}
           </p>
 
           <div className="mt-3.5 h-[2px] w-28 rounded-full bg-gradient-to-r from-transparent via-amber-300/80 to-transparent" />
 
           {!authReady ? (
-            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-purple-100/85">
-              <RefreshCw className="w-6 h-6 text-rose-300 animate-spin" />
+            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-200/85">
+              <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" />
               <span>{t.authChecking}</span>
             </div>
           ) : currentUser && cloudSyncing ? (
-            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-purple-100/85">
+            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-200/85">
               <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" />
               <span>{t.authSyncing}</span>
             </div>
           ) : currentUser && cloudSyncError ? (
-            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#2a1126]/92 border border-rose-400/45 border-b-[4px] border-b-[#0a0514] space-y-2.5 text-center">
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-xl bg-[#24101c]/92 border border-rose-400/45 space-y-2.5 text-center">
               <div className="text-sm font-bold text-rose-200">{t.authSyncFailedTitle}</div>
-              <p className="text-xs text-purple-100/80 leading-relaxed">{t.authSyncFailedDesc}</p>
+              <p className="text-xs text-stone-200/80 leading-relaxed">{t.authSyncFailedDesc}</p>
             </div>
           ) : (
-            <div className="mt-6 w-full max-w-[360px] p-4 rounded-2xl bg-[#1c122e]/90 border border-purple-300/25 border-b-[4px] border-b-[#0a0514] space-y-2 text-center shadow-[0_12px_30px_rgba(8,4,18,0.72)]">
+            <div className="mt-6 w-full max-w-[360px] p-4 rounded-xl bg-[#120e20]/92 border border-amber-200/25 space-y-2 text-center shadow-[0_12px_30px_rgba(8,4,18,0.72)]">
               <div className="text-sm font-bold text-amber-200">{t.authGateTitle}</div>
-              <p className="text-xs text-purple-100/80 leading-relaxed">{t.authGateDesc}</p>
+              <p className="text-xs text-stone-200/80 leading-relaxed">{t.authGateDesc}</p>
               {authError && (
                 <p className="pt-1 text-xs text-rose-300 break-words">{authError}</p>
               )}
@@ -2333,7 +2143,8 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
                 type="button"
                 onClick={onRetrySync}
                 disabled={!isOnline}
-                className="w-full min-h-[52px] rounded-2xl bg-gradient-to-b from-rose-500 via-rose-600 to-rose-700 hover:brightness-110 disabled:opacity-50 border border-rose-300/55 border-b-[4px] border-b-rose-950 text-amber-50 font-bold text-sm flex items-center justify-center gap-2 transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
+                style={GOLD_CTA_STYLE}
+                className="w-full min-h-[50px] rounded-xl hover:brightness-110 disabled:opacity-50 text-[#1b0f03] font-display font-extrabold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <RefreshCw className="w-4 h-4" />
                 <span>{t.retrySync}</span>
@@ -2341,7 +2152,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="w-full min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                className="w-full min-h-[44px] rounded-xl bg-[#130f20] hover:bg-[#1e1830] border border-white/15 text-stone-200 text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t.signOut}</span>
@@ -2352,12 +2163,13 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
               type="button"
               onClick={onSignIn}
               disabled={!isOnline || authActionPending}
-              className="w-full min-h-[54px] rounded-2xl bg-gradient-to-b from-rose-500 via-rose-600 to-rose-700 disabled:opacity-55 border border-rose-300/60 border-b-[5px] border-b-rose-950 text-amber-50 font-display font-bold text-base tracking-wide shadow-[0_12px_32px_rgba(244,63,94,0.45),inset_0_1px_0_rgba(255,228,230,0.35)] hover:brightness-110 active:translate-y-[1px] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+              style={GOLD_CTA_STYLE}
+              className="w-full min-h-[52px] rounded-xl disabled:opacity-55 text-[#1b0f03] font-display font-extrabold text-base tracking-wide hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
             >
               {authActionPending ? (
-                <RefreshCw className="w-5 h-5 animate-spin shrink-0 text-amber-200" />
+                <RefreshCw className="w-5 h-5 animate-spin shrink-0 text-[#1b0f03]" />
               ) : (
-                <LogIn className="w-5 h-5 shrink-0 text-amber-200" />
+                <LogIn className="w-5 h-5 shrink-0 text-[#1b0f03]" />
               )}
               <span>{t.signInGoogle}</span>
             </button>

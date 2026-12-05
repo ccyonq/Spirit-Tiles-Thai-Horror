@@ -109,9 +109,9 @@ import {
 } from './firebase';
 import { useAutoUpdater, useOnlineStatus, usePWAInstall } from './pwa';
 import {
+  AmuletsView,
   AuthGateView,
   ChapterMapView,
-  CompendiumView,
   EndlessSummaryView,
   ForceUpdateView,
   GameOverView,
@@ -128,6 +128,7 @@ import {
 } from './components/PortraitScreens';
 import type { StageAdvanceAnim } from './components/ChapterJourneyMap';
 import { MainMenuView } from './components/MainMenuView';
+import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { HorrorMistAtmosphere } from './components/HorrorMistAtmosphere';
 import { GameBoard } from './components/GameBoard';
 import { MatchFxOverlay, type FlyingTileAnim, type MatchFxHandle } from './components/MatchFxOverlay';
@@ -154,7 +155,7 @@ type ScreenState =
   | 'MARKET'
   | 'INVENTORY'
   | 'CHAPTER_MAP'
-  | 'COMPENDIUM'
+  | 'AMULETS'
   | 'LEADERBOARD'
   | 'SETTINGS'
   | 'HOW_TO_PLAY'
@@ -203,7 +204,7 @@ export default function App() {
 
   // === Portrait Screens Navigation & Market State ===
   const [showTutorial, setShowTutorial] = useState<boolean>(false);
-  const [compendiumInitialTab, setCompendiumInitialTab] = useState<'bestiary' | 'amulets'>('bestiary');
+  const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [heartNowMs, setHeartNowMs] = useState<number>(() => Date.now());
 
   const [marketListings, setMarketListings] = useState<MarketListing[]>([]);
@@ -870,14 +871,6 @@ export default function App() {
   const equippedAmuletSet = useMemo(
     () => new Set<AmuletId>(progress.equippedAmulets || []),
     [progress.equippedAmulets]
-  );
-
-  const openCompendiumTab = useCallback(
-    (tab: 'bestiary' | 'amulets') => {
-      setCompendiumInitialTab(tab);
-      pushScreen('COMPENDIUM');
-    },
-    [pushScreen]
   );
 
   const handleToggleEquipAmulet = useCallback(
@@ -2843,7 +2836,7 @@ export default function App() {
           />
         )}
 
-        {/* === MAIN MENU SCREEN (SPIRIT-TILE THEME) === */}
+        {/* === MAIN MENU SCREEN (ANIMATED CHIBI MLBB-STYLE LOBBY) === */}
         {isAuthenticatedAndSynced && screen === 'MENU' && (
           <MainMenuView
             lang={lang}
@@ -2861,10 +2854,10 @@ export default function App() {
             onInstallApp={() => void install()}
             onOpenIOSGuide={() => pushScreen('IOS_INSTALL')}
             onOpenHowToPlay={() => pushScreen('HOW_TO_PLAY')}
-            onOpenAmulets={() => openCompendiumTab('amulets')}
+            onOpenProfile={() => setShowProfileModal(true)}
+            onOpenAmulets={() => pushScreen('AMULETS')}
             onPressPlay={() => pushScreen('MODE_SELECT')}
             onOpenChapters={() => pushScreen('CHAPTER_MAP')}
-            onOpenBestiary={() => openCompendiumTab('bestiary')}
             onOpenInventory={() => pushScreen('INVENTORY')}
             onOpenMarket={handleOpenMarket}
             onOpenRankings={() => handleOpenLeaderboard('allTime')}
@@ -2923,7 +2916,7 @@ export default function App() {
                     setEndlessFinishConfirm(false);
                     setShowLeaveMatchConfirm(true);
                   }}
-                  className="min-w-[42px] min-h-[42px] rounded-2xl bg-[#1a102b]/85 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-100 hover:border-amber-300/50 transition cursor-pointer shrink-0"
+                  className="min-w-[40px] min-h-[40px] rounded-xl bg-[#0e0b19]/88 hover:bg-[#1c1630] border border-amber-200/25 hover:border-amber-200/55 flex items-center justify-center text-stone-100 hover:text-amber-100 transition active:scale-95 cursor-pointer shrink-0"
                   aria-label={t.menu}
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -2943,10 +2936,10 @@ export default function App() {
                           ? t.dailyShrine
                           : `${t.level} ${levelData.config.level}`}
                     </span>
-                    <span aria-hidden="true" className="text-purple-300/45 shrink-0">
+                    <span aria-hidden="true" className="text-amber-200/35 shrink-0">
                       ·
                     </span>
-                    <span className="text-xs font-medium text-purple-200/80 whitespace-nowrap shrink-0">
+                    <span className="text-xs font-medium text-stone-300/80 whitespace-nowrap shrink-0">
                       {boardTiles.length} {t.tilesLeft}
                     </span>
                   </div>
@@ -2968,7 +2961,7 @@ export default function App() {
               <div className="flex items-center gap-1.5 shrink-0">
                 {levelData.config.isEndless ? (
                   <div
-                    className="min-h-[42px] px-2.5 rounded-2xl bg-[#261731]/88 border border-amber-300/45 flex items-center gap-1 text-xs font-mono font-bold text-amber-300 tabular-nums"
+                    className="min-h-[40px] px-2.5 rounded-xl bg-[#0e0b19]/88 border border-amber-200/35 flex items-center gap-1 text-xs font-mono font-bold text-amber-300 tabular-nums"
                     aria-label={t.endlessGoldLabel}
                   >
                     <Coins className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -2978,7 +2971,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => pushScreen('INVENTORY')}
-                    className="min-h-[42px] px-2.5 rounded-2xl bg-[#1a102b]/85 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center gap-1 text-xs font-mono font-bold text-rose-200 hover:border-rose-300/55 transition cursor-pointer tabular-nums"
+                    className="min-h-[40px] px-2.5 rounded-xl bg-[#0e0b19]/88 hover:bg-[#1c1630] border border-amber-200/25 hover:border-rose-300/55 flex items-center gap-1 text-xs font-mono font-bold text-rose-200 transition active:scale-95 cursor-pointer tabular-nums"
                     aria-label={t.heartsLabel}
                   >
                     <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500" />
@@ -2988,7 +2981,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => pushScreen('SETTINGS')}
-                  className="min-w-[42px] min-h-[42px] rounded-2xl bg-[#1a102b]/85 border border-purple-300/25 border-b-[3px] border-b-[#0a0514] flex items-center justify-center text-purple-100 hover:border-amber-300/50 transition cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-xl bg-[#0e0b19]/88 hover:bg-[#1c1630] border border-amber-200/25 hover:border-amber-200/55 flex items-center justify-center text-stone-200 hover:text-amber-100 transition active:scale-95 cursor-pointer"
                   aria-label={t.settings}
                 >
                   <Settings className="w-4 h-4" />
@@ -3628,11 +3621,10 @@ export default function App() {
           />
         )}
 
-        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'COMPENDIUM' && (
-          <CompendiumView
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'AMULETS' && (
+          <AmuletsView
             lang={lang}
             progress={progress}
-            initialTab={compendiumInitialTab}
             onToggleEquipAmulet={handleToggleEquipAmulet}
             onUnlockAmuletWithCoins={handleUnlockAmuletWithCoins}
             onBack={popScreen}
@@ -3676,7 +3668,6 @@ export default function App() {
             onToggleMusic={handleToggleMusic}
             onToggleSfx={handleToggleSfx}
             onSetLang={handleSetLang}
-            onSaveProfile={handleSaveProfile}
             onSignOut={() => void handleSignOut()}
             onInstallApp={() => void install()}
             onOpenIOSGuide={() => pushScreen('IOS_INSTALL')}
@@ -3739,24 +3730,24 @@ export default function App() {
         {/* === LEAVE MATCH CONFIRMATION MODAL === */}
         {isAuthenticatedAndSynced && screen === 'PLAYING' && showLeaveMatchConfirm && (
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090412]/88 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#06040d]/85 backdrop-blur-sm px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="leave-match-title"
           >
-            <div className="w-full max-w-[360px] rounded-3xl border border-purple-300/25 border-b-[5px] border-b-[#0a0514] bg-[#190f2b] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.92)] space-y-4 animate-fade-in">
+            <div className="w-full max-w-[360px] rounded-2xl border border-amber-200/30 bg-[#100c1d] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.92)] space-y-4 animate-fade-in">
               <div className="flex flex-col items-center text-center space-y-2.5">
                 <div
-                  className={`w-14 h-14 rounded-2xl border-2 border-b-[4px] flex items-center justify-center ${
+                  className={`w-13 h-13 rounded-xl border flex items-center justify-center ${
                     levelData.config.isEndless
-                      ? 'bg-[#12262b] border-teal-300/65 border-b-[#061518] text-teal-300'
-                      : 'bg-[#331123] border-rose-400/70 border-b-[#17050d] text-rose-300'
+                      ? 'bg-[#0f2226] border-teal-300/50 text-teal-300'
+                      : 'bg-[#2a101d] border-rose-400/55 text-rose-300'
                   }`}
                 >
                   {levelData.config.isEndless ? (
-                    <InfinityIcon className="w-7 h-7" />
+                    <InfinityIcon className="w-6 h-6" />
                   ) : (
-                    <Heart className="w-7 h-7 fill-rose-500 text-rose-300" />
+                    <Heart className="w-6 h-6 fill-rose-500 text-rose-300" />
                   )}
                 </div>
 
@@ -3767,7 +3758,7 @@ export default function App() {
                   {t.leaveMatchTitle}
                 </h2>
 
-                <p className="text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                <p className="text-xs sm:text-sm text-stone-200/85 leading-relaxed">
                   {levelData.config.isEndless
                     ? liveEndlessGold > 0
                       ? t.leaveMatchEndlessGoldDesc.replace('{gold}', String(liveEndlessGold))
@@ -3792,7 +3783,7 @@ export default function App() {
                               ? 'text-rose-400 fill-rose-500'
                               : isLostHeart
                                 ? 'text-rose-300/75 fill-rose-500/30 animate-pulse'
-                                : 'text-purple-300/20'
+                                : 'text-stone-600/30'
                           }`}
                         />
                       );
@@ -3808,7 +3799,7 @@ export default function App() {
                     audioEngine.playTileTap();
                     setShowLeaveMatchConfirm(false);
                   }}
-                  className="min-h-[46px] px-3 rounded-2xl bg-[#27193f] hover:bg-[#332152] border border-purple-300/30 border-b-[4px] border-b-[#0a0514] text-amber-50 font-bold text-sm transition active:translate-y-[1px] cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-xl bg-[#18132b] hover:bg-[#231b3d] border border-white/15 text-stone-100 font-bold text-sm transition active:scale-[0.98] cursor-pointer"
                 >
                   {t.leaveMatchStayBtn}
                 </button>
@@ -3829,10 +3820,17 @@ export default function App() {
                     triggerHaptic('danger');
                     resetToScreen('MENU');
                   }}
-                  className={`min-h-[46px] px-3 rounded-2xl border border-b-[4px] font-bold text-sm transition active:translate-y-[1px] cursor-pointer ${
+                  style={
                     levelData.config.isEndless
-                      ? 'bg-gradient-to-b from-teal-300 to-teal-500 border-teal-200/80 border-b-teal-800 text-[#042124] hover:brightness-105'
-                      : 'bg-gradient-to-b from-rose-500 via-rose-600 to-rose-700 border-rose-300/60 border-b-rose-950 text-amber-50 hover:brightness-110'
+                      ? {
+                          background: 'linear-gradient(180deg, #5eead4 0%, #14b8a6 55%, #0f766e 100%)',
+                        }
+                      : {
+                          background: 'linear-gradient(180deg, #fb7185 0%, #e11d48 55%, #9f1239 100%)',
+                        }
+                  }
+                  className={`min-h-[44px] px-3 rounded-xl font-bold text-sm transition active:scale-[0.98] cursor-pointer hover:brightness-110 ${
+                    levelData.config.isEndless ? 'text-[#042124]' : 'text-amber-50'
                   }`}
                 >
                   {levelData.config.isEndless
@@ -3842,6 +3840,17 @@ export default function App() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* === PLAYER PROFILE MODAL (OPENED BY TAPPING TOP-LEFT LOBBY PLATE) === */}
+        {isAuthenticatedAndSynced && screen === 'MENU' && showProfileModal && (
+          <PlayerProfileModal
+            lang={lang}
+            progress={progress}
+            fallbackDisplayName={currentUser?.displayName}
+            onSaveProfile={handleSaveProfile}
+            onClose={() => setShowProfileModal(false)}
+          />
         )}
 
         {/* === FIRST-TIME INTERACTIVE TUTORIAL & REPLAYABLE FEATURE EXPLANATIONS === */}

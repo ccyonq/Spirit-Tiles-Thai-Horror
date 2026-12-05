@@ -46,21 +46,21 @@ export const EndlessBlessingModal: React.FC<EndlessBlessingModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090412]/90 px-3 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040d]/85 backdrop-blur-sm px-3 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-[430px] max-h-[90dvh] flex flex-col rounded-2xl border border-amber-500/40 bg-[#100a0e] shadow-[0_24px_70px_rgba(0,0,0,0.95)] overflow-hidden">
+      <div className="w-full max-w-[430px] max-h-[90dvh] flex flex-col rounded-2xl border border-amber-200/35 bg-[#100c1d] shadow-[0_24px_70px_rgba(0,0,0,0.95)] overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 px-4 py-3.5 text-center border-b border-amber-500/20 bg-gradient-to-b from-amber-950/45 to-transparent">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase tracking-widest text-amber-300 mb-1.5">
-            <Sparkles className="w-3 h-3" />
+        <div className="shrink-0 px-4 py-3.5 text-center border-b border-amber-200/20 bg-[#0b0815]">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 mb-1">
+            <Sparkles className="w-3.5 h-3.5" />
             <span>{t.blessingPickHint}</span>
           </div>
-          <h2 className="text-lg sm:text-xl font-black text-amber-200 tracking-tight">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-amber-50 tracking-tight">
             {t.blessingModalTitle}
           </h2>
-          <p className="text-xs text-stone-300 mt-0.5">
+          <p className="text-xs text-stone-300/80 mt-0.5">
             {t.blessingModalSub.replace('{wave}', String(clearedWave))}
           </p>
         </div>

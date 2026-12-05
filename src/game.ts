@@ -1368,19 +1368,6 @@ export function isAmuletMilestoneMet(id: AmuletId, counts: Record<TileType, numb
   return current >= target;
 }
 
-/** 3-Tier Spirit Compendium Mastery (Tier 0 = locked, 1 = 1+, 2 = 10+, 3 = 25+) */
-export function getSpiritMasteryTier(count: number): {
-  tier: 0 | 1 | 2 | 3;
-  nextTarget: number | null;
-  progressRatio: number;
-} {
-  const c = Math.max(0, Math.floor(count));
-  if (c >= 25) return { tier: 3, nextTarget: null, progressRatio: 1 };
-  if (c >= 10) return { tier: 2, nextTarget: 25, progressRatio: (c - 10) / 15 };
-  if (c >= 1) return { tier: 1, nextTarget: 10, progressRatio: c / 10 };
-  return { tier: 0, nextTarget: 1, progressRatio: 0 };
-}
-
 // === Roguelike Endless Shrine Blessings (Timer-Free Strategic Perks) ===
 export type EndlessBlessingId =
   | 'waveRewind'

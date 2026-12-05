@@ -36,12 +36,12 @@ interface SpiritMarketProps {
 
 function getItemSurfaceClass(itemId: InventoryItemId): string {
   if (itemId === 'potion') {
-    return 'border-2 border-emerald-300/75 border-b-[4px] border-b-[#071f1a] bg-[#102926]/90 shadow-[0_6px_18px_rgba(16,185,129,0.16)]';
+    return 'border border-emerald-400/45 bg-[#0f1d1d]/92 shadow-[0_6px_16px_rgba(0,0,0,0.42)]';
   }
   if (itemId === 'highPotion') {
-    return 'border-2 border-purple-300/80 border-b-[4px] border-b-[#190a2e] bg-[#24133d]/90 shadow-[0_6px_18px_rgba(192,132,252,0.2)]';
+    return 'border border-fuchsia-400/45 bg-[#1b1129]/92 shadow-[0_6px_16px_rgba(0,0,0,0.42)]';
   }
-  return 'border border-purple-300/20 border-b-[4px] border-b-[#0a0514] bg-[#1c122e]/92';
+  return 'border border-amber-200/20 bg-[#120e20]/92 shadow-[0_6px_16px_rgba(0,0,0,0.42)]';
 }
 
 export const SpiritMarket: React.FC<SpiritMarketProps> = ({
@@ -95,13 +95,13 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
   };
 
   return (
-    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
-      {/* Cute Storybook Portrait Top Bar */}
-      <header className="shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-purple-300/20 bg-[#170e27]/96 flex items-center justify-between gap-2">
+    <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in bg-[#0b0814]/94">
+      {/* Sleek Obsidian-Gold Portrait Top Bar */}
+      <header className="shrink-0 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-amber-200/22 bg-[#0c0916]/94 backdrop-blur-md flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}
-          className="min-w-[44px] min-h-[44px] -ml-1 rounded-2xl flex items-center justify-center text-purple-100 hover:text-amber-200 hover:bg-[#25173d] transition cursor-pointer shrink-0"
+          className="min-w-[40px] min-h-[40px] -ml-0.5 rounded-xl bg-[#130f22]/90 hover:bg-[#1e1735] border border-amber-200/25 hover:border-amber-200/55 flex items-center justify-center text-stone-100 hover:text-amber-100 transition active:scale-95 cursor-pointer shrink-0"
           aria-label={t.menu}
         >
           <ChevronLeft className="w-5 h-5" />
@@ -115,14 +115,14 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center gap-1 font-mono text-xs font-bold text-amber-200 tabular-nums px-2.5 py-1.5 rounded-xl bg-[#10081d] border border-amber-300/30">
+          <div className="flex items-center gap-1 font-mono text-xs font-bold text-amber-200 tabular-nums px-2.5 py-1.5 rounded-lg bg-[#130f22] border border-amber-200/25">
             <Coins className="w-3.5 h-3.5 text-amber-300" />
             <span>{progress.spiritCoins}</span>
           </div>
           <button
             type="button"
             onClick={onRefresh}
-            className="min-w-[44px] min-h-[44px] rounded-2xl flex items-center justify-center text-purple-200 hover:text-amber-200 hover:bg-[#25173d] transition cursor-pointer"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-[#130f22]/90 hover:bg-[#1e1735] border border-amber-200/25 flex items-center justify-center text-stone-200 hover:text-amber-100 transition cursor-pointer"
             aria-label="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -131,18 +131,18 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
       </header>
 
       {/* Sub-header Controls: Segmented Browse / Sell Tabs */}
-      <div className="shrink-0 px-4 pt-3 pb-2 space-y-2.5 bg-[#120a20]/85">
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#0e071a] border border-purple-300/20">
+      <div className="shrink-0 px-4 pt-3 pb-2 space-y-2.5 bg-[#0c0916]/90 border-b border-amber-200/15">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#130f22] border border-amber-200/20">
           <button
             type="button"
             onClick={() => {
               setLocalErr(null);
               setTab('browse');
             }}
-            className={`min-h-[40px] rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap px-3 ${
+            className={`min-h-[38px] rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap px-3 ${
               tab === 'browse'
-                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#221006] shadow-sm'
-                : 'text-purple-200/75 hover:text-purple-50'
+                ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-500 text-[#1b0f03] shadow-sm'
+                : 'text-stone-300/75 hover:text-amber-50'
             }`}
           >
             {t.marketBrowse}
@@ -153,10 +153,10 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
               setLocalErr(null);
               setTab('sell');
             }}
-            className={`min-h-[40px] rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap px-3 ${
+            className={`min-h-[38px] rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap px-3 ${
               tab === 'sell'
-                ? 'bg-gradient-to-b from-emerald-300 to-emerald-500 text-[#05241c] shadow-sm'
-                : 'text-purple-200/75 hover:text-purple-50'
+                ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-500 text-[#1b0f03] shadow-sm'
+                : 'text-stone-300/75 hover:text-amber-50'
             }`}
           >
             {t.marketSell}
@@ -165,18 +165,18 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
 
         {tab === 'browse' && isOnline && (
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="text-xs text-purple-200/80 flex items-center gap-1.5 whitespace-nowrap">
+            <span className="text-xs text-stone-300/80 flex items-center gap-1.5 whitespace-nowrap">
               <ArrowUpDown className="w-3.5 h-3.5 text-amber-300" />
               <span>{t.marketPriceLabel}</span>
             </span>
-            <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#0e071a] border border-purple-300/20">
+            <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#130f22] border border-amber-200/20">
               <button
                 type="button"
                 onClick={() => onChangeSort('asc')}
-                className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`min-h-[34px] px-2.5 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                   sortDir === 'asc'
-                    ? 'bg-amber-400 text-[#221006]'
-                    : 'text-purple-200/70 hover:text-purple-50'
+                    ? 'bg-amber-400 text-[#1b0f03]'
+                    : 'text-stone-300/75 hover:text-amber-50'
                 }`}
               >
                 {t.marketSortLowHigh}
@@ -184,10 +184,10 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeSort('desc')}
-                className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`min-h-[34px] px-2.5 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                   sortDir === 'desc'
-                    ? 'bg-amber-400 text-[#221006]'
-                    : 'text-purple-200/70 hover:text-purple-50'
+                    ? 'bg-amber-400 text-[#1b0f03]'
+                    : 'text-stone-300/75 hover:text-amber-50'
                 }`}
               >
                 {t.marketSortHighLow}
@@ -259,7 +259,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                           type="button"
                           disabled={Boolean(actionPendingId)}
                           onClick={() => void onCancelListing(listing)}
-                          className="min-h-[42px] px-3.5 rounded-xl bg-[#27193f] hover:bg-[#332152] border border-purple-300/30 border-b-[3px] border-b-[#0a0514] text-purple-100 text-xs font-bold transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          className="min-h-[40px] px-3.5 rounded-xl bg-[#18132b] hover:bg-[#241c3f] border border-white/15 text-stone-200 text-xs font-bold transition cursor-pointer whitespace-nowrap disabled:opacity-50"
                         >
                           {isBusy ? '...' : t.marketCancelBtn}
                         </button>
@@ -268,10 +268,18 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                           type="button"
                           disabled={!currentUser || !canAfford || Boolean(actionPendingId)}
                           onClick={() => void onBuyListing(listing)}
-                          className={`min-h-[42px] px-4 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                          style={
                             currentUser && canAfford
-                              ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:brightness-110 border-b-[3px] border-b-amber-800 text-[#221006] cursor-pointer'
-                              : 'bg-[#1a112a] text-purple-300/40 cursor-not-allowed'
+                              ? {
+                                  background:
+                                    'linear-gradient(180deg, #fef08a 0%, #f59e0b 55%, #b45309 100%)',
+                                }
+                              : undefined
+                          }
+                          className={`min-h-[40px] px-4 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                            currentUser && canAfford
+                              ? 'text-[#1b0f03] hover:brightness-110 active:scale-[0.98] cursor-pointer'
+                              : 'bg-[#0c0916] text-stone-500 border border-white/10 cursor-not-allowed'
                           }`}
                         >
                           {isBusy ? '...' : t.marketBuyBtn}
@@ -344,7 +352,7 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                         step={1}
                         value={priceInput}
                         onChange={(e) => setPriceInput(e.target.value)}
-                        className="w-full h-12 pl-3.5 pr-10 rounded-2xl bg-[#140b24] border border-purple-300/30 focus:border-amber-300 focus:outline-none font-mono text-base font-bold text-amber-300 tabular-nums"
+                        className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-[#0a0714] border border-amber-200/25 focus:border-amber-300 focus:outline-none font-mono text-base font-bold text-amber-300 tabular-nums"
                       />
                       <Coins className="w-4 h-4 text-amber-300/85 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
@@ -352,7 +360,13 @@ export const SpiritMarket: React.FC<SpiritMarketProps> = ({
                   <button
                     type="submit"
                     disabled={!currentUser || !effectiveSelectedItem || Boolean(actionPendingId)}
-                    className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-emerald-300 to-emerald-500 hover:brightness-110 border-b-[4px] border-b-emerald-800 disabled:opacity-45 text-[#05241c] font-bold text-sm transition cursor-pointer whitespace-nowrap"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
+                      boxShadow:
+                        '0 8px 22px rgba(245, 158, 11, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
+                    }}
+                    className="w-full min-h-[48px] rounded-xl hover:brightness-110 active:scale-[0.98] disabled:opacity-45 text-[#1b0f03] font-display font-extrabold text-sm tracking-wide transition cursor-pointer whitespace-nowrap"
                   >
                     {actionPendingId === 'create' ? '...' : t.marketListBtn}
                   </button>

@@ -1162,35 +1162,194 @@ const TOOL_DROP_ITEMS: InventoryItemId[] = [
   'pocket',
 ];
 
+export const LOOT_ITEM_DISPLAY_NAMES: Record<InventoryItemId, string> = {
+  rewind: 'Rewind',
+  shuffle: 'Spirit Wind',
+  thirdEye: 'Third Eye',
+  pocket: 'Spirit Pocket',
+  potion: 'Sacred Herb Potion',
+  highPotion: 'Moonlight High Potion',
+};
+
+export const ALL_LOOT_GAME_MODES = [
+  'Campaign (Normal Stage)',
+  'Campaign (Every 5th Stage)',
+  'Daily Cursed Shrine',
+  'Endless Mode (Per Wave)',
+  'Chapter 15-Star Chest',
+  'PvP Spirit Duel',
+] as const;
+
+export type LootGameMode = (typeof ALL_LOOT_GAME_MODES)[number];
+
+export type LootRollType =
+  | 'Shared Tool Pool (1 of 4)'
+  | 'Independent Roll'
+  | 'Guaranteed'
+  | 'None';
+
+export interface LootPoolEntry {
+  gameMode: LootGameMode;
+  itemId: InventoryItemId;
+  itemName: string;
+  rollType: LootRollType;
+  poolRollPct: number;
+  effectiveDropPct: number;
+  qty: number;
+}
+
+export const DEFAULT_LOOT_POOL: readonly LootPoolEntry[] = [
+  // Campaign (Normal Stage)
+  { gameMode: 'Campaign (Normal Stage)', itemId: 'rewind', itemName: 'Rewind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
+  { gameMode: 'Campaign (Normal Stage)', itemId: 'shuffle', itemName: 'Spirit Wind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
+  { gameMode: 'Campaign (Normal Stage)', itemId: 'thirdEye', itemName: 'Third Eye', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
+  { gameMode: 'Campaign (Normal Stage)', itemId: 'pocket', itemName: 'Spirit Pocket', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
+  { gameMode: 'Campaign (Normal Stage)', itemId: 'potion', itemName: 'Sacred Herb Potion', rollType: 'Independent Roll', poolRollPct: 22, effectiveDropPct: 22, qty: 1 },
+  { gameMode: 'Campaign (Normal Stage)', itemId: 'highPotion', itemName: 'Moonlight High Potion', rollType: 'Independent Roll', poolRollPct: 6, effectiveDropPct: 6, qty: 1 },
+
+  // Campaign (Every 5th Stage)
+  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'rewind', itemName: 'Rewind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 34, effectiveDropPct: 8.5, qty: 1 },
+  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'shuffle', itemName: 'Spirit Wind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 34, effectiveDropPct: 8.5, qty: 1 },
+  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'thirdEye', itemName: 'Third Eye', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 34, effectiveDropPct: 8.5, qty: 1 },
+  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'pocket', itemName: 'Spirit Pocket', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 34, effectiveDropPct: 8.5, qty: 1 },
+  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'potion', itemName: 'Sacred Herb Potion', rollType: 'Independent Roll', poolRollPct: 28, effectiveDropPct: 28, qty: 1 },
+  { gameMode: 'Campaign (Every 5th Stage)', itemId: 'highPotion', itemName: 'Moonlight High Potion', rollType: 'Independent Roll', poolRollPct: 12, effectiveDropPct: 12, qty: 1 },
+
+  // Daily Cursed Shrine
+  { gameMode: 'Daily Cursed Shrine', itemId: 'rewind', itemName: 'Rewind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
+  { gameMode: 'Daily Cursed Shrine', itemId: 'shuffle', itemName: 'Spirit Wind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
+  { gameMode: 'Daily Cursed Shrine', itemId: 'thirdEye', itemName: 'Third Eye', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
+  { gameMode: 'Daily Cursed Shrine', itemId: 'pocket', itemName: 'Spirit Pocket', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 28, effectiveDropPct: 7, qty: 1 },
+  { gameMode: 'Daily Cursed Shrine', itemId: 'potion', itemName: 'Sacred Herb Potion', rollType: 'Independent Roll', poolRollPct: 22, effectiveDropPct: 22, qty: 1 },
+  { gameMode: 'Daily Cursed Shrine', itemId: 'highPotion', itemName: 'Moonlight High Potion', rollType: 'Independent Roll', poolRollPct: 6, effectiveDropPct: 6, qty: 1 },
+
+  // Endless Mode (Per Wave)
+  { gameMode: 'Endless Mode (Per Wave)', itemId: 'rewind', itemName: 'Rewind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 12.5, effectiveDropPct: 3.125, qty: 1 },
+  { gameMode: 'Endless Mode (Per Wave)', itemId: 'shuffle', itemName: 'Spirit Wind', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 12.5, effectiveDropPct: 3.125, qty: 1 },
+  { gameMode: 'Endless Mode (Per Wave)', itemId: 'thirdEye', itemName: 'Third Eye', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 12.5, effectiveDropPct: 3.125, qty: 1 },
+  { gameMode: 'Endless Mode (Per Wave)', itemId: 'pocket', itemName: 'Spirit Pocket', rollType: 'Shared Tool Pool (1 of 4)', poolRollPct: 12.5, effectiveDropPct: 3.125, qty: 1 },
+  { gameMode: 'Endless Mode (Per Wave)', itemId: 'potion', itemName: 'Sacred Herb Potion', rollType: 'Independent Roll', poolRollPct: 10, effectiveDropPct: 10, qty: 1 },
+  { gameMode: 'Endless Mode (Per Wave)', itemId: 'highPotion', itemName: 'Moonlight High Potion', rollType: 'Independent Roll', poolRollPct: 2.5, effectiveDropPct: 2.5, qty: 1 },
+
+  // Chapter 15-Star Chest
+  { gameMode: 'Chapter 15-Star Chest', itemId: 'rewind', itemName: 'Rewind', rollType: 'Guaranteed', poolRollPct: 100, effectiveDropPct: 100, qty: 1 },
+  { gameMode: 'Chapter 15-Star Chest', itemId: 'shuffle', itemName: 'Spirit Wind', rollType: 'Guaranteed', poolRollPct: 100, effectiveDropPct: 100, qty: 1 },
+  { gameMode: 'Chapter 15-Star Chest', itemId: 'thirdEye', itemName: 'Third Eye', rollType: 'Guaranteed', poolRollPct: 100, effectiveDropPct: 100, qty: 1 },
+  { gameMode: 'Chapter 15-Star Chest', itemId: 'pocket', itemName: 'Spirit Pocket', rollType: 'Guaranteed', poolRollPct: 100, effectiveDropPct: 100, qty: 1 },
+  { gameMode: 'Chapter 15-Star Chest', itemId: 'potion', itemName: 'Sacred Herb Potion', rollType: 'None', poolRollPct: 0, effectiveDropPct: 0, qty: 0 },
+  { gameMode: 'Chapter 15-Star Chest', itemId: 'highPotion', itemName: 'Moonlight High Potion', rollType: 'None', poolRollPct: 0, effectiveDropPct: 0, qty: 0 },
+
+  // PvP Spirit Duel
+  { gameMode: 'PvP Spirit Duel', itemId: 'rewind', itemName: 'Rewind', rollType: 'None', poolRollPct: 0, effectiveDropPct: 0, qty: 0 },
+  { gameMode: 'PvP Spirit Duel', itemId: 'shuffle', itemName: 'Spirit Wind', rollType: 'None', poolRollPct: 0, effectiveDropPct: 0, qty: 0 },
+  { gameMode: 'PvP Spirit Duel', itemId: 'thirdEye', itemName: 'Third Eye', rollType: 'None', poolRollPct: 0, effectiveDropPct: 0, qty: 0 },
+  { gameMode: 'PvP Spirit Duel', itemId: 'pocket', itemName: 'Spirit Pocket', rollType: 'None', poolRollPct: 0, effectiveDropPct: 0, qty: 0 },
+  { gameMode: 'PvP Spirit Duel', itemId: 'potion', itemName: 'Sacred Herb Potion', rollType: 'None', poolRollPct: 0, effectiveDropPct: 0, qty: 0 },
+  { gameMode: 'PvP Spirit Duel', itemId: 'highPotion', itemName: 'Moonlight High Potion', rollType: 'None', poolRollPct: 0, effectiveDropPct: 0, qty: 0 },
+];
+
+let activeLootPool: LootPoolEntry[] = DEFAULT_LOOT_POOL.map((row) => ({ ...row }));
+
+export function getDefaultLootPool(): LootPoolEntry[] {
+  return DEFAULT_LOOT_POOL.map((row) => ({ ...row }));
+}
+
+export function getActiveLootPool(): LootPoolEntry[] {
+  return activeLootPool.map((row) => ({ ...row }));
+}
+
+export function setActiveLootPool(entries: LootPoolEntry[]): void {
+  const byKey = new Map<string, LootPoolEntry>();
+  for (const def of DEFAULT_LOOT_POOL) {
+    byKey.set(`${def.gameMode}::${def.itemId}`, { ...def });
+  }
+  for (const item of entries) {
+    const clampedPct = Math.max(0, Math.min(100, Number(item.effectiveDropPct) || 0));
+    const clampedPoolPct = Math.max(0, Math.min(100, Number(item.poolRollPct) || 0));
+    const clampedQty = Math.max(0, Math.min(99, Math.floor(Number(item.qty) || 0)));
+    byKey.set(`${item.gameMode}::${item.itemId}`, {
+      ...item,
+      poolRollPct: clampedPoolPct,
+      effectiveDropPct: clampedPct,
+      qty: clampedQty,
+    });
+  }
+  activeLootPool = Array.from(byKey.values());
+}
+
+export function resetActiveLootPool(): void {
+  activeLootPool = getDefaultLootPool();
+}
+
+export function isLootPoolCustomized(): boolean {
+  if (activeLootPool.length !== DEFAULT_LOOT_POOL.length) return true;
+  for (let i = 0; i < DEFAULT_LOOT_POOL.length; i++) {
+    const a = activeLootPool[i];
+    const b = DEFAULT_LOOT_POOL[i];
+    if (
+      a.rollType !== b.rollType ||
+      Math.abs(a.poolRollPct - b.poolRollPct) > 0.001 ||
+      Math.abs(a.effectiveDropPct - b.effectiveDropPct) > 0.001 ||
+      a.qty !== b.qty
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function rollLootForMode(mode: LootGameMode): InventoryItemId[] {
+  const modeEntries = activeLootPool.filter((e) => e.gameMode === mode && e.qty > 0);
+  const dropped: InventoryItemId[] = [];
+
+  const sharedEntries = modeEntries.filter(
+    (e) => e.rollType.startsWith('Shared') && e.effectiveDropPct > 0
+  );
+  if (sharedEntries.length > 0) {
+    const totalPct = sharedEntries.reduce((sum, e) => sum + e.effectiveDropPct, 0);
+    const scaleMax = Math.max(100, totalPct);
+    const roll = Math.random() * scaleMax;
+    let acc = 0;
+    for (const entry of sharedEntries) {
+      acc += entry.effectiveDropPct;
+      if (roll < acc) {
+        for (let q = 0; q < entry.qty; q++) {
+          dropped.push(entry.itemId);
+        }
+        break;
+      }
+    }
+  }
+
+  for (const entry of modeEntries) {
+    if (entry.rollType === 'Guaranteed') {
+      for (let q = 0; q < entry.qty; q++) {
+        dropped.push(entry.itemId);
+      }
+    } else if (entry.rollType === 'Independent Roll' && entry.effectiveDropPct > 0) {
+      if (Math.random() * 100 < entry.effectiveDropPct) {
+        for (let q = 0; q < entry.qty; q++) {
+          dropped.push(entry.itemId);
+        }
+      }
+    }
+  }
+
+  return dropped;
+}
+
 export function isUsablePotionItem(itemId: InventoryItemId): boolean {
   return itemId === 'potion' || itemId === 'highPotion';
 }
 
 /**
- * Roll stage-clear loot:
- * - Rewind, Spirit Wind, Third Eye, Pocket share a single 28% drop roll (max 1 drops).
- * - Potion has a 22% drop chance (green border, heals 1 heart).
- * - High Potion has a 6% drop chance (purple border, heals 3 hearts).
- * - Every 5th milestone stage grants +6% bonus drop chance.
+ * Roll stage-clear loot using the active loot pool configuration.
  */
-export function rollStageLoot(isMilestone: boolean = false): InventoryItemId[] {
-  const dropped: InventoryItemId[] = [];
-  const milestoneBonus = isMilestone ? 0.06 : 0;
-
-  if (Math.random() < 0.28 + milestoneBonus) {
-    const picked = TOOL_DROP_ITEMS[Math.floor(Math.random() * TOOL_DROP_ITEMS.length)];
-    dropped.push(picked);
+export function rollStageLoot(isMilestone: boolean = false, isDaily: boolean = false): InventoryItemId[] {
+  if (isDaily) {
+    return rollLootForMode('Daily Cursed Shrine');
   }
-
-  if (Math.random() < 0.22 + milestoneBonus) {
-    dropped.push('potion');
-  }
-
-  if (Math.random() < 0.06 + milestoneBonus) {
-    dropped.push('highPotion');
-  }
-
-  return dropped;
+  return rollLootForMode(isMilestone ? 'Campaign (Every 5th Stage)' : 'Campaign (Normal Stage)');
 }
 
 export interface StageDropEntry {
@@ -1198,51 +1357,41 @@ export interface StageDropEntry {
   chancePct: number;
 }
 
+const STAGE_PREVIEW_ORDER: InventoryItemId[] = [
+  'potion',
+  'highPotion',
+  'rewind',
+  'shuffle',
+  'thirdEye',
+  'pocket',
+];
+
 /**
  * Exact possible item drop table for a campaign stage (matches rollStageLoot).
- * Every 5th milestone stage boosts each drop roll by +6%.
  */
 export function getStagePossibleDrops(level: number): StageDropEntry[] {
   const safeLevel = Math.max(1, Math.floor(level));
   const isMilestone = safeLevel % 5 === 0;
-  const milestoneBonusPct = isMilestone ? 6 : 0;
-  const perToolChancePct = Number(((28 + milestoneBonusPct) / TOOL_DROP_ITEMS.length).toFixed(1));
+  const mode: LootGameMode = isMilestone
+    ? 'Campaign (Every 5th Stage)'
+    : 'Campaign (Normal Stage)';
+  const modeEntries = activeLootPool.filter((e) => e.gameMode === mode);
 
-  return [
-    { itemId: 'potion', chancePct: 22 + milestoneBonusPct },
-    { itemId: 'highPotion', chancePct: 6 + milestoneBonusPct },
-    { itemId: 'rewind', chancePct: perToolChancePct },
-    { itemId: 'shuffle', chancePct: perToolChancePct },
-    { itemId: 'thirdEye', chancePct: perToolChancePct },
-    { itemId: 'pocket', chancePct: perToolChancePct },
-  ];
+  return STAGE_PREVIEW_ORDER.map((itemId) => {
+    const found = modeEntries.find((e) => e.itemId === itemId);
+    const pct = found && found.qty > 0 && found.rollType !== 'None' ? found.effectiveDropPct : 0;
+    return {
+      itemId,
+      chancePct: Number(pct.toFixed(2)),
+    };
+  });
 }
 
 /**
- * Roll Endless Mode wave-clear loot:
- * - All 6 items can drop per cleared wave, at half (-100% relative / 2x lower)
- *   the normal stage drop rate and with no boss bonus:
- *   - Rewind, Spirit Wind, Third Eye, Pocket share a 12.5% roll (max 1 drops).
- *   - Potion has a 10% drop chance.
- *   - High Potion has a 2.5% drop chance.
+ * Roll Endless Mode wave-clear loot using the active loot pool configuration.
  */
 export function rollEndlessLoot(): InventoryItemId[] {
-  const dropped: InventoryItemId[] = [];
-
-  if (Math.random() < 0.125) {
-    const picked = TOOL_DROP_ITEMS[Math.floor(Math.random() * TOOL_DROP_ITEMS.length)];
-    dropped.push(picked);
-  }
-
-  if (Math.random() < 0.1) {
-    dropped.push('potion');
-  }
-
-  if (Math.random() < 0.025) {
-    dropped.push('highPotion');
-  }
-
-  return dropped;
+  return rollLootForMode('Endless Mode (Per Wave)');
 }
 
 /** Shatter 1 Mirage decoy tile on the board (Kris Dagger power or Mirror Ward amulet) */

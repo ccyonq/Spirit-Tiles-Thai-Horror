@@ -112,11 +112,30 @@ export interface FirestoreErrorInfo {
   };
 }
 
+export const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'] as const;
+export const LOOT_ADMIN_EMAIL = 'cc.yonq@gmail.com';
+
+export function isLootAdminUser(user: User | null | undefined): boolean {
+  return Boolean(
+    user &&
+      user.emailVerified &&
+      user.email?.trim().toLowerCase() === LOOT_ADMIN_EMAIL
+  );
+}
+
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let auth: Auth | null = null;
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+const sheetsGoogleProvider = new GoogleAuthProvider();
+for (const scope of SCOPES) {
+  sheetsGoogleProvider.addScope(scope);
+}
+sheetsGoogleProvider.setCustomParameters({ prompt: 'consent select_account' });
+
+let cachedSheetsAccessToken: string | null = null;
 
 if (isFirebaseConfigured) {
   try {
@@ -413,7 +432,12 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
     callback(null);
     return () => {};
   }
-  return onAuthStateChanged(auth, callback);
+  return onAuthStateChanged(auth, (user) => {
+    if (!isLootAdminUser(user)) {
+      cachedSheetsAccessToken = null;
+    }
+    callback(user);
+  });
 }
 
 export async function signInWithGoogle(): Promise<User | null> {
@@ -425,8 +449,42 @@ export async function signInWithGoogle(): Promise<User | null> {
   return result.user;
 }
 
+export function getSheetsAccessToken(): string | null {
+  if (!isLootAdminUser(auth?.currentUser)) {
+    cachedSheetsAccessToken = null;
+    return null;
+  }
+  return cachedSheetsAccessToken;
+}
+
+export function clearSheetsAccessToken(): void {
+  cachedSheetsAccessToken = null;
+}
+
+export async function connectGoogleSheets(): Promise<{ user: User; accessToken: string }> {
+  if (!auth) {
+    throw new Error('Firebase authentication is not configured.');
+  }
+  if (!isLootAdminUser(auth.currentUser)) {
+    cachedSheetsAccessToken = null;
+    throw new Error('Only the app owner can access the Google Sheets loot pool.');
+  }
+  const result = await signInWithPopup(auth, sheetsGoogleProvider);
+  if (!isLootAdminUser(result.user)) {
+    cachedSheetsAccessToken = null;
+    throw new Error('Only the app owner can access the Google Sheets loot pool.');
+  }
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  if (!credential?.accessToken) {
+    throw new Error('Failed to get Google Sheets access token from Firebase Auth.');
+  }
+  cachedSheetsAccessToken = credential.accessToken;
+  return { user: result.user, accessToken: cachedSheetsAccessToken };
+}
+
 export async function signOutUser(): Promise<void> {
   clearLocalSaveFiles();
+  cachedSheetsAccessToken = null;
   userCreatedAtCache.clear();
   lbCreatedAtCache.clear();
   writeQueueByUid.clear();

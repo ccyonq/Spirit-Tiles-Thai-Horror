@@ -7,6 +7,7 @@ import {
   Clock,
   Coins,
   Download,
+  FileSpreadsheet,
   Flame,
   Heart,
   Infinity as InfinityIcon,
@@ -1205,6 +1206,7 @@ interface SettingsScreenProps {
   onInstallApp: () => void;
   onOpenIOSGuide: () => void;
   onStartTutorial?: () => void;
+  onOpenLootSheets?: () => void;
   onBack: () => void;
 }
 
@@ -1223,6 +1225,7 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
   onInstallApp,
   onOpenIOSGuide,
   onStartTutorial,
+  onOpenLootSheets,
   onBack,
 }) => {
   const t = i18n[lang];
@@ -1362,6 +1365,23 @@ export const SettingsView: React.FC<SettingsScreenProps> = ({
             </button>
           )}
         </section>
+
+        {onOpenLootSheets && (
+          <section className="p-4 rounded-xl bg-[#120e20]/92 border border-amber-200/22 space-y-2">
+            <button
+              type="button"
+              onClick={onOpenLootSheets}
+              className="w-full min-h-[44px] rounded-xl bg-[#0f2321] hover:bg-[#15312e] border border-emerald-400/40 text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span>
+                {lang === 'th'
+                  ? 'ตารางดรอปไอเทม (Google Sheets)'
+                  : 'Loot Pool (Google Sheets)'}
+              </span>
+            </button>
+          </section>
+        )}
       </main>
     </div>
   );
@@ -1573,6 +1593,7 @@ interface InventoryScreenProps {
   nextHeartInMs: number;
   onUsePotion: (itemId: 'potion' | 'highPotion') => void;
   onOpenMarket: () => void;
+  onOpenLootSheets?: () => void;
   onBack: () => void;
 }
 
@@ -1582,6 +1603,7 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
   nextHeartInMs,
   onUsePotion,
   onOpenMarket,
+  onOpenLootSheets,
   onBack,
 }) => {
   const t = i18n[lang];
@@ -1701,6 +1723,21 @@ export const InventoryView: React.FC<InventoryScreenProps> = ({
               );
             })}
           </div>
+        )}
+
+        {onOpenLootSheets && (
+          <button
+            type="button"
+            onClick={onOpenLootSheets}
+            className="w-full min-h-[42px] rounded-xl bg-[#0f2321]/90 hover:bg-[#15312e] border border-emerald-400/35 text-emerald-100 font-semibold text-xs flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-300 shrink-0" />
+            <span>
+              {lang === 'th'
+                ? 'ดู / ซิงก์ตารางดรอป Google Sheets'
+                : 'View / Sync Loot Pool (Google Sheets)'}
+            </span>
+          </button>
         )}
       </main>
 

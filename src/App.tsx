@@ -61,14 +61,18 @@ import {
   generateDailyShrineLevel,
   generateEndlessWave,
   generateSolvableLevel,
+  getActiveLootPool,
   getEndlessWaveClearBonus,
   getSortedTrayInsertIndex,
   getTodayDateKey,
   isAmuletMilestoneMet,
   isTilePlayable,
+  resetActiveLootPool,
   rollEndlessBlessingChoices,
   rollEndlessLoot,
+  rollLootForMode,
   rollStageLoot,
+  setActiveLootPool,
   shatterAllMirageTiles,
   shatterOneMirageTile,
   shroudUncoveredTiles,
@@ -80,6 +84,7 @@ import {
   type EndlessBlessingId,
   type GeneratedLevel,
   type InventoryItemId,
+  type LootPoolEntry,
   type TrayTile,
 } from './game';
 import {
@@ -87,6 +92,7 @@ import {
   cancelMarketListing,
   claimSoldMarketListings,
   clearLocalSaveFiles,
+  clearSheetsAccessToken,
   computeTotalStars,
   createMarketListing,
   fetchActiveMarketListings,
@@ -94,6 +100,7 @@ import {
   fetchTop50Leaderboard,
   getDefaultProgress,
   isFirebaseAvailable,
+  isLootAdminUser,
   loadOrCreateCloudProgress,
   signInWithGoogle,
   signOutUser,
@@ -134,6 +141,8 @@ import { GameBoard } from './components/GameBoard';
 import { MatchFxOverlay, type FlyingTileAnim, type MatchFxHandle } from './components/MatchFxOverlay';
 import { TutorialOverlay } from './components/TutorialOverlay';
 import { EndlessBlessingModal } from './components/EndlessBlessingModal';
+import { LootPoolSheetView } from './components/LootPoolSheetView';
+import type { SpreadsheetMetadata } from './sheetsLoot';
 
 const SpiritMarket = lazy(() =>
   import('./components/SpiritMarket').then((m) => ({ default: m.SpiritMarket }))
@@ -158,6 +167,7 @@ type ScreenState =
   | 'AMULETS'
   | 'LEADERBOARD'
   | 'SETTINGS'
+  | 'LOOT_SHEETS'
   | 'HOW_TO_PLAY'
   | 'IOS_INSTALL'
   | 'OUT_OF_HEARTS';
@@ -212,6 +222,11 @@ export default function App() {
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketActionPendingId, setMarketActionPendingId] = useState<string | null>(null);
   const [marketError, setMarketError] = useState<string | null>(null);
+  const [activeLootPool, setActiveLootPoolState] = useState<LootPoolEntry[]>(() =>
+    getActiveLootPool()
+  );
+  const [linkedSheetMeta, setLinkedSheetMeta] = useState<SpreadsheetMetadata | null>(null);
+  const [linkedSheetTab, setLinkedSheetTab] = useState<string>('Loot Pool');
 
   // === Core Navigation Stack & Game State ===
   const [navStack, setNavStack] = useState<ScreenState[]>(['MENU']);
@@ -244,6 +259,17 @@ export default function App() {
       !cloudSyncing &&
       !cloudSyncError
   );
+
+  const canManageLootPool = useMemo(() => isLootAdminUser(currentUser), [currentUser]);
+
+  useEffect(() => {
+    if (!canManageLootPool) {
+      clearSheetsAccessToken();
+      if (screen === 'LOOT_SHEETS') {
+        resetToScreen('MENU');
+      }
+    }
+  }, [canManageLootPool, resetToScreen, screen]);
 
   const historyDepthRef = useRef<number>(0);
   const suppressPopCountRef = useRef<number>(0);
@@ -589,6 +615,8 @@ export default function App() {
     setLeaderboardError(null);
     setMarketListings([]);
     setMarketError(null);
+    setLinkedSheetMeta(null);
+    setLinkedSheetTab('Loot Pool');
   }, []);
 
   const syncUserFromCloud = useCallback(
@@ -1519,7 +1547,7 @@ export default function App() {
         : baseCoinReward;
       setCoinsEarned(earnedCoinReward);
 
-      const lootDrops = rollStageLoot(!isDaily && clearedLevel % 5 === 0);
+      const lootDrops = rollStageLoot(!isDaily && clearedLevel % 5 === 0, isDaily);
       setDroppedLoot(lootDrops);
 
       let addRewind = 0;
@@ -2398,16 +2426,34 @@ export default function App() {
       audioEngine.unlock();
       audioEngine.playChestClaim();
       triggerHaptic('unlock');
+      const chestDrops = rollLootForMode('Chapter 15-Star Chest');
+      let addRewind = 0;
+      let addShuffle = 0;
+      let addThirdEye = 0;
+      let addPocket = 0;
+      let addPotion = 0;
+      let addHighPotion = 0;
+      for (const itemId of chestDrops) {
+        if (itemId === 'rewind') addRewind += 1;
+        else if (itemId === 'shuffle') addShuffle += 1;
+        else if (itemId === 'thirdEye') addThirdEye += 1;
+        else if (itemId === 'pocket') addPocket += 1;
+        else if (itemId === 'potion') addPotion += 1;
+        else if (itemId === 'highPotion') addHighPotion += 1;
+      }
+
       commitProgress((prev) => {
         if (prev.claimedChapters.includes(chapter)) return prev;
         return {
           ...prev,
           claimedChapters: [...prev.claimedChapters, chapter].sort((a, b) => a - b),
           spiritCoins: Math.min(1000000, prev.spiritCoins + 40),
-          rewindCount: Math.min(999, prev.rewindCount + 1),
-          shuffleCount: Math.min(999, prev.shuffleCount + 1),
-          thirdEyeCount: Math.min(999, prev.thirdEyeCount + 1),
-          pocketCount: Math.min(999, prev.pocketCount + 1),
+          rewindCount: Math.min(999, prev.rewindCount + addRewind),
+          shuffleCount: Math.min(999, prev.shuffleCount + addShuffle),
+          thirdEyeCount: Math.min(999, prev.thirdEyeCount + addThirdEye),
+          pocketCount: Math.min(999, prev.pocketCount + addPocket),
+          potionCount: Math.min(999, prev.potionCount + addPotion),
+          highPotionCount: Math.min(999, prev.highPotionCount + addHighPotion),
         };
       });
     },
@@ -2731,12 +2777,39 @@ export default function App() {
 
   const handlePvpRewardCoins = useCallback(
     (coins: number) => {
+      const pvpDrops = rollLootForMode('PvP Spirit Duel');
+      let addRewind = 0;
+      let addShuffle = 0;
+      let addThirdEye = 0;
+      let addPocket = 0;
+      let addPotion = 0;
+      let addHighPotion = 0;
+      for (const itemId of pvpDrops) {
+        if (itemId === 'rewind') addRewind += 1;
+        else if (itemId === 'shuffle') addShuffle += 1;
+        else if (itemId === 'thirdEye') addThirdEye += 1;
+        else if (itemId === 'pocket') addPocket += 1;
+        else if (itemId === 'potion') addPotion += 1;
+        else if (itemId === 'highPotion') addHighPotion += 1;
+      }
+
       commitProgress((prev) => ({
         ...prev,
         spiritCoins: Math.min(1000000, prev.spiritCoins + coins),
+        rewindCount: Math.min(999, prev.rewindCount + addRewind),
+        shuffleCount: Math.min(999, prev.shuffleCount + addShuffle),
+        thirdEyeCount: Math.min(999, prev.thirdEyeCount + addThirdEye),
+        pocketCount: Math.min(999, prev.pocketCount + addPocket),
+        potionCount: Math.min(999, prev.potionCount + addPotion),
+        highPotionCount: Math.min(999, prev.highPotionCount + addHighPotion),
       }));
+
+      if (pvpDrops.length > 0) {
+        const names = pvpDrops.map((id) => i18n[langRef.current].items[id].name).join(', ');
+        showStatusToast(`+${names}`, 2800);
+      }
     },
-    [commitProgress]
+    [commitProgress, showStatusToast]
   );
 
   const flyingIdSet = useMemo(() => new Set(flyingIds), [flyingIds]);
@@ -3567,6 +3640,7 @@ export default function App() {
             nextHeartInMs={heartStatus.nextHeartInMs}
             onUsePotion={handleUsePotion}
             onOpenMarket={handleOpenMarket}
+            onOpenLootSheets={canManageLootPool ? () => pushScreen('LOOT_SHEETS') : undefined}
             onBack={popScreen}
           />
         )}
@@ -3654,6 +3728,35 @@ export default function App() {
             onStartTutorial={() => {
               resetToScreen('MENU');
               setShowTutorial(true);
+            }}
+            onOpenLootSheets={canManageLootPool ? () => pushScreen('LOOT_SHEETS') : undefined}
+            onBack={popScreen}
+          />
+        )}
+
+        {isAuthenticatedAndSynced &&
+          canManageLootPool &&
+          !(updateAvailable && screen !== 'PLAYING') &&
+          screen === 'LOOT_SHEETS' && (
+          <LootPoolSheetView
+            lang={lang}
+            activePool={activeLootPool}
+            linkedSheet={linkedSheetMeta}
+            selectedTabTitle={linkedSheetTab}
+            onLinkedSheetChange={(meta, tabTitle) => {
+              if (!canManageLootPool) return;
+              setLinkedSheetMeta(meta);
+              setLinkedSheetTab(tabTitle);
+            }}
+            onApplyLootPool={(entries) => {
+              if (!canManageLootPool) return;
+              setActiveLootPool(entries);
+              setActiveLootPoolState(getActiveLootPool());
+            }}
+            onResetLootPool={() => {
+              if (!canManageLootPool) return;
+              resetActiveLootPool();
+              setActiveLootPoolState(getActiveLootPool());
             }}
             onBack={popScreen}
           />

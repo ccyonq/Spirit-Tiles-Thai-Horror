@@ -60,7 +60,9 @@ import {
   type LeaderboardRow,
   type PlayerProgress,
 } from '../firebase';
-import { ChapterJourneyMap } from './ChapterJourneyMap';
+import { ChapterJourneyMap, type StageAdvanceAnim } from './ChapterJourneyMap';
+import { GameModeSelect } from './GameModeSelect';
+import { buildSpiritTileButtonStyle } from './MainMenuView';
 
 function getItemCardBorderClass(itemId: InventoryItemId): string {
   if (itemId === 'potion') {
@@ -115,7 +117,8 @@ const PortraitTopBar: React.FC<PortraitTopBarProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="min-w-[44px] min-h-[44px] -ml-1 rounded-2xl bg-[#24163b]/80 hover:bg-[#311f4f] border border-purple-300/20 flex items-center justify-center text-purple-100 hover:text-amber-50 transition active:scale-95 cursor-pointer shrink-0"
+          style={buildSpiritTileButtonStyle('phitakhon', { lipPx: 4 })}
+          className="min-w-[44px] min-h-[44px] -ml-1 rounded-[14px] flex items-center justify-center text-purple-100 hover:brightness-115 active:translate-y-[2px] transition cursor-pointer shrink-0"
           aria-label={backLabel}
         >
           <ChevronLeft className="w-5 h-5" />
@@ -147,6 +150,7 @@ interface VictoryScreenProps {
   clearTimeMs: number;
   maxCombo: number;
   onNextLevel: () => void;
+  onReplayLevel: () => void;
   onOpenDailyRankings: () => void;
   onMenu: () => void;
 }
@@ -163,6 +167,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
   clearTimeMs,
   maxCombo,
   onNextLevel,
+  onReplayLevel,
   onOpenDailyRankings,
   onMenu,
 }) => {
@@ -317,12 +322,13 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
         </div>
       </main>
 
-      <footer className="shrink-0 px-4 sm:px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/15 bg-[#120a20]/95 space-y-2">
+      <footer className="shrink-0 px-4 sm:px-5 pt-3 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-purple-300/18 bg-[#120a20]/95 space-y-2.5">
         {isDaily ? (
           <button
             type="button"
             onClick={onOpenDailyRankings}
-            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-fuchsia-500 via-purple-600 to-purple-700 border border-fuchsia-300/55 border-b-[4px] border-b-purple-950 text-amber-50 font-bold text-base shadow-[0_8px_24px_rgba(192,132,252,0.35)] hover:brightness-110 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+            style={buildSpiritTileButtonStyle('phitakhon', { lipPx: 5, strongGlow: true })}
+            className="w-full min-h-[52px] rounded-2xl text-purple-50 font-bold text-base hover:brightness-115 active:translate-y-[2px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
           >
             <Trophy className="w-4 h-4 text-amber-200" />
             <span>{t.lbTabDaily}</span>
@@ -331,20 +337,36 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
           <button
             type="button"
             onClick={onNextLevel}
-            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/80 border-b-[4px] border-b-amber-700 text-[#1d0f05] font-bold text-base shadow-[0_8px_24px_rgba(251,191,36,0.35)] hover:brightness-105 active:translate-y-[1px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
+            style={buildSpiritTileButtonStyle('kuman', { lipPx: 5, strongGlow: true })}
+            className="w-full min-h-[52px] rounded-2xl text-amber-100 font-bold text-base hover:brightness-115 active:translate-y-[2px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
           >
             <span>
               {t.nextLevel} ({t.level} {level + 1})
             </span>
           </button>
         )}
-        <button
-          type="button"
-          onClick={onMenu}
-          className="w-full min-h-[44px] rounded-2xl bg-[#201436]/92 hover:bg-[#2b1b47] border border-purple-300/20 border-b-[3px] border-b-[#0a0514] text-purple-100 font-semibold text-sm transition active:translate-y-[1px] cursor-pointer whitespace-nowrap"
-        >
-          {t.menu}
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onReplayLevel}
+            style={buildSpiritTileButtonStyle(!isDaily && stars < 3 ? 'yant' : 'lantern', {
+              muted: isDaily || stars >= 3,
+              lipPx: 4,
+            })}
+            className="min-h-[46px] px-3 rounded-[14px] font-semibold text-sm text-amber-100 hover:brightness-115 active:translate-y-[2px] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{t.replayStage}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onMenu}
+            style={buildSpiritTileButtonStyle('phitakhon', { muted: true, lipPx: 4 })}
+            className="min-h-[46px] px-3 rounded-[14px] text-purple-100 font-semibold text-sm hover:brightness-115 active:translate-y-[2px] transition cursor-pointer whitespace-nowrap"
+          >
+            {t.menu}
+          </button>
+        </div>
       </footer>
     </div>
   );
@@ -1131,6 +1153,9 @@ export const CompendiumView: React.FC<CompendiumScreenProps> = ({
 interface ChapterMapScreenProps {
   lang: Lang;
   progress: PlayerProgress;
+  advanceAnim?: StageAdvanceAnim | null;
+  onAdvanceComplete?: (toLevel: number) => void;
+  onAdvanceArrivalSound?: () => void;
   onSelectLevel: (level: number) => void;
   onClaimChapterChest: (chapter: number) => void;
   onBack: () => void;
@@ -1139,6 +1164,9 @@ interface ChapterMapScreenProps {
 export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
   lang,
   progress,
+  advanceAnim = null,
+  onAdvanceComplete,
+  onAdvanceArrivalSound,
   onSelectLevel,
   onClaimChapterChest,
   onBack,
@@ -1149,6 +1177,9 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
     <ChapterJourneyMap
       lang={lang}
       progress={progress}
+      advanceAnim={advanceAnim}
+      onAdvanceComplete={onAdvanceComplete}
+      onAdvanceArrivalSound={onAdvanceArrivalSound}
       onSelectLevel={onSelectLevel}
       onClaimChapterChest={onClaimChapterChest}
       onBack={onBack}
@@ -1162,6 +1193,73 @@ export const ChapterMapView: React.FC<ChapterMapScreenProps> = ({
             <div className="flex items-center gap-1.5 font-mono text-xs font-bold tabular-nums">
               <span className="text-amber-300">{progress.totalStars} ★</span>
               <span className="text-purple-300/40">·</span>
+              <span className="inline-flex items-center gap-0.5 text-amber-200">
+                <Coins className="w-3 h-3 text-amber-300" />
+                {progress.spiritCoins}
+              </span>
+            </div>
+          }
+        />
+      }
+    />
+  );
+};
+
+/* === GAME MODE SELECT PORTRAIT SCREEN === */
+interface ModeSelectScreenProps {
+  lang: Lang;
+  progress: PlayerProgress;
+  hearts: number;
+  maxHearts: number;
+  todayDateKey: string;
+  isBusy?: boolean;
+  onSelectCampaign: () => void;
+  onSelectEndless: () => void;
+  onSelectChallenge: () => void;
+  onSelectPvp: () => void;
+  onBack: () => void;
+}
+
+export const ModeSelectView: React.FC<ModeSelectScreenProps> = ({
+  lang,
+  progress,
+  hearts,
+  maxHearts,
+  todayDateKey,
+  isBusy = false,
+  onSelectCampaign,
+  onSelectEndless,
+  onSelectChallenge,
+  onSelectPvp,
+  onBack,
+}) => {
+  const t = i18n[lang];
+
+  return (
+    <GameModeSelect
+      lang={lang}
+      progress={progress}
+      hearts={hearts}
+      maxHearts={maxHearts}
+      todayDateKey={todayDateKey}
+      isBusy={isBusy}
+      onSelectCampaign={onSelectCampaign}
+      onSelectEndless={onSelectEndless}
+      onSelectChallenge={onSelectChallenge}
+      onSelectPvp={onSelectPvp}
+      topBar={
+        <PortraitTopBar
+          title={t.selectModeTitle}
+          backLabel={t.menu}
+          onBack={onBack}
+          icon={<Flame className="w-4 h-4 text-rose-300 shrink-0" />}
+          rightSlot={
+            <div className="flex items-center gap-2 font-mono text-xs font-bold tabular-nums">
+              <span className="inline-flex items-center gap-0.5 text-rose-200">
+                <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500" />
+                {hearts}/{maxHearts}
+              </span>
+              <span className="text-purple-300/35">·</span>
               <span className="inline-flex items-center gap-0.5 text-amber-200">
                 <Coins className="w-3 h-3 text-amber-300" />
                 {progress.spiritCoins}

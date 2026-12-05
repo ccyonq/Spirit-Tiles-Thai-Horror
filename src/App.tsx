@@ -22,6 +22,7 @@ import {
   Store,
   Sparkles,
   CheckCircle2,
+  Play,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -118,12 +119,15 @@ import {
   IOSInstallView,
   InventoryView,
   LeaderboardView,
+  ModeSelectView,
   OutOfHeartsView,
   SettingsView,
   VictoryView,
   formatDurationMs,
   formatRecoveryCountdown,
 } from './components/PortraitScreens';
+import type { StageAdvanceAnim } from './components/ChapterJourneyMap';
+import { MainMenuView } from './components/MainMenuView';
 import { HorrorMistAtmosphere } from './components/HorrorMistAtmosphere';
 import { GameBoard } from './components/GameBoard';
 import { MatchFxOverlay, type FlyingTileAnim, type MatchFxHandle } from './components/MatchFxOverlay';
@@ -141,6 +145,7 @@ const EMPTY_ID_SET = new Set<string>();
 
 type ScreenState =
   | 'MENU'
+  | 'MODE_SELECT'
   | 'PLAYING'
   | 'PVP'
   | 'VICTORY'
@@ -209,15 +214,23 @@ export default function App() {
 
   // === Core Navigation Stack & Game State ===
   const [navStack, setNavStack] = useState<ScreenState[]>(['MENU']);
+  const [stageAdvanceAnim, setStageAdvanceAnim] = useState<StageAdvanceAnim | null>(null);
   const screen: ScreenState = navStack[navStack.length - 1] ?? 'MENU';
   const pushScreen = useCallback((next: ScreenState) => {
+    if (next !== 'CHAPTER_MAP') {
+      setStageAdvanceAnim(null);
+    }
     setNavStack((prev) => (prev[prev.length - 1] === next ? prev : [...prev, next]));
   }, []);
   const popScreen = useCallback(() => {
+    setStageAdvanceAnim(null);
     setNavStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : ['MENU']));
   }, []);
   const resetToScreen = useCallback((next: ScreenState) => {
     setShowLeaveMatchConfirm(false);
+    if (next !== 'CHAPTER_MAP') {
+      setStageAdvanceAnim(null);
+    }
     setNavStack([next]);
   }, []);
   const [gameOverReason, setGameOverReason] = useState<'tray' | 'timeout'>('tray');
@@ -1149,6 +1162,32 @@ export default function App() {
       startLevel(lvl);
     },
     [checkForUpdate, pushScreen, startLevel, updateAvailable]
+  );
+
+  const handleAdvanceToNextStage = useCallback(
+    async (fromLevel: number, toLevel: number) => {
+      audioEngine.unlock();
+      if (updateAvailable) return;
+      const hasUpdate = await checkForUpdate();
+      if (hasUpdate) return;
+
+      const currentHearts = computeHeartState(
+        progressRef.current.hearts,
+        progressRef.current.heartsUpdatedAtMs,
+        Date.now()
+      );
+      if (currentHearts.hearts <= 0) {
+        audioEngine.playBlockedTap();
+        triggerHaptic('danger');
+        pushScreen('OUT_OF_HEARTS');
+        return;
+      }
+
+      audioEngine.playTileTap();
+      setStageAdvanceAnim({ fromLevel, toLevel });
+      setNavStack(['MENU', 'CHAPTER_MAP']);
+    },
+    [checkForUpdate, pushScreen, updateAvailable]
   );
 
   const attemptStartDailyShrine = useCallback(async () => {
@@ -2804,345 +2843,33 @@ export default function App() {
           />
         )}
 
-        {/* === MAIN MENU SCREEN (CLEAN SINGLE-VIEWPORT LAYOUT) === */}
+        {/* === MAIN MENU SCREEN (SPIRIT-TILE THEME) === */}
         {isAuthenticatedAndSynced && screen === 'MENU' && (
-          <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-[max(0.85rem,env(safe-area-inset-top))] pb-[max(1rem,calc(env(safe-area-inset-bottom)+0.4rem))]">
-            <div className="min-h-full flex flex-col justify-between gap-3 sm:gap-4">
-              {/* Minimal Icon-Only Top Bar */}
-              <header className="flex items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleSetLang(lang === 'th' ? 'en' : 'th')}
-                    className="min-h-[44px] px-3 rounded-xl bg-[#1a102b]/82 border border-purple-300/20 text-xs font-bold text-amber-200 hover:border-amber-300/45 active:scale-95 transition cursor-pointer whitespace-nowrap"
-                    aria-label={t.language}
-                  >
-                    {lang === 'th' ? 'ไทย' : 'EN'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleToggleMusic}
-                    title={t.music}
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center hover:border-rose-300/45 active:scale-95 transition cursor-pointer"
-                    aria-label={t.music}
-                  >
-                    <Music
-                      className={`w-4 h-4 ${
-                        progress.musicEnabled ? 'text-rose-300' : 'text-purple-400/35'
-                      }`}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleToggleSfx}
-                    title={t.sfx}
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center hover:border-amber-300/45 active:scale-95 transition cursor-pointer"
-                    aria-label={t.sfx}
-                  >
-                    {progress.sfxEnabled ? (
-                      <Volume2 className="w-4 h-4 text-amber-300" />
-                    ) : (
-                      <VolumeX className="w-4 h-4 text-purple-400/35" />
-                    )}
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {!isInstalled && isInstallable && (
-                    <button
-                      type="button"
-                      onClick={() => void install()}
-                      title={t.installApp}
-                      aria-label={t.installApp}
-                      className="min-w-[44px] min-h-[44px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center text-amber-300 hover:border-amber-300/45 active:scale-95 transition cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                    </button>
-                  )}
-                  {!isInstalled && !isInstallable && isIOS && (
-                    <button
-                      type="button"
-                      onClick={() => pushScreen('IOS_INSTALL')}
-                      title={t.installIOS}
-                      aria-label={t.installIOS}
-                      className="min-w-[44px] min-h-[44px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center text-amber-300 hover:border-amber-300/45 active:scale-95 transition cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => pushScreen('HOW_TO_PLAY')}
-                    title={t.howToPlay}
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-[#1a102b]/82 border border-purple-300/20 flex items-center justify-center text-amber-200 hover:border-amber-300/45 active:scale-95 transition cursor-pointer"
-                    aria-label={t.howToPlay}
-                  >
-                    <BookOpen className="w-4 h-4" />
-                  </button>
-                </div>
-              </header>
-
-              {/* Hero Authentic Game-Tile Trio & Title */}
-              <div className="my-auto py-3 flex flex-col items-center text-center">
-                <HeroTileTrio className="mb-4" />
-
-                <h1
-                  className="font-display text-[34px] sm:text-4xl font-bold tracking-tight text-amber-50 text-balance leading-tight"
-                  style={{
-                    textShadow: '0 4px 16px rgba(10,5,20,0.95)',
-                  }}
-                >
-                  {t.appTitle}
-                </h1>
-                <p className="mt-1 text-sm font-medium text-rose-200/85 tracking-wide">
-                  {t.appSubtitle}
-                </p>
-
-                {/* Clean Unboxed Player Metadata & 3 Hearts Row */}
-                <div className="mt-4 flex flex-col items-center gap-1.5">
-                  <div className="flex items-center justify-center gap-2 text-xs text-purple-100/90 tabular-nums flex-wrap">
-                    <span>
-                      {t.bestLevel} {progress.highestLevel}
-                    </span>
-                    <span aria-hidden="true" className="text-purple-300/40">
-                      ·
-                    </span>
-                    <span className="text-amber-300 font-semibold">{progress.totalStars} ★</span>
-                    <span aria-hidden="true" className="text-purple-300/40">
-                      ·
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                      <Coins className="w-3.5 h-3.5 text-amber-300" />
-                      <span>{progress.spiritCoins}</span>
-                    </span>
-                    <span aria-hidden="true" className="text-purple-300/40">
-                      ·
-                    </span>
-                    <span className="truncate max-w-[120px]">
-                      {progress.displayName || currentUser?.displayName}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-center gap-1.5 text-xs tabular-nums">
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
-                        const filled = idx < heartStatus.hearts;
-                        return (
-                          <Heart
-                            key={idx}
-                            className={`w-4 h-4 ${
-                              filled
-                                ? 'text-rose-400 fill-rose-500'
-                                : 'text-purple-900/90 fill-purple-950/60'
-                            }`}
-                          />
-                        );
-                      })}
-                    </div>
-                    <span className="text-purple-100 font-semibold">
-                      {heartStatus.hearts}/{MAX_HEARTS}
-                    </span>
-                    {heartStatus.hearts < MAX_HEARTS && heartStatus.nextHeartInMs > 0 && (
-                      <span className="font-mono text-[11px] text-rose-200/90">
-                        · {formatRecoveryCountdown(heartStatus.nextHeartInMs)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Clean Game Modes & Icon-Only Utility Dock */}
-              <div className="space-y-2.5 shrink-0">
-                {/* Compact Equipped Thai Amulets Loadout Strip (Tap to open Amulets tab) */}
-                <button
-                  type="button"
-                  onClick={() => openCompendiumTab('amulets')}
-                  className="w-full px-3 py-2 rounded-2xl bg-[#1a102b]/88 hover:bg-[#24163c] border border-amber-300/25 hover:border-amber-300/50 flex items-center justify-between gap-2.5 transition active:scale-[0.99] cursor-pointer"
-                >
-                  <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span className="text-[11px] font-bold text-amber-200">
-                      {t.tabAmulets}
-                    </span>
-                    <span className="text-[10px] font-mono text-purple-200/75 tabular-nums">
-                      ({(progress.equippedAmulets || []).length}/{MAX_EQUIPPED_AMULETS})
-                    </span>
-                  </div>
-                  <div className="flex-1 min-w-0 flex items-center justify-end gap-1.5 overflow-hidden">
-                    {(progress.equippedAmulets || []).length > 0 ? (
-                      (progress.equippedAmulets || []).map((aid) => (
-                        <span
-                          key={aid}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-300/35 text-[10px] font-semibold text-amber-100 min-w-0 overflow-hidden ${
-                            (progress.equippedAmulets || []).length > 1
-                              ? 'max-w-[calc(50%-3px)]'
-                              : 'max-w-full'
-                          }`}
-                        >
-                          <TileIcon
-                            type={AMULET_SPECS[aid].iconTile}
-                            className="w-3.5 h-3.5 rounded shrink-0"
-                          />
-                          <span className="truncate">{t.amulets[aid].name}</span>
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-[10px] text-purple-200/70 truncate">
-                        {t.amuletMenuEmpty}
-                      </span>
-                    )}
-                  </div>
-                </button>
-
-                {/* Dominant Primary Play CTA */}
-                <button
-                  type="button"
-                  onClick={() => void attemptStartLevel(progress.currentLevel)}
-                  disabled={isCheckingUpdate}
-                  className="w-full min-h-[54px] rounded-2xl bg-gradient-to-b from-[#f43f5e] via-[#be123c] to-[#881337] disabled:opacity-80 border border-rose-300/50 border-b-[4px] border-b-[#4c0519] text-amber-50 font-display font-bold text-lg tracking-wide shadow-[0_10px_26px_rgba(190,18,60,0.4)] hover:brightness-110 active:translate-y-0.5 transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
-                >
-                  <Flame className="w-5 h-5 text-amber-200 shrink-0" />
-                  <span>
-                    {isCheckingUpdate
-                      ? t.checkingUpdateLabel
-                      : progress.currentLevel > 1
-                        ? `${t.playContinue} · ${t.level} ${progress.currentLevel}`
-                        : t.playStart}
-                  </span>
-                </button>
-
-                {/* 3 Compact Game Mode Cards (Chibi Emblem + Short Title + Concise Description) */}
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void attemptStartDailyShrine()}
-                    disabled={isCheckingUpdate}
-                    aria-label={t.dailyShrine}
-                    className="min-h-[90px] rounded-2xl bg-[#1a102b]/90 hover:bg-[#24163c] border border-fuchsia-300/28 border-b-[3px] border-b-[#0a0514] px-2 py-2 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer"
-                  >
-                    <StatusEmblem
-                      kind="dailyVictory"
-                      className="w-9 h-9 rounded-xl border border-fuchsia-300/50 shrink-0"
-                    />
-                    <span className="text-xs font-bold text-purple-50 leading-tight whitespace-nowrap">
-                      {t.dailyModeShort}
-                    </span>
-                    <span className="text-[10px] text-fuchsia-200/80 leading-tight truncate max-w-full tabular-nums">
-                      {progress.dailyBestDate === todayDateKey && progress.dailyBestTimeMs > 0
-                        ? formatDurationMs(progress.dailyBestTimeMs)
-                        : t.dailyModeDesc}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void attemptStartEndlessMode()}
-                    disabled={isCheckingUpdate}
-                    aria-label={t.endlessMode}
-                    className={`min-h-[90px] rounded-2xl bg-[#1f122a]/90 hover:bg-[#2a1838] px-2 py-2 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer border-b-[3px] border-b-[#0a0514] ${
-                      heartStatus.hearts <= 0
-                        ? 'border-2 border-amber-300/90'
-                        : 'border border-amber-300/28 hover:border-amber-300/50'
-                    }`}
-                  >
-                    <StatusEmblem
-                      kind="endless"
-                      className="w-9 h-9 rounded-xl border border-amber-300/50 shrink-0"
-                    />
-                    <span className="text-xs font-bold text-amber-50 leading-tight whitespace-nowrap">
-                      {t.endlessModeShort}
-                    </span>
-                    <span className="text-[10px] text-amber-200/80 leading-tight truncate max-w-full tabular-nums">
-                      {t.endlessModeDesc}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      audioEngine.unlock();
-                      pushScreen('PVP');
-                    }}
-                    disabled={isCheckingUpdate}
-                    aria-label={t.pvpTitle}
-                    className="min-h-[90px] rounded-2xl bg-[#24112c]/90 hover:bg-[#30163b] border border-rose-400/32 hover:border-rose-300/55 border-b-[3px] border-b-[#0a0514] px-2 py-2 flex flex-col items-center justify-center text-center gap-1 active:translate-y-0.5 transition cursor-pointer"
-                  >
-                    <StatusEmblem
-                      kind="pvpVictory"
-                      className="w-9 h-9 rounded-xl border border-rose-300/50 shrink-0"
-                    />
-                    <span className="text-xs font-bold text-rose-50 leading-tight whitespace-nowrap">
-                      {t.pvpModeShort}
-                    </span>
-                    <span className="text-[10px] text-rose-200/80 leading-tight truncate max-w-full tabular-nums">
-                      {t.pvpModeDesc}
-                    </span>
-                  </button>
-                </div>
-
-                {/* Clean Icon-Only Utility Dock (Chapters, Bestiary, Inventory, Market, Rankings, Settings) */}
-                <nav
-                  aria-label="Utility menu"
-                  className="grid grid-cols-6 gap-1.5 p-1.5 rounded-2xl bg-[#160d26]/90 border border-purple-300/18"
-                >
-                  <button
-                    type="button"
-                    onClick={() => pushScreen('CHAPTER_MAP')}
-                    title={t.chapterMap}
-                    aria-label={t.chapterMap}
-                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-emerald-300 transition cursor-pointer"
-                  >
-                    <MapIcon className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openCompendiumTab('bestiary')}
-                    title={t.compendium}
-                    aria-label={t.compendium}
-                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-rose-300 transition cursor-pointer"
-                  >
-                    <Ghost className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => pushScreen('INVENTORY')}
-                    title={t.inventory}
-                    aria-label={t.inventory}
-                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-teal-300 transition cursor-pointer"
-                  >
-                    <Package className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleOpenMarket}
-                    title={t.market}
-                    aria-label={t.market}
-                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-amber-300 transition cursor-pointer"
-                  >
-                    <Store className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenLeaderboard('allTime')}
-                    title={t.leaderboard}
-                    aria-label={t.leaderboard}
-                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-yellow-300 transition cursor-pointer"
-                  >
-                    <Trophy className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => pushScreen('SETTINGS')}
-                    title={t.settings}
-                    aria-label={t.settings}
-                    className="min-h-[44px] rounded-xl bg-transparent hover:bg-[#26183f] active:scale-95 flex items-center justify-center text-purple-200 transition cursor-pointer"
-                  >
-                    <Settings className="w-5 h-5" />
-                  </button>
-                </nav>
-              </div>
-            </div>
-          </div>
+          <MainMenuView
+            lang={lang}
+            progress={progress}
+            fallbackDisplayName={currentUser?.displayName}
+            hearts={heartStatus.hearts}
+            nextHeartInMs={heartStatus.nextHeartInMs}
+            isCheckingUpdate={isCheckingUpdate}
+            isInstalled={isInstalled}
+            isInstallable={isInstallable}
+            isIOS={isIOS}
+            onSetLang={handleSetLang}
+            onToggleMusic={handleToggleMusic}
+            onToggleSfx={handleToggleSfx}
+            onInstallApp={() => void install()}
+            onOpenIOSGuide={() => pushScreen('IOS_INSTALL')}
+            onOpenHowToPlay={() => pushScreen('HOW_TO_PLAY')}
+            onOpenAmulets={() => openCompendiumTab('amulets')}
+            onPressPlay={() => pushScreen('MODE_SELECT')}
+            onOpenChapters={() => pushScreen('CHAPTER_MAP')}
+            onOpenBestiary={() => openCompendiumTab('bestiary')}
+            onOpenInventory={() => pushScreen('INVENTORY')}
+            onOpenMarket={handleOpenMarket}
+            onOpenRankings={() => handleOpenLeaderboard('allTime')}
+            onOpenSettings={() => pushScreen('SETTINGS')}
+          />
         )}
 
         {/* === PORTRAIT FORCE UPDATE GATE === */}
@@ -3755,6 +3482,31 @@ export default function App() {
         )}
 
         {/* === FULL-SCREEN PORTRAIT SCREENS === */}
+        {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'MODE_SELECT' && (
+          <ModeSelectView
+            lang={lang}
+            progress={progress}
+            hearts={heartStatus.hearts}
+            maxHearts={MAX_HEARTS}
+            todayDateKey={todayDateKey}
+            isBusy={isCheckingUpdate}
+            onSelectCampaign={() => {
+              audioEngine.unlock();
+              audioEngine.playTileTap();
+              setStageAdvanceAnim(null);
+              pushScreen('CHAPTER_MAP');
+            }}
+            onSelectEndless={() => void attemptStartEndlessMode()}
+            onSelectChallenge={() => void attemptStartDailyShrine()}
+            onSelectPvp={() => {
+              audioEngine.unlock();
+              audioEngine.playTileTap();
+              pushScreen('PVP');
+            }}
+            onBack={popScreen}
+          />
+        )}
+
         {isAuthenticatedAndSynced && !(updateAvailable && screen !== 'PLAYING') && screen === 'VICTORY' && (
           <VictoryView
             lang={lang}
@@ -3767,7 +3519,17 @@ export default function App() {
             timeRemainingSec={Math.ceil(timeRemainingMs / 1000)}
             clearTimeMs={clearTimeMs}
             maxCombo={maxCombo}
-            onNextLevel={() => void attemptStartLevel(levelData.config.level + 1)}
+            onNextLevel={() =>
+              void handleAdvanceToNextStage(
+                levelData.config.level,
+                levelData.config.level + 1
+              )
+            }
+            onReplayLevel={() =>
+              levelData.config.isDaily
+                ? void attemptStartDailyShrine()
+                : void attemptStartLevel(levelData.config.level)
+            }
             onOpenDailyRankings={() => {
               resetToScreen('MENU');
               handleOpenLeaderboard('daily');
@@ -3881,9 +3643,24 @@ export default function App() {
           <ChapterMapView
             lang={lang}
             progress={progress}
-            onSelectLevel={(lvl) => void attemptStartLevel(lvl)}
+            advanceAnim={stageAdvanceAnim}
+            onAdvanceArrivalSound={() => {
+              audioEngine.playStarChime(2);
+              triggerHaptic('match');
+            }}
+            onAdvanceComplete={(targetLvl) => {
+              setStageAdvanceAnim(null);
+              startLevel(targetLvl);
+            }}
+            onSelectLevel={(lvl) => {
+              setStageAdvanceAnim(null);
+              void attemptStartLevel(lvl);
+            }}
             onClaimChapterChest={handleClaimChapterChest}
-            onBack={popScreen}
+            onBack={() => {
+              setStageAdvanceAnim(null);
+              popScreen();
+            }}
           />
         )}
 

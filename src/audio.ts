@@ -512,6 +512,48 @@ class SpiritAudioEngine {
     osc.stop(now + 0.06);
   }
 
+  /** Crisp wooden tile-slide + delicate temple chime when switching mode cards */
+  public playCardSwitch(direction: 'left' | 'right' = 'right'): void {
+    this.unlock();
+    if (!this.isSfxActive() || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Subtle directional wood-tile tick
+    const tick = this.ctx.createOscillator();
+    const tickEnv = this.ctx.createGain();
+    tick.type = 'triangle';
+    const startFreq = direction === 'right' ? 460 : 390;
+    const endFreq = direction === 'right' ? 250 : 210;
+    tick.frequency.setValueAtTime(startFreq, now);
+    tick.frequency.exponentialRampToValueAtTime(endFreq, now + 0.048);
+
+    tickEnv.gain.setValueAtTime(0.001, now);
+    tickEnv.gain.linearRampToValueAtTime(0.26, now + 0.005);
+    tickEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+    tick.connect(tickEnv);
+    tickEnv.connect(this.sfxGain);
+    tick.start(now);
+    tick.stop(now + 0.06);
+
+    // 2. Delicate Thai chime overtone shimmer
+    const chime = this.ctx.createOscillator();
+    const chimeEnv = this.ctx.createGain();
+    chime.type = 'sine';
+    const chimeFreq = direction === 'right' ? 880 : 784;
+    chime.frequency.setValueAtTime(chimeFreq, now + 0.01);
+    chime.frequency.exponentialRampToValueAtTime(chimeFreq * 1.04, now + 0.075);
+
+    chimeEnv.gain.setValueAtTime(0.0001, now);
+    chimeEnv.gain.linearRampToValueAtTime(0.095, now + 0.015);
+    chimeEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+
+    chime.connect(chimeEnv);
+    chimeEnv.connect(this.sfxGain);
+    chime.start(now);
+    chime.stop(now + 0.09);
+  }
+
   /** Pitch-escalating ghostly temple bell/chime + combo chord flourish on 3-match */
   public playMatchCombo(comboLevel: number): void {
     this.unlock();

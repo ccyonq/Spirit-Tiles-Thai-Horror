@@ -35,8 +35,22 @@ export interface SpiritLoreEntry {
 export interface TranslationDict {
   appTitle: string;
   appSubtitle: string;
+  playBtn: string;
   playContinue: string;
   playStart: string;
+  selectModeTitle: string;
+  selectModeSub: string;
+  modeCampaignTitle: string;
+  modeCampaignDesc: string;
+  modeEndlessTitle: string;
+  modeEndlessDesc: string;
+  modeChallengeTitle: string;
+  modeChallengeDesc: string;
+  modePvpTitle: string;
+  modePvpDesc: string;
+  replayStage: string;
+  movingToStage: string;
+  enterStageNow: string;
   signInGoogle: string;
   signOut: string;
   signedInAs: string;
@@ -416,8 +430,22 @@ export const i18n: Record<Lang, TranslationDict> = {
   en: {
     appTitle: 'Spirit Tiles',
     appSubtitle: 'Thai Horror · Curse of the Three Realms',
+    playBtn: 'Play',
     playContinue: 'Continue Ritual',
     playStart: 'Begin Ritual',
+    selectModeTitle: 'Game Modes',
+    selectModeSub: 'Choose your path into the realms',
+    modeCampaignTitle: 'Campaign',
+    modeCampaignDesc: 'Journey across cursed Thai biomes on the chapter map, clear stages, and earn 3 stars to unlock offering chests.',
+    modeEndlessTitle: 'Endless',
+    modeEndlessDesc: 'Relaxed strategic mode with no timer and 0 Hearts required. Draft Shrine Blessings every 2 waves and farm Spirit Gold.',
+    modeChallengeTitle: 'Challenge',
+    modeChallengeDesc: 'Daily global seeded board. Race for the fastest clear time, climb the daily rankings, and restore +1 ♥ on clear.',
+    modePvpTitle: 'PvP',
+    modePvpDesc: '1v1 spirit duel on identical boards. Match 3 to send curse tiles to your rival or counter-deflect incoming attacks.',
+    replayStage: 'Replay Stage',
+    movingToStage: 'Advancing to Level {level}...',
+    enterStageNow: 'Enter Now',
     signInGoogle: 'Sign in with Google',
     signOut: 'Sign Out',
     signedInAs: 'Signed in',
@@ -527,6 +555,8 @@ export const i18n: Record<Lang, TranslationDict> = {
       'Old Crematorium Mist',
       'Midnight Shrine',
       'Eclipse of Three Realms',
+      'Celestial Cloud Heaven',
+      'Naraka Spirit Abyss',
     ],
     ghostBadge: 'Spirit Badge',
     displayName: 'Display Name',
@@ -960,8 +990,22 @@ export const i18n: Record<Lang, TranslationDict> = {
   th: {
     appTitle: 'ไพ่ผีไทย',
     appSubtitle: 'คำสาปสามภพ · Spirit Tiles',
+    playBtn: 'เล่น',
     playContinue: 'ดำเนินพิธีต่อ',
     playStart: 'เริ่มพิธีกรรม',
+    selectModeTitle: 'เลือกโหมดการเล่น',
+    selectModeSub: 'เลือกเส้นทางเข้าสู่แดนอาถรรพ์',
+    modeCampaignTitle: 'เนื้อเรื่อง',
+    modeCampaignDesc: 'ออกเดินทางผ่านดินแดนอาถรรพ์ตามแผนที่ด่าน เคลียร์ฉากและสะสมให้ครบ 3 ดาวเพื่อเปิดหีบของขลังประจำบท',
+    modeEndlessTitle: 'ไร้สิ้นสุด',
+    modeEndlessDesc: 'โหมดผ่อนคลายไร้เวลาจับและใช้ 0 หัวใจ เลือกพรศาลเจ้าทุก 2 เวฟ พร้อมฟาร์มเหรียญอาคมและไอเทมได้ตามจังหวะของคุณ',
+    modeChallengeTitle: 'ชาเลนจ์รายวัน',
+    modeChallengeDesc: 'ด่านอาถรรพ์รายวันกระดานเดียวกันทั่วโลก ทำเวลาให้ไวที่สุดเพื่อติดอันดับ และฟื้นฟูหัวใจ +1 ♥ เมื่อผ่านด่าน',
+    modePvpTitle: 'ประลอง PvP',
+    modePvpDesc: 'ดวลสด 1v1 บนกระดานเดียวกัน จับคู่ 3 เพื่อส่งไพ่คำสาปให้คู่แข่ง หรือจับคู่ให้ทันเพื่อสะท้อนการโจมตีกลับ',
+    replayStage: 'เล่นซ้ำด่านนี้',
+    movingToStage: 'กำลังเดินทางสู่ด่าน {level}...',
+    enterStageNow: 'เข้าด่านทันที',
     signInGoogle: 'เข้าสู่ระบบด้วย Google',
     signOut: 'ออกจากระบบ',
     signedInAs: 'เข้าสู่ระบบแล้ว',
@@ -1071,6 +1115,8 @@ export const i18n: Record<Lang, TranslationDict> = {
       'เมรุเก่าในหมอก',
       'ศาลาราตรีอาถรรพ์',
       'จันทรุปราคาสามภพ',
+      'สวรรค์ชั้นฟ้า',
+      'แดนยมโลกอาถรรพ์',
     ],
     ghostBadge: 'ตราวิญญาณ',
     displayName: 'ชื่อผู้เล่น',
@@ -1514,5 +1560,9 @@ export function getLevelDisplayName(level: number, lang: Lang): string {
 
 export function getChapterTitle(chapterIndex: number, lang: Lang): string {
   const names = i18n[lang].chapterNames;
-  return names[(chapterIndex - 1) % names.length];
+  if (chapterIndex <= names.length) {
+    return names[Math.max(0, chapterIndex - 1)];
+  }
+  // Beyond Chapter 7, alternate between the upper cosmic realms (Heaven & Naraka Abyss)
+  return names[5 + ((chapterIndex - 6) % 2)];
 }

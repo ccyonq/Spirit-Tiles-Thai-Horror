@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Gift,
   Lock,
   Navigation,
@@ -14,10 +15,20 @@ import biomeBanyanImg from '../assets/images/biome_banyan_grove_1796458177114.jp
 import biomeCrematoriumImg from '../assets/images/biome_crematorium_mist_1796458176790.jpg';
 import biomeShrineImg from '../assets/images/biome_midnight_shrine_1796458176641.jpg';
 import biomeEclipseImg from '../assets/images/biome_eclipse_realms_1796458176494.jpg';
+import biomeHeavenImg from '../assets/images/biome_celestial_heaven_1796461413718.jpg';
+import biomeUnderworldImg from '../assets/images/biome_astral_underworld_1796461413907.jpg';
+
+export interface StageAdvanceAnim {
+  fromLevel: number;
+  toLevel: number;
+}
 
 export interface ChapterJourneyMapProps {
   lang: Lang;
   progress: PlayerProgress;
+  advanceAnim?: StageAdvanceAnim | null;
+  onAdvanceComplete?: (toLevel: number) => void;
+  onAdvanceArrivalSound?: () => void;
   onSelectLevel: (level: number) => void;
   onClaimChapterChest: (chapter: number) => void;
   onBack: () => void;
@@ -30,6 +41,7 @@ interface BiomeVisual {
   fallbackGradient: string;
   seamColor: string;
   accentTint: string;
+  midScrimOpacity?: number;
 }
 
 const CHAPTER_BIOMES: BiomeVisual[] = [
@@ -68,22 +80,54 @@ const CHAPTER_BIOMES: BiomeVisual[] = [
     seamColor: '#19121a',
     accentTint: 'rgba(224, 186, 148, 0.24)',
   },
+  {
+    image: biomeHeavenImg,
+    alt: 'Celestial Cloud Heaven gilded Thai pavilions above the moon',
+    fallbackGradient: 'linear-gradient(180deg, #1f2238 0%, #2e2f4d 50%, #1d1828 100%)',
+    seamColor: '#1e1f33',
+    accentTint: 'rgba(248, 227, 176, 0.28)',
+    midScrimOpacity: 0.48,
+  },
+  {
+    image: biomeUnderworldImg,
+    alt: 'Naraka Spirit Abyss cosmic obsidian gates and ember lanterns',
+    fallbackGradient: 'linear-gradient(180deg, #181115 0%, #2a1816 50%, #151018 100%)',
+    seamColor: '#171116',
+    accentTint: 'rgba(245, 169, 108, 0.26)',
+    midScrimOpacity: 0.32,
+  },
 ];
+
+function getBiomeForChapter(chapter: number): BiomeVisual {
+  if (chapter <= CHAPTER_BIOMES.length) {
+    return CHAPTER_BIOMES[Math.max(0, chapter - 1)];
+  }
+  // Above Chapter 7, cycle strictly within the celestial/underworld cosmic realms
+  // instead of regressing visually back down to Chapter 1's earthly temple.
+  return CHAPTER_BIOMES[5 + ((chapter - 6) % 2)];
+}
 
 // Virtual SVG coordinates for each 10-level chapter section
 const VIEW_W = 360;
 const CHAPTER_H = 960;
 const TOP_PAD = 112;
 const BOTTOM_PAD = 76;
-const LEVEL_STEP_Y = (CHAPTER_H - TOP_PAD - BOTTOM_PAD) / 9; // ~85.78px vertical rhythm
+const LEVEL_STEP_Y = (CHAPTER_H - TOP_PAD - BOTTOM_PAD) / 9;
 
 // Organic winding S-curve horizontal percentages (0..100) from bottom (index 0) to top (index 9).
-// Even chapters mirror horizontally so the entry/exit seam at x=50% connects smoothly with matching slope!
+// Even chapters mirror horizontally so entry/exit seams at x=50% connect smoothly with matching tangent.
 const BASE_X_PCT = [38, 24, 27, 46, 68, 76, 66, 44, 26, 35];
 
 interface Point2D {
   x: number;
   y: number;
+}
+
+interface CubicSegment {
+  p1: Point2D;
+  c1: Point2D;
+  c2: Point2D;
+  p2: Point2D;
 }
 
 function getChapterNodes(chapter: number) {
@@ -94,7 +138,6 @@ function getChapterNodes(chapter: number) {
     const rawPct = BASE_X_PCT[idx];
     const xPct = isMirrored ? 100 - rawPct : rawPct;
     const x = (xPct / 100) * VIEW_W;
-    // idx 0 = bottom of chapter, idx 9 = top of chapter (scroll UP to climb!)
     const y = CHAPTER_H - BOTTOM_PAD - idx * LEVEL_STEP_Y;
     return {
       level: startLvl + idx,
@@ -106,17 +149,39 @@ function getChapterNodes(chapter: number) {
   });
 }
 
-/**
- * Converts a Catmull-Rom segment between p1 and p2 (using neighbors p0, p3)
- * into an exact cubic Bezier SVG path segment for organic, natural curves.
- */
-function buildCatmullRomSegment(p0: Point2D, p1: Point2D, p2: Point2D, p3: Point2D): string {
+function getCatmullRomCubic(p0: Point2D, p1: Point2D, p2: Point2D, p3: Point2D): CubicSegment {
   const tension = 6;
-  const c1x = p1.x + (p2.x - p0.x) / tension;
-  const c1y = p1.y + (p2.y - p0.y) / tension;
-  const c2x = p2.x - (p3.x - p1.x) / tension;
-  const c2y = p2.y - (p3.y - p1.y) / tension;
-  return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  return {
+    p1,
+    c1: {
+      x: p1.x + (p2.x - p0.x) / tension,
+      y: p1.y + (p2.y - p0.y) / tension,
+    },
+    c2: {
+      x: p2.x - (p3.x - p1.x) / tension,
+      y: p2.y - (p3.y - p1.y) / tension,
+    },
+    p2,
+  };
+}
+
+function evalCubic(seg: CubicSegment, t: number): Point2D {
+  const mt = 1 - t;
+  const mt2 = mt * mt;
+  const t2 = t * t;
+  const a = mt2 * mt;
+  const b = 3 * mt2 * t;
+  const c = 3 * mt * t2;
+  const d = t2 * t;
+  return {
+    x: a * seg.p1.x + b * seg.c1.x + c * seg.c2.x + d * seg.p2.x,
+    y: a * seg.p1.y + b * seg.c1.y + c * seg.c2.y + d * seg.p2.y,
+  };
+}
+
+function buildCatmullRomSegment(p0: Point2D, p1: Point2D, p2: Point2D, p3: Point2D): string {
+  const seg = getCatmullRomCubic(p0, p1, p2, p3);
+  return `M ${seg.p1.x.toFixed(1)} ${seg.p1.y.toFixed(1)} C ${seg.c1.x.toFixed(1)} ${seg.c1.y.toFixed(1)}, ${seg.c2.x.toFixed(1)} ${seg.c2.y.toFixed(1)}, ${seg.p2.x.toFixed(1)} ${seg.p2.y.toFixed(1)}`;
 }
 
 function buildFullCurvePath(points: Point2D[]): string {
@@ -131,36 +196,153 @@ function buildFullCurvePath(points: Point2D[]): string {
     if (i === 0) {
       parts.push(seg);
     } else {
-      // Strip leading `M x y ` so it forms one continuous SVG path
       parts.push(seg.replace(/^M\s+[\d.-]+\s+[\d.-]+\s+/, ''));
     }
   }
   return parts.join(' ');
 }
 
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * Builds the exact sequence of global-space cubic Bezier segments connecting `fromLevel` to `toLevel`,
+ * matching the SVG winding curves identically (even across chapter biome seams).
+ */
+function buildGlobalAdvanceSegments(
+  fromLevel: number,
+  toLevel: number,
+  maxChapter: number
+): CubicSegment[] {
+  const segments: CubicSegment[] = [];
+  const step = toLevel >= fromLevel ? 1 : -1;
+  const totalSteps = Math.abs(toLevel - fromLevel);
+
+  for (let s = 0; s < totalSteps; s++) {
+    const lvlA = fromLevel + s * step;
+    const lvlB = lvlA + step;
+    const lowLvl = Math.min(lvlA, lvlB);
+    const highLvl = Math.max(lvlA, lvlB);
+    const chLow = Math.ceil(lowLvl / 10);
+    const chHigh = Math.ceil(highLvl / 10);
+
+    const buildChapterPointsGlobal = (ch: number) => {
+      const stackIdx = maxChapter - ch;
+      const yOffset = stackIdx * CHAPTER_H;
+      const hasPrev = ch > 1;
+      const hasNext = ch < maxChapter;
+      const nodes = getChapterNodes(ch);
+      const pts: Point2D[] = [];
+      const lvls: number[] = [];
+      if (hasPrev) {
+        pts.push({ x: VIEW_W * 0.5, y: yOffset + CHAPTER_H });
+        lvls.push(nodes[0].level - 1);
+      }
+      for (const n of nodes) {
+        pts.push({ x: n.x, y: yOffset + n.y });
+        lvls.push(n.level);
+      }
+      if (hasNext) {
+        pts.push({ x: VIEW_W * 0.5, y: yOffset });
+        lvls.push(nodes[nodes.length - 1].level + 1);
+      }
+      return { pts, lvls };
+    };
+
+    if (chLow === chHigh) {
+      const { pts, lvls } = buildChapterPointsGlobal(chLow);
+      const idxA = lvls.indexOf(lvlA);
+      const idxB = lvls.indexOf(lvlB);
+      if (idxA >= 0 && idxB >= 0) {
+        const iLow = Math.min(idxA, idxB);
+        const p0 = pts[Math.max(0, iLow - 1)];
+        const p1 = pts[iLow];
+        const p2 = pts[iLow + 1];
+        const p3 = pts[Math.min(pts.length - 1, iLow + 2)];
+        const cubic = getCatmullRomCubic(p0, p1, p2, p3);
+        if (step > 0) {
+          segments.push(cubic);
+        } else {
+          segments.push({ p1: cubic.p2, c1: cubic.c2, c2: cubic.c1, p2: cubic.p1 });
+        }
+      }
+    } else {
+      // Cross-biome transition: lvlA (top of chLow) -> seam -> lvlB (bottom of chHigh)
+      const lowData = buildChapterPointsGlobal(chLow);
+      const highData = buildChapterPointsGlobal(chHigh);
+      const iExit = lowData.pts.length - 2; // top node -> top seam
+      const exitCubic = getCatmullRomCubic(
+        lowData.pts[Math.max(0, iExit - 1)],
+        lowData.pts[iExit],
+        lowData.pts[iExit + 1],
+        lowData.pts[iExit + 1]
+      );
+      const entryCubic = getCatmullRomCubic(
+        highData.pts[0],
+        highData.pts[0],
+        highData.pts[1],
+        highData.pts[Math.min(highData.pts.length - 1, 2)]
+      );
+      if (step > 0) {
+        segments.push(exitCubic, entryCubic);
+      } else {
+        segments.push(
+          { p1: entryCubic.p2, c1: entryCubic.c2, c2: entryCubic.c1, p2: entryCubic.p1 },
+          { p1: exitCubic.p2, c1: exitCubic.c2, c2: exitCubic.c1, p2: exitCubic.p1 }
+        );
+      }
+    }
+  }
+
+  return segments;
+}
+
+interface MovingMarkerState {
+  xPct: number;
+  globalY: number;
+  hopY: number;
+  scale: number;
+  phase: 'depart' | 'moving' | 'arrived';
+  trailPoints: Point2D[];
+}
+
 export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
   lang,
   progress,
+  advanceAnim = null,
+  onAdvanceComplete,
+  onAdvanceArrivalSound,
   onSelectLevel,
   onClaimChapterChest,
   topBar,
 }) => {
   const t = i18n[lang];
-  const maxChapter = Math.max(5, Math.ceil((progress.highestLevel + 2) / 10));
-  const playerChapter = Math.min(maxChapter, Math.max(1, Math.ceil(progress.currentLevel / 10)));
+  const highestNeededLevel = Math.max(
+    progress.highestLevel + 2,
+    advanceAnim ? Math.max(advanceAnim.fromLevel, advanceAnim.toLevel) + 2 : 1
+  );
+  const maxChapter = Math.max(6, Math.ceil(highestNeededLevel / 10));
+  const focusLevel = advanceAnim ? advanceAnim.fromLevel : progress.currentLevel;
+  const playerChapter = Math.min(maxChapter, Math.max(1, Math.ceil(focusLevel / 10)));
 
   const [activeChapter, setActiveChapter] = useState<number>(playerChapter);
   const [chestToast, setChestToast] = useState<string | null>(null);
   const [showLocateBtn, setShowLocateBtn] = useState<boolean>(false);
+  const [movingMarker, setMovingMarker] = useState<MovingMarkerState | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const chapterRefs = useRef<Record<number, HTMLElement | null>>({});
   const currentNodeRef = useRef<HTMLButtonElement | null>(null);
   const chestToastTimerRef = useRef<number | null>(null);
   const didInitialScrollRef = useRef<boolean>(false);
+  const advanceCompletedRef = useRef<boolean>(false);
 
-  // Chapters ordered top-to-bottom: [maxChapter, ..., 2, 1] so Level 1 is at the bottom
-  // and scrolling UP naturally ascends through higher chapters and biomes.
+  const onAdvanceCompleteRef = useRef(onAdvanceComplete);
+  onAdvanceCompleteRef.current = onAdvanceComplete;
+  const onAdvanceArrivalSoundRef = useRef(onAdvanceArrivalSound);
+  onAdvanceArrivalSoundRef.current = onAdvanceArrivalSound;
+
   const chaptersTopToBottom = useMemo(
     () => Array.from({ length: maxChapter }, (_, idx) => maxChapter - idx),
     [maxChapter]
@@ -192,15 +374,161 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, []);
 
-  // Automatically center the player's current location on first mount
+  // Standard initial scroll when NOT playing an advance presentation
   useEffect(() => {
+    if (advanceAnim) return;
     if (didInitialScrollRef.current) return;
     didInitialScrollRef.current = true;
     const raf = window.requestAnimationFrame(() => {
       scrollToPlayer('auto');
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [scrollToPlayer]);
+  }, [advanceAnim, scrollToPlayer]);
+
+  // === STAGE-ADVANCE PRESENTATION ANIMATION (Moving Along the Curved Path) ===
+  useEffect(() => {
+    if (!advanceAnim) {
+      setMovingMarker(null);
+      advanceCompletedRef.current = false;
+      return;
+    }
+
+    advanceCompletedRef.current = false;
+    const segments = buildGlobalAdvanceSegments(
+      advanceAnim.fromLevel,
+      advanceAnim.toLevel,
+      maxChapter
+    );
+    if (segments.length === 0) {
+      onAdvanceCompleteRef.current?.(advanceAnim.toLevel);
+      return;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const departMs = prefersReducedMotion ? 100 : 340;
+    const travelMs = prefersReducedMotion ? 320 : segments.length > 1 ? 1320 : 1080;
+    const dwellMs = prefersReducedMotion ? 260 : 620;
+
+    const startPt = segments[0].p1;
+    const endPt = segments[segments.length - 1].p2;
+
+    const centerScrollOnY = (globalY: number) => {
+      const scroller = scrollContainerRef.current;
+      if (!scroller) return;
+      const targetTop = Math.max(0, globalY - scroller.clientHeight * 0.5);
+      scroller.scrollTop = targetTop;
+    };
+
+    // Snap camera immediately to the cleared stage before starting departure
+    centerScrollOnY(startPt.y);
+    setMovingMarker({
+      xPct: (startPt.x / VIEW_W) * 100,
+      globalY: startPt.y,
+      hopY: 0,
+      scale: 1,
+      phase: 'depart',
+      trailPoints: [startPt],
+    });
+
+    const sampleAt = (u: number): Point2D => {
+      const clamped = Math.max(0, Math.min(1, u));
+      const scaled = clamped * segments.length;
+      const segIdx = Math.min(segments.length - 1, Math.floor(scaled));
+      const localT = scaled - segIdx;
+      return evalCubic(segments[segIdx], localT);
+    };
+
+    let rafId = 0;
+    let arrivalSoundPlayed = false;
+    const t0 = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = now - t0;
+
+      if (elapsed < departMs) {
+        const p = elapsed / departMs;
+        setMovingMarker({
+          xPct: (startPt.x / VIEW_W) * 100,
+          globalY: startPt.y,
+          hopY: -Math.sin(p * Math.PI) * 5,
+          scale: 1 + Math.sin(p * Math.PI) * 0.08,
+          phase: 'depart',
+          trailPoints: [startPt],
+        });
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      if (elapsed < departMs + travelMs) {
+        const rawU = (elapsed - departMs) / travelMs;
+        const easedU = easeInOutCubic(rawU);
+        const pos = sampleAt(easedU);
+
+        // Sample progressive glowing trail from start up to current avatar position
+        const sampleCount = Math.max(2, Math.round(easedU * 24));
+        const trail: Point2D[] = [];
+        for (let i = 0; i <= sampleCount; i++) {
+          trail.push(sampleAt((easedU * i) / sampleCount));
+        }
+
+        const hopCount = segments.length > 1 ? 4 : 3;
+        const hopY = prefersReducedMotion ? 0 : -Math.abs(Math.sin(rawU * Math.PI * hopCount)) * 8;
+        const scale = prefersReducedMotion ? 1 : 1.04 + Math.abs(Math.sin(rawU * Math.PI * hopCount)) * 0.06;
+
+        centerScrollOnY(pos.y);
+        setMovingMarker({
+          xPct: (pos.x / VIEW_W) * 100,
+          globalY: pos.y,
+          hopY,
+          scale,
+          phase: 'moving',
+          trailPoints: trail,
+        });
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      if (!arrivalSoundPlayed) {
+        arrivalSoundPlayed = true;
+        onAdvanceArrivalSoundRef.current?.();
+      }
+
+      if (elapsed < departMs + travelMs + dwellMs) {
+        const settleP = Math.min(1, (elapsed - departMs - travelMs) / 280);
+        const bounceScale = 1 + Math.sin(settleP * Math.PI) * 0.14;
+
+        const fullTrail: Point2D[] = [];
+        for (let i = 0; i <= 24; i++) {
+          fullTrail.push(sampleAt(i / 24));
+        }
+
+        centerScrollOnY(endPt.y);
+        setMovingMarker({
+          xPct: (endPt.x / VIEW_W) * 100,
+          globalY: endPt.y,
+          hopY: 0,
+          scale: bounceScale,
+          phase: 'arrived',
+          trailPoints: fullTrail,
+        });
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      if (!advanceCompletedRef.current) {
+        advanceCompletedRef.current = true;
+        onAdvanceCompleteRef.current?.(advanceAnim.toLevel);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [advanceAnim, maxChapter]);
 
   // Track which chapter is currently centered in view and whether the player pin is off-screen
   useEffect(() => {
@@ -228,6 +556,11 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       }
       setActiveChapter(closestCh);
 
+      if (advanceAnim) {
+        setShowLocateBtn(false);
+        return;
+      }
+
       const node = currentNodeRef.current;
       if (node) {
         const nodeRect = node.getBoundingClientRect();
@@ -249,7 +582,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       scroller.removeEventListener('scroll', handleScroll);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
-  }, [chaptersAsc, playerChapter]);
+  }, [advanceAnim, chaptersAsc, playerChapter]);
 
   const handleClaim = (chapter: number, canClaim: boolean) => {
     if (!canClaim) return;
@@ -263,6 +596,20 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       setChestToast(null);
     }, 2600);
   };
+
+  const handleSkipAdvance = () => {
+    if (!advanceAnim || advanceCompletedRef.current) return;
+    advanceCompletedRef.current = true;
+    onAdvanceComplete?.(advanceAnim.toLevel);
+  };
+
+  const totalMapHeight = maxChapter * CHAPTER_H;
+  const activeTrailSvgPath = useMemo(() => {
+    if (!movingMarker || movingMarker.trailPoints.length < 2) return '';
+    return movingMarker.trailPoints
+      .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+      .join(' ');
+  }, [movingMarker]);
 
   return (
     <div className="relative z-10 flex-1 flex flex-col min-h-0 animate-fade-in">
@@ -278,8 +625,9 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
               <button
                 key={ch}
                 type="button"
+                disabled={Boolean(advanceAnim)}
                 onClick={() => scrollToChapter(ch)}
-                className={`relative min-h-[36px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition cursor-pointer ${
+                className={`relative min-h-[36px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60 ${
                   isActive
                     ? 'bg-stone-200/95 text-[#19161d] shadow-sm'
                     : 'bg-[#211d27]/90 text-stone-300/80 border border-stone-300/15 hover:bg-[#2c2633]'
@@ -302,13 +650,16 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
 
         <button
           type="button"
+          disabled={Boolean(advanceAnim)}
           onClick={() => scrollToPlayer('smooth')}
           aria-label={t.lbYou}
           title={`${t.lbYou} · ${t.level} ${progress.currentLevel}`}
-          className="shrink-0 min-h-[36px] px-2.5 rounded-xl bg-[#241f2a] hover:bg-[#312a38] border border-amber-200/35 text-amber-100 text-[11px] font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+          className="shrink-0 min-h-[36px] px-2.5 rounded-xl bg-[#241f2a] hover:bg-[#312a38] border border-amber-200/35 text-amber-100 text-[11px] font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-60"
         >
           <Navigation className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-          <span className="tabular-nums">{progress.currentLevel}</span>
+          <span className="tabular-nums">
+            {advanceAnim ? advanceAnim.toLevel : progress.currentLevel}
+          </span>
         </button>
       </div>
 
@@ -328,7 +679,8 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
       >
         <div className="relative w-full">
           {chaptersTopToBottom.map((chapter) => {
-            const biome = CHAPTER_BIOMES[(chapter - 1) % CHAPTER_BIOMES.length];
+            const biome = getBiomeForChapter(chapter);
+            const midOpacity = biome.midScrimOpacity ?? 0.34;
             const nodes = getChapterNodes(chapter);
             const chapterStars = nodes.reduce(
               (sum, n) => sum + (progress.levelStars[String(n.level)] ?? 0),
@@ -340,7 +692,6 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
             const hasPrevChapter = chapter > 1;
             const hasNextChapter = chapter < maxChapter;
 
-            // Construct continuous spline points from bottom seam -> 10 level nodes -> top seam
             const bottomSeam: Point2D = { x: VIEW_W * 0.5, y: CHAPTER_H };
             const topSeam: Point2D = { x: VIEW_W * 0.5, y: 0 };
 
@@ -351,8 +702,12 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
 
             const fullRoadPath = buildFullCurvePath(pathPoints);
 
-            // Build unlocked/traveled road segments separately so progress glows gently
-            // in warm neutral sand/gold while future stretches stay soft muted stone.
+            // During advance animation, hold back lighting the newest segment until the player walks it
+            const staticLitCapLevel =
+              advanceAnim && movingMarker?.phase !== 'arrived'
+                ? Math.min(progress.highestLevel, advanceAnim.fromLevel)
+                : progress.highestLevel;
+
             const unlockedSegments: string[] = [];
             const pointLevels: number[] = [];
             if (hasPrevChapter) pointLevels.push(nodes[0].level - 1);
@@ -362,7 +717,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
             for (let i = 0; i < pathPoints.length - 1; i++) {
               const segStartLvl = pointLevels[i];
               const segEndLvl = pointLevels[i + 1];
-              if (segEndLvl <= progress.highestLevel && segStartLvl <= progress.highestLevel) {
+              if (segEndLvl <= staticLitCapLevel && segStartLvl <= staticLitCapLevel) {
                 const p0 = pathPoints[Math.max(0, i - 1)];
                 const p1 = pathPoints[i];
                 const p2 = pathPoints[i + 1];
@@ -392,14 +747,12 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-center opacity-80"
                   />
-                  {/* Balanced atmospheric scrim so the natural path, dots, and stars stay crisp */}
                   <div
                     className="absolute inset-0"
                     style={{
-                      background: `linear-gradient(180deg, ${biome.seamColor} 0%, rgba(16,14,20,0.44) 11%, rgba(16,14,20,0.34) 50%, rgba(16,14,20,0.46) 89%, ${biome.seamColor} 100%)`,
+                      background: `linear-gradient(180deg, ${biome.seamColor} 0%, rgba(16,14,20,${Math.min(0.62, midOpacity + 0.1).toFixed(2)}) 11%, rgba(16,14,20,${midOpacity.toFixed(2)}) 50%, rgba(16,14,20,${Math.min(0.62, midOpacity + 0.12).toFixed(2)}) 89%, ${biome.seamColor} 100%)`,
                     }}
                   />
-                  {/* Gentle warm vignette around edges */}
                   <div
                     className="absolute inset-0"
                     style={{
@@ -438,7 +791,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                     <button
                       type="button"
                       onClick={() => handleClaim(chapter, canClaimChest)}
-                      disabled={!canClaimChest}
+                      disabled={!canClaimChest || Boolean(advanceAnim)}
                       className={`min-h-[36px] px-3 rounded-xl text-[11px] font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap transition ${
                         chestClaimed
                           ? 'bg-emerald-950/80 text-emerald-200/90 border border-emerald-400/30 cursor-default'
@@ -460,7 +813,6 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                   aria-hidden="true"
                   className="absolute inset-0 w-full h-full pointer-events-none z-10"
                 >
-                  {/* Soft earthen shadow beneath the winding trail */}
                   <path
                     d={fullRoadPath}
                     fill="none"
@@ -469,7 +821,6 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                  {/* Base neutral stone footpath */}
                   <path
                     d={fullRoadPath}
                     fill="none"
@@ -478,7 +829,6 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                  {/* Subtle natural dotted pebble center line along entire road */}
                   <path
                     d={fullRoadPath}
                     fill="none"
@@ -488,7 +838,6 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                     strokeDasharray="2 10"
                   />
 
-                  {/* Warm stone-sand lit path along unlocked / traveled segments */}
                   {unlockedSegments.map((d, segIdx) => (
                     <g key={segIdx}>
                       <path
@@ -516,8 +865,11 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                   {nodes.map((node) => {
                     const unlocked = node.level <= progress.highestLevel;
                     const stars = progress.levelStars[String(node.level)] ?? 0;
-                    const isCurrent = node.level === progress.currentLevel;
+                    const isCurrent = !advanceAnim && node.level === progress.currentLevel;
                     const isCleared = stars > 0;
+                    const isAdvanceOrigin = advanceAnim?.fromLevel === node.level;
+                    const isAdvanceDest = advanceAnim?.toLevel === node.level;
+                    const arrivedAtDest = isAdvanceDest && movingMarker?.phase === 'arrived';
 
                     return (
                       <div
@@ -528,7 +880,17 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                         }}
                         className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
                       >
-                        {/* Player Current Location Pin above active node */}
+                        {/* Departure celebration ring on cleared stage */}
+                        {isAdvanceOrigin && movingMarker?.phase === 'depart' && (
+                          <div className="pointer-events-none absolute w-[68px] h-[68px] rounded-full border-2 border-amber-200/80 animate-ping" />
+                        )}
+
+                        {/* Arrival celebration ring on destination stage */}
+                        {arrivedAtDest && (
+                          <div className="pointer-events-none absolute w-[74px] h-[74px] rounded-full border-2 border-amber-200/90 animate-ping" />
+                        )}
+
+                        {/* Static Player Current Location Pin (hidden while gliding animation runs) */}
                         {isCurrent && (
                           <div className="pointer-events-none absolute bottom-[calc(100%+7px)] left-1/2 -translate-x-1/2 flex flex-col items-center z-30">
                             <div className="flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-[#1e1a24]/95 border border-amber-200/80 shadow-[0_6px_18px_rgba(0,0,0,0.65)] whitespace-nowrap">
@@ -542,32 +904,33 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                                 {t.lbYou}
                               </span>
                             </div>
-                            {/* Pin pointer tail */}
                             <div className="w-2.5 h-2.5 -mt-1.5 rotate-45 bg-[#1e1a24] border-r border-b border-amber-200/80" />
                           </div>
                         )}
 
-                        {/* Circular Level Dot Button (>= 44px touch target) */}
+                        {/* Circular Level Dot Button */}
                         <button
                           ref={isCurrent ? currentNodeRef : undefined}
                           type="button"
-                          disabled={!unlocked}
+                          disabled={!unlocked || Boolean(advanceAnim)}
                           onClick={() => onSelectLevel(node.level)}
                           aria-label={`${t.level} ${node.level}${isCurrent ? ` (${t.lbYou})` : ''}`}
-                          className={`relative rounded-full flex items-center justify-center transition active:scale-95 ${
-                            isCurrent
-                              ? 'w-[52px] h-[52px] bg-gradient-to-b from-[#3d3229] to-[#231d19] border-[2.5px] border-amber-200 text-amber-50 shadow-[0_0_0_5px_rgba(245,222,179,0.22),0_8px_18px_rgba(0,0,0,0.65)] cursor-pointer hover:brightness-110'
-                              : unlocked
-                                ? isCleared
-                                  ? 'w-12 h-12 bg-gradient-to-b from-[#2f2b34] to-[#1e1b23] border-2 border-stone-200/70 text-stone-50 shadow-[0_5px_14px_rgba(0,0,0,0.58)] cursor-pointer hover:border-amber-200/80 hover:brightness-110'
-                                  : 'w-12 h-12 bg-gradient-to-b from-[#2b2730] to-[#1b1820] border-2 border-stone-300/45 text-stone-100 shadow-[0_5px_14px_rgba(0,0,0,0.55)] cursor-pointer hover:border-stone-200/75'
-                                : 'w-11 h-11 bg-[#18151d]/82 border border-stone-400/25 text-stone-400/55 shadow-[0_3px_10px_rgba(0,0,0,0.45)] cursor-not-allowed'
+                          className={`relative rounded-full flex items-center justify-center transition duration-200 active:scale-95 ${
+                            isCurrent || arrivedAtDest
+                              ? 'w-[52px] h-[52px] bg-gradient-to-b from-[#3d3229] to-[#231d19] border-[2.5px] border-amber-200 text-amber-50 shadow-[0_0_0_5px_rgba(245,222,179,0.28),0_8px_18px_rgba(0,0,0,0.65)] cursor-pointer hover:brightness-110'
+                              : isAdvanceDest
+                                ? 'w-[50px] h-[50px] bg-gradient-to-b from-[#332a24] to-[#1e1918] border-2 border-amber-200/65 text-amber-100 shadow-[0_0_16px_rgba(245,222,179,0.22)]'
+                                : unlocked
+                                  ? isCleared
+                                    ? 'w-12 h-12 bg-gradient-to-b from-[#2f2b34] to-[#1e1b23] border-2 border-stone-200/70 text-stone-50 shadow-[0_5px_14px_rgba(0,0,0,0.58)] cursor-pointer hover:border-amber-200/80 hover:brightness-110'
+                                    : 'w-12 h-12 bg-gradient-to-b from-[#2b2730] to-[#1b1820] border-2 border-stone-300/45 text-stone-100 shadow-[0_5px_14px_rgba(0,0,0,0.55)] cursor-pointer hover:border-stone-200/75'
+                                  : 'w-11 h-11 bg-[#18151d]/82 border border-stone-400/25 text-stone-400/55 shadow-[0_3px_10px_rgba(0,0,0,0.45)] cursor-not-allowed'
                           }`}
                         >
-                          {unlocked ? (
+                          {unlocked || isAdvanceDest ? (
                             <span
                               className={`font-bold tabular-nums leading-none ${
-                                isCurrent ? 'text-[15px]' : 'text-sm'
+                                isCurrent || arrivedAtDest ? 'text-[15px]' : 'text-sm'
                               }`}
                             >
                               {node.level}
@@ -606,14 +969,94 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
               </section>
             );
           })}
+
+          {/* Global Overlay for Stage-Advance Glowing Trail & Gliding Player Avatar */}
+          {advanceAnim && movingMarker && (
+            <div
+              className="pointer-events-none absolute inset-x-0 top-0 z-30"
+              style={{ height: `${totalMapHeight}px` }}
+            >
+              {/* Progressive Lit Golden Trail Drawn Directly Behind the Traveling Avatar */}
+              {activeTrailSvgPath && (
+                <svg
+                  viewBox={`0 0 ${VIEW_W} ${totalMapHeight}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full"
+                >
+                  <path
+                    d={activeTrailSvgPath}
+                    fill="none"
+                    stroke="rgba(251, 191, 36, 0.34)"
+                    strokeWidth={14}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={activeTrailSvgPath}
+                    fill="none"
+                    stroke="rgba(254, 243, 199, 0.92)"
+                    strokeWidth={4.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+
+              {/* Animated Traveling Player Avatar Medallion */}
+              <div
+                style={{
+                  left: `${movingMarker.xPct}%`,
+                  top: `${movingMarker.globalY}px`,
+                  transform: `translate3d(-50%, calc(-100% - 14px + ${movingMarker.hopY.toFixed(1)}px), 0) scale(${movingMarker.scale.toFixed(3)})`,
+                }}
+                className="absolute flex flex-col items-center will-change-transform"
+              >
+                <div className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full bg-[#241d2c] border-2 border-amber-200 shadow-[0_0_24px_rgba(251,191,36,0.55),0_8px_20px_rgba(0,0,0,0.7)] whitespace-nowrap">
+                  <div className="w-7 h-7 rounded-full bg-[#31273d] border border-amber-200/70 flex items-center justify-center overflow-hidden shrink-0">
+                    <TileIcon type={progress.avatarBadge} className="w-6 h-6 rounded-full" />
+                  </div>
+                  <span className="text-[11px] font-bold tracking-wide text-amber-100">
+                    {t.lbYou}
+                  </span>
+                </div>
+                <div className="w-3 h-3 -mt-1.5 rotate-45 bg-[#241d2c] border-r-2 border-b-2 border-amber-200" />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Safe-area bottom breathing space under Level 1 */}
         <div className="h-[max(1.5rem,env(safe-area-inset-bottom))] bg-[#1a1620]" />
       </main>
 
+      {/* Stage-Advance Presentation Status Bar + Instant Enter Button */}
+      {advanceAnim && (
+        <div className="absolute inset-x-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex justify-center">
+          <div className="w-full max-w-[380px] rounded-2xl bg-[#1b1623]/94 backdrop-blur-md border border-amber-200/45 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_12px_30px_rgba(0,0,0,0.68)]">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-amber-100 truncate">
+                {t.movingToStage.replace('{level}', String(advanceAnim.toLevel))}
+              </div>
+              <div className="text-[11px] text-stone-300/75 truncate">
+                {t.chapterPrefix} {Math.ceil(advanceAnim.toLevel / 10)} ·{' '}
+                {getChapterTitle(Math.ceil(advanceAnim.toLevel / 10), lang)}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleSkipAdvance}
+              className="shrink-0 min-h-[38px] px-3 rounded-xl bg-amber-300 hover:bg-amber-200 text-[#1b1409] text-xs font-bold flex items-center gap-1 transition active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <span>{t.enterStageNow}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Floating Quick Return-to-Player Pill when scrolled away */}
-      {showLocateBtn && (
+      {!advanceAnim && showLocateBtn && (
         <button
           type="button"
           onClick={() => scrollToPlayer('smooth')}

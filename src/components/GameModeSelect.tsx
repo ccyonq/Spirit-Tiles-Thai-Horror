@@ -289,6 +289,8 @@ export const GameModeSelect: React.FC<GameModeSelectProps> = ({
                   <img
                     src={mode.image}
                     alt={mode.alt}
+                    loading="eager"
+                    decoding="sync"
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                       e.currentTarget.style.opacity = '0';

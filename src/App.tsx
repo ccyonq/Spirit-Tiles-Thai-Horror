@@ -143,6 +143,12 @@ import { TutorialOverlay } from './components/TutorialOverlay';
 import { EndlessBlessingModal } from './components/EndlessBlessingModal';
 import { LootPoolSheetView } from './components/LootPoolSheetView';
 import type { SpreadsheetMetadata } from './sheetsLoot';
+import {
+  getAssetPreloadSnapshot,
+  preloadAllGameAssets,
+  unsubscribeAssetPreload,
+  type AssetPreloadProgress,
+} from './assetPreloader';
 
 const SpiritMarket = lazy(() =>
   import('./components/SpiritMarket').then((m) => ({ default: m.SpiritMarket }))
@@ -252,12 +258,28 @@ export default function App() {
   const [gameOverReason, setGameOverReason] = useState<'tray' | 'timeout'>('tray');
   const todayDateKey = getTodayDateKey();
 
+  const [assetProgress, setAssetProgress] = useState<AssetPreloadProgress>(() =>
+    getAssetPreloadSnapshot()
+  );
+  const assetsReady = assetProgress.done;
+
+  useEffect(() => {
+    const handleProgress = (next: AssetPreloadProgress) => {
+      setAssetProgress(next);
+    };
+    void preloadAllGameAssets(handleProgress);
+    return () => {
+      unsubscribeAssetPreload(handleProgress);
+    };
+  }, []);
+
   const isAuthenticatedAndSynced = Boolean(
     authReady &&
       currentUser &&
       cloudSyncedUid === currentUser.uid &&
       !cloudSyncing &&
-      !cloudSyncError
+      !cloudSyncError &&
+      assetsReady
   );
 
   const canManageLootPool = useMemo(() => isLootAdminUser(currentUser), [currentUser]);
@@ -1185,15 +1207,11 @@ export default function App() {
     [checkForUpdate, pushScreen, startLevel, updateAvailable]
   );
 
-  const handleBackToMapAfterClear = useCallback((clearedLevel: number) => {
+  const handleNextStageAfterClear = useCallback((clearedLevel: number) => {
     audioEngine.unlock();
     audioEngine.playTileTap();
     const nextLevel = clearedLevel + 1;
-    if (progressRef.current.currentLevel === nextLevel) {
-      setStageAdvanceAnim({ fromLevel: clearedLevel, toLevel: nextLevel });
-    } else {
-      setStageAdvanceAnim(null);
-    }
+    setStageAdvanceAnim({ fromLevel: clearedLevel, toLevel: nextLevel, autoStart: true });
     setNavStack(['MENU', 'CHAPTER_MAP']);
   }, []);
 
@@ -2755,11 +2773,11 @@ export default function App() {
   );
 
   // === Compute Board Geometry & Tile Cover States (Safe across 320px phones to tablets) ===
-  const layerLiftPx = Math.ceil(Math.max(2, levelData.config.maxLayers) * 3.5);
+  const layerLiftPx = Math.ceil(Math.max(1, levelData.config.maxLayers - 1) * 3.5);
   const unitSize = useMemo(() => {
-    const uW = (stageSize.width - 12) / levelData.gridCols;
-    const uH = (stageSize.height - layerLiftPx - 12) / levelData.gridRows;
-    return Math.max(13, Math.min(31, Math.floor(Math.min(uW, uH))));
+    const uW = (stageSize.width - 6) / levelData.gridCols;
+    const uH = (stageSize.height - layerLiftPx - 8) / levelData.gridRows;
+    return Math.max(15, Math.min(39, Math.floor(Math.min(uW, uH))));
   }, [layerLiftPx, levelData.gridCols, levelData.gridRows, stageSize.height, stageSize.width]);
 
   const tilePx = unitSize * 2;
@@ -2884,6 +2902,8 @@ export default function App() {
             isOnline={isOnline}
             cloudSyncing={cloudSyncing}
             cloudSyncError={cloudSyncError}
+            assetsReady={assetsReady}
+            assetLoadRatio={assetProgress.ratio}
             authActionPending={authActionPending}
             authError={authError}
             onSetLang={handleSetLang}
@@ -3241,7 +3261,7 @@ export default function App() {
             {/* === LAYERED PUZZLE BOARD STAGE === */}
             <main
               ref={boardStageRef}
-              className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden px-1.5 sm:px-2 py-1"
+              className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden px-1 py-0.5"
             >
               {/* Floating Non-Shifting Banners & Event Toasts */}
               {(mechanicBanner || eventToast) && (
@@ -3274,7 +3294,7 @@ export default function App() {
                 </div>
               )}
 
-              <div style={{ paddingTop: `${Math.round(layerLiftPx * 0.5)}px` }}>
+              <div style={{ paddingTop: `${layerLiftPx}px` }}>
                 <GameBoard
                   renderedBoardTiles={renderedBoardTiles}
                   unitSize={unitSize}
@@ -3571,7 +3591,7 @@ export default function App() {
             timeRemainingSec={Math.ceil(timeRemainingMs / 1000)}
             clearTimeMs={clearTimeMs}
             maxCombo={maxCombo}
-            onBackToMap={() => handleBackToMapAfterClear(levelData.config.level)}
+            onNextStage={() => handleNextStageAfterClear(levelData.config.level)}
             onReplayLevel={() =>
               levelData.config.isDaily
                 ? void attemptStartDailyShrine()
@@ -3695,8 +3715,12 @@ export default function App() {
               audioEngine.playStarChime(2);
               triggerHaptic('match');
             }}
-            onAdvanceComplete={() => {
+            onAdvanceComplete={(toLevel) => {
+              const shouldAutoStart = Boolean(stageAdvanceAnim?.autoStart);
               setStageAdvanceAnim(null);
+              if (shouldAutoStart) {
+                void attemptStartLevel(toLevel);
+              }
             }}
             onSelectLevel={(lvl) => {
               setStageAdvanceAnim(null);

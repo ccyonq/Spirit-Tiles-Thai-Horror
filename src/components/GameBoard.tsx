@@ -105,9 +105,9 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
           isEnteringBoard ? 'animate-tile-enter' : ''
         } ${isCursedActive && playable ? 'animate-cursed-pulse' : ''}`}
         style={{
-          width: `${tilePx - 2}px`,
+          width: `${tilePx - 1}px`,
           height: `${tilePx + 3}px`,
-          left: `${col * unitSize + 1}px`,
+          left: `${col * unitSize + 0.5}px`,
           top: `${row * unitSize - layer * 3.5}px`,
           zIndex: layer * 100 + row,
           contain: 'layout style',
@@ -149,7 +149,7 @@ const BoardTileItem: React.FC<BoardTileItemProps> = React.memo(
           boxShadow: playable ? '0 4px 8px rgba(6,2,14,0.74)' : undefined,
         }}
       >
-        <div className="w-full h-full p-[2px] flex items-center justify-center relative overflow-hidden rounded-[12px]">
+        <div className="w-full h-full p-[1.5px] flex items-center justify-center relative overflow-hidden rounded-[12px]">
           {isHiddenShadow ? (
             lanternPeekActive ? (
               <>

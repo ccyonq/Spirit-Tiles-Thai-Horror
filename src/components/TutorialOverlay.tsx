@@ -97,31 +97,31 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ lang, onComple
       type: 'lotus',
       title: `${t.tiles.lotus} / ${t.tiles.yant}`,
       desc: t.tilePowerLotusDesc,
-      accent: 'border-emerald-500/40 bg-emerald-950/30',
+      accent: 'border-pink-400/45 bg-pink-950/30',
     },
     {
       type: 'incense',
       title: t.tiles.incense,
       desc: t.tilePowerIncenseDesc,
-      accent: 'border-cyan-500/40 bg-cyan-950/30',
+      accent: 'border-rose-400/45 bg-rose-950/30',
     },
     {
       type: 'lantern',
       title: t.tiles.lantern,
       desc: t.tilePowerLanternDesc,
-      accent: 'border-sky-400/40 bg-sky-950/30',
+      accent: 'border-cyan-400/45 bg-cyan-950/30',
     },
     {
       type: 'kris',
       title: t.tiles.kris,
       desc: t.tilePowerKrisDesc,
-      accent: 'border-purple-400/40 bg-purple-950/30',
+      accent: 'border-indigo-400/45 bg-indigo-950/30',
     },
     {
       type: 'kuman',
       title: t.tiles.kuman,
       desc: t.tilePowerKumanDesc,
-      accent: 'border-amber-400/40 bg-amber-950/30',
+      accent: 'border-amber-400/45 bg-amber-950/30',
     },
   ];
 

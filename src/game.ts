@@ -265,18 +265,19 @@ export function isTilePlayable(tile: BoardTile, boardTiles: BoardTile[]): boolea
 
 function buildLayoutSlots(
   config: LevelConfig,
-  rand: () => number
+  rand: () => number,
+  compactBounds = true
 ): { slots: SlotCoord[]; gridCols: number; gridRows: number } {
   const targetCount = config.triplets * 3;
-  const gridCols = 12;
-  const gridRows = 14;
+  const gridCols = 10;
+  const gridRows = 12;
 
   const layerCandidates: Array<{ col: number; row: number; layer: number; priority: number }> = [];
 
   for (let layer = 0; layer < config.maxLayers; layer++) {
     const offset = layer % 2 === 1 ? 1 : 0;
-    const insetCol = Math.min(Math.floor(layer / 2), 2);
-    const insetRow = Math.min(Math.floor(layer / 2), 2);
+    const insetCol = Math.min(Math.floor(layer / 2), 1);
+    const insetRow = Math.min(Math.floor(layer / 2), 1);
 
     const minC = insetCol * 2 + offset;
     const maxC = gridCols - 2 - insetCol * 2 - offset;
@@ -295,7 +296,7 @@ function buildLayoutSlots(
 
         switch (config.patternName) {
           case 'pagoda':
-            include = dx + dy * 0.85 <= 6.8 - layer * 0.45;
+            include = dx + dy * 0.85 <= 5.8 - layer * 0.35;
             weight = 10 - (dx + dy);
             break;
           case 'cross':
@@ -303,15 +304,15 @@ function buildLayoutSlots(
             weight = 10 - Math.min(dx, dy) - layer * 0.4;
             break;
           case 'pillars':
-            include = dx >= 1.5 || dy <= 2.5 || layer >= 2;
+            include = dx >= 1.2 || dy <= 2.2 || layer >= 2;
             weight = 10 - dy * 0.7;
             break;
           case 'diamond':
-            include = dx + dy <= 7.2 - layer * 0.35;
+            include = dx + dy <= 6.0 - layer * 0.3;
             weight = 10 - (dx + dy);
             break;
           case 'altar':
-            include = layer === 0 ? true : dx <= 4.2 && dy <= 4.5;
+            include = layer === 0 ? true : dx <= 3.5 && dy <= 3.8;
             weight = 10 - (dx * 0.6 + dy * 0.8);
             break;
           default:
@@ -332,9 +333,10 @@ function buildLayoutSlots(
     }
   }
 
+  const maxScanLayers = Math.max(config.maxLayers, 5);
   if (layerCandidates.length < targetCount) {
     const existingKeys = new Set(layerCandidates.map((s) => `${s.layer}:${s.col}:${s.row}`));
-    for (let layer = 0; layer < Math.max(config.maxLayers, 5); layer++) {
+    for (let layer = 0; layer < maxScanLayers; layer++) {
       const offset = layer % 2 === 1 ? 1 : 0;
       for (let r = offset; r <= gridRows - 2 - offset; r += 2) {
         for (let c = offset; c <= gridCols - 2 - offset; c += 2) {
@@ -379,7 +381,7 @@ function buildLayoutSlots(
   while (chosen.length < targetCount && safety < 500) {
     safety++;
     let addedAny = false;
-    for (let layer = 0; layer < config.maxLayers && chosen.length < targetCount; layer++) {
+    for (let layer = 0; layer < maxScanLayers && chosen.length < targetCount; layer++) {
       const pool = byLayer.get(layer);
       if (!pool || pool.length === 0) continue;
       const quota = layerWeights[layer] || 1;
@@ -410,11 +412,40 @@ function buildLayoutSlots(
     chosen.pop();
   }
 
+  // Trim empty outer margin on solo boards while keeping relative overlap/adjacency identical
+  if (compactBounds && chosen.length > 0) {
+    let minCol = Infinity;
+    let maxCol = -Infinity;
+    let minRow = Infinity;
+    let maxRow = -Infinity;
+    for (const s of chosen) {
+      if (s.col < minCol) minCol = s.col;
+      if (s.col > maxCol) maxCol = s.col;
+      if (s.row < minRow) minRow = s.row;
+      if (s.row > maxRow) maxRow = s.row;
+    }
+    const spanCols = maxCol - minCol + 2;
+    const spanRows = maxRow - minRow + 2;
+    const finalGridCols = Math.max(6, spanCols);
+    const finalGridRows = Math.max(6, spanRows);
+    const padCol = Math.floor((finalGridCols - spanCols) / 2);
+    const padRow = Math.floor((finalGridRows - spanRows) / 2);
+    for (const s of chosen) {
+      s.col = s.col - minCol + padCol;
+      s.row = s.row - minRow + padRow;
+    }
+    return { slots: chosen, gridCols: finalGridCols, gridRows: finalGridRows };
+  }
+
   return { slots: chosen, gridCols, gridRows };
 }
 
-function buildSolvableBoardFromConfig(config: LevelConfig, rand: () => number): GeneratedLevel {
-  const { slots, gridCols, gridRows } = buildLayoutSlots(config, rand);
+function buildSolvableBoardFromConfig(
+  config: LevelConfig,
+  rand: () => number,
+  compactBounds = true
+): GeneratedLevel {
+  const { slots, gridCols, gridRows } = buildLayoutSlots(config, rand, compactBounds);
   const actualTriplets = Math.floor(slots.length / 3);
 
   // Ensure Krasue appears when krasueRoam is active; include Lotus/Yant for Holy Seal excitement
@@ -669,7 +700,7 @@ export function generatePvpBoard(seed: string): GeneratedLevel {
     patternName: patterns[seedHash % patterns.length],
   };
 
-  return buildSolvableBoardFromConfig(config, rand);
+  return buildSolvableBoardFromConfig(config, rand, false);
 }
 
 /**
@@ -683,8 +714,8 @@ export function spawnIncomingPvpTiles(
   boardTiles: BoardTile[],
   tileType: TileType,
   attackId: string,
-  gridCols = 12,
-  gridRows = 14,
+  gridCols = 10,
+  gridRows = 12,
   curseCombo = 1
 ): { tiles: BoardTile[]; spawnedIds: string[]; appliedMirage: boolean; appliedCursed: boolean } {
   const nextTiles = [...boardTiles];
@@ -749,11 +780,11 @@ export function spawnIncomingPvpTiles(
       }
     }
 
-    // Extreme fallback if layers 0..5 are somehow packed: stack on layer 6
+    // Extreme fallback if layers 0..5 are somehow packed: stack on layer 6 inside grid bounds
     if (!chosen) {
       chosen = {
-        col: 2 + i * 3,
-        row: 4 + (i % 2) * 2,
+        col: Math.min(gridCols - 2, 1 + i * 3),
+        row: Math.min(gridRows - 2, 3 + (i % 2) * 2),
         layer: 6,
       };
     }
@@ -875,7 +906,7 @@ export function updateBoardAfterRemoval(
 }
 
 /**
- * Holy Water / Monastic Seal Bonus (triggered when matching White Lotus or Sacred Yant):
+ * Holy Water / Monastic Seal Bonus (triggered when matching Pink Lotus or Sacred Yant):
  * Automatically snaps up to `snapCount` Sai Sin bound tiles, or reveals up to `revealCount` Shadow tiles.
  */
 export function applyHolySealBonus(

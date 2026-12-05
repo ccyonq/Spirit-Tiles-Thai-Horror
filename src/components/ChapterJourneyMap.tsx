@@ -34,6 +34,7 @@ import biomeUnderworldImg from '../assets/images/biome_astral_underworld_1796461
 export interface StageAdvanceAnim {
   fromLevel: number;
   toLevel: number;
+  autoStart?: boolean;
 }
 
 export interface ChapterJourneyMapProps {
@@ -798,7 +799,8 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
                   <img
                     src={biome.image}
                     alt={biome.alt}
-                    loading="lazy"
+                    loading="eager"
+                    decoding="sync"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-center opacity-80"
                   />
@@ -1107,7 +1109,7 @@ export const ChapterJourneyMap: React.FC<ChapterJourneyMapProps> = ({
               onClick={handleSkipAdvance}
               className="shrink-0 min-h-[38px] px-3 rounded-xl bg-amber-300 hover:bg-amber-200 text-[#1b1409] text-xs font-bold flex items-center gap-1 transition active:scale-95 cursor-pointer whitespace-nowrap"
             >
-              <span>{t.tutorialSkipBtn}</span>
+              <span>{advanceAnim.autoStart ? t.enterStageNow : t.tutorialSkipBtn}</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>

@@ -1199,11 +1199,11 @@ export const PvpArena: React.FC<PvpArenaProps> = React.memo(({
   // Board geometry (responsive to all phone widths/heights, accounting for 3D layer lift)
   const { unitSize, tilePx, boardWidthPx, boardHeightPx, layerLiftPx } = useMemo(() => {
     const liftPx = 14;
-    const availW = Math.max(200, boardBounds.width - 12);
-    const availH = Math.max(170, boardBounds.height - liftPx - 14);
+    const availW = Math.max(200, boardBounds.width - 6);
+    const availH = Math.max(170, boardBounds.height - liftPx - 8);
     const u = Math.max(
-      13,
-      Math.min(34, Math.floor(Math.min(availW / levelData.gridCols, availH / levelData.gridRows)))
+      15,
+      Math.min(39, Math.floor(Math.min(availW / levelData.gridCols, availH / levelData.gridRows)))
     );
     return {
       unitSize: u,

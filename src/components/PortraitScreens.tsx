@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   Calendar,
   ChevronLeft,
@@ -145,7 +146,7 @@ interface VictoryScreenProps {
   timeRemainingSec: number;
   clearTimeMs: number;
   maxCombo: number;
-  onBackToMap: () => void;
+  onNextStage: () => void;
   onReplayLevel: () => void;
   onOpenDailyRankings: () => void;
   onMenu: () => void;
@@ -162,7 +163,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
   timeRemainingSec,
   clearTimeMs,
   maxCombo,
-  onBackToMap,
+  onNextStage,
   onReplayLevel,
   onOpenDailyRankings,
   onMenu,
@@ -369,7 +370,7 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
               </button>
               <button
                 type="button"
-                onClick={onBackToMap}
+                onClick={onNextStage}
                 style={{
                   background: 'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
                   boxShadow:
@@ -377,8 +378,8 @@ export const VictoryView: React.FC<VictoryScreenProps> = ({
                 }}
                 className="min-h-[50px] px-3 rounded-xl text-[#1b0f03] font-display font-extrabold text-sm tracking-wide hover:brightness-110 active:scale-[0.98] transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5"
               >
-                <MapIcon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t.backToMap}</span>
+                <span className="truncate">{t.nextStage}</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </div>
             <button
@@ -1432,10 +1433,10 @@ export const HowToPlayView: React.FC<HowToPlayScreenProps> = ({
           <div className="space-y-2 text-xs">
             {(
               [
-                { type: 'lotus', label: `${t.tiles.lotus} / ${t.tiles.yant}`, desc: t.tilePowerLotusDesc, color: 'text-emerald-300' },
-                { type: 'incense', label: t.tiles.incense, desc: t.tilePowerIncenseDesc, color: 'text-cyan-300' },
-                { type: 'lantern', label: t.tiles.lantern, desc: t.tilePowerLanternDesc, color: 'text-sky-300' },
-                { type: 'kris', label: t.tiles.kris, desc: t.tilePowerKrisDesc, color: 'text-fuchsia-300' },
+                { type: 'lotus', label: `${t.tiles.lotus} / ${t.tiles.yant}`, desc: t.tilePowerLotusDesc, color: 'text-pink-300' },
+                { type: 'incense', label: t.tiles.incense, desc: t.tilePowerIncenseDesc, color: 'text-rose-300' },
+                { type: 'lantern', label: t.tiles.lantern, desc: t.tilePowerLanternDesc, color: 'text-cyan-300' },
+                { type: 'kris', label: t.tiles.kris, desc: t.tilePowerKrisDesc, color: 'text-indigo-300' },
                 { type: 'kuman', label: t.tiles.kuman, desc: t.tilePowerKumanDesc, color: 'text-amber-300' },
               ] as const
             ).map((row) => (
@@ -2111,6 +2112,8 @@ interface AuthGateScreenProps {
   isOnline: boolean;
   cloudSyncing: boolean;
   cloudSyncError: string | null;
+  assetsReady: boolean;
+  assetLoadRatio: number;
   authActionPending: boolean;
   authError: string | null;
   onSetLang: (lang: Lang) => void;
@@ -2127,6 +2130,8 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
   isOnline,
   cloudSyncing,
   cloudSyncError,
+  assetsReady,
+  assetLoadRatio,
   authActionPending,
   authError,
   onSetLang,
@@ -2135,6 +2140,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
   onSignOut,
 }) => {
   const t = i18n[lang];
+  const loadPct = Math.round(Math.max(0, Math.min(1, assetLoadRatio)) * 100);
 
   return (
     <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] animate-fade-in">
@@ -2168,19 +2174,61 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
           <div className="mt-3.5 h-[2px] w-28 rounded-full bg-gradient-to-r from-transparent via-amber-300/80 to-transparent" />
 
           {!authReady ? (
-            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-200/85">
+            <div className="mt-8 w-full max-w-[260px] flex flex-col items-center gap-3 text-sm text-stone-200/85">
               <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" />
               <span>{t.authChecking}</span>
+              {!assetsReady && (
+                <div className="w-full space-y-1">
+                  <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500 transition-transform duration-150 origin-left"
+                      style={{ transform: `scaleX(${Math.max(0.06, assetLoadRatio)})` }}
+                    />
+                  </div>
+                  <div className="text-[11px] font-mono text-amber-200/75 tabular-nums">
+                    {t.loadingAssets} {loadPct}%
+                  </div>
+                </div>
+              )}
             </div>
           ) : currentUser && cloudSyncing ? (
-            <div className="mt-8 flex flex-col items-center gap-3 text-sm text-stone-200/85">
+            <div className="mt-8 w-full max-w-[260px] flex flex-col items-center gap-3 text-sm text-stone-200/85">
               <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" />
               <span>{t.authSyncing}</span>
+              {!assetsReady && (
+                <div className="w-full space-y-1">
+                  <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500 transition-transform duration-150 origin-left"
+                      style={{ transform: `scaleX(${Math.max(0.06, assetLoadRatio)})` }}
+                    />
+                  </div>
+                  <div className="text-[11px] font-mono text-amber-200/75 tabular-nums">
+                    {t.loadingAssets} {loadPct}%
+                  </div>
+                </div>
+              )}
             </div>
           ) : currentUser && cloudSyncError ? (
             <div className="mt-6 w-full max-w-[360px] p-4 rounded-xl bg-[#24101c]/92 border border-rose-400/45 space-y-2.5 text-center">
               <div className="text-sm font-bold text-rose-200">{t.authSyncFailedTitle}</div>
               <p className="text-xs text-stone-200/80 leading-relaxed">{t.authSyncFailedDesc}</p>
+            </div>
+          ) : currentUser && !assetsReady ? (
+            <div className="mt-8 w-full max-w-[260px] flex flex-col items-center gap-3 text-sm text-stone-200/85">
+              <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" />
+              <span>{t.loadingAssets}</span>
+              <div className="w-full space-y-1.5">
+                <div className="h-2 w-full rounded-full bg-white/10 border border-amber-200/20 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-500 transition-transform duration-150 origin-left"
+                    style={{ transform: `scaleX(${Math.max(0.06, assetLoadRatio)})` }}
+                  />
+                </div>
+                <div className="text-xs font-mono font-bold text-amber-200 tabular-nums">
+                  {loadPct}%
+                </div>
+              </div>
             </div>
           ) : (
             <div className="mt-6 w-full max-w-[360px] p-4 rounded-xl bg-[#120e20]/92 border border-amber-200/25 space-y-2 text-center shadow-[0_12px_30px_rgba(8,4,18,0.72)]">
@@ -2194,7 +2242,7 @@ export const AuthGateView: React.FC<AuthGateScreenProps> = ({
         </div>
 
         <footer className="shrink-0 space-y-2">
-          {!authReady || (currentUser && cloudSyncing) ? null : currentUser && cloudSyncError ? (
+          {!authReady || (currentUser && (cloudSyncing || !assetsReady)) ? null : currentUser && cloudSyncError ? (
             <>
               <button
                 type="button"

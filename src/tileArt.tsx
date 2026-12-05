@@ -56,9 +56,9 @@ export const GHOST_BADGES: GhostBadge[] = [
 ];
 
 /**
- * Rich dark-fantasy nocturnal jewel palettes — 12 non-colliding hues across the
- * color wheel so every tile keeps the moody cute Thai horror vibe while reading
- * instantly at a glance.
+ * Vivid, luminous jewel-toned palettes across all 12 non-colliding hues of the
+ * color wheel so every tile pops vibrantly off the dark twilight board and is
+ * effortlessly recognizable at a glance.
  */
 export const TILE_ACCENT_COLORS: Record<
   TileType,
@@ -72,141 +72,141 @@ export const TILE_ACCENT_COLORS: Record<
     edgeBottom: string;
   }
 > = {
-  // 1. Emerald-Mint (Krasue)
+  // 1. Vivid Emerald-Mint (Krasue)
   krasue: {
-    rim: '#34d399',
-    glow: 'rgba(52, 211, 153, 0.44)',
-    aura: 'rgba(52, 211, 153, 0.34)',
+    rim: '#6ee7b7',
+    glow: 'rgba(52, 211, 153, 0.56)',
+    aura: 'rgba(110, 231, 183, 0.52)',
     particle: '#6ee7b7',
-    bgTop: '#103b33',
-    bgBottom: '#071a18',
-    edgeBottom: '#052620',
+    bgTop: '#10b981',
+    bgBottom: '#047857',
+    edgeBottom: '#064e3b',
   },
-  // 2. Royal Amethyst Violet (Phi Ta Khon)
+  // 2. Electric Royal Amethyst (Phi Ta Khon)
   phitakhon: {
-    rim: '#c084fc',
-    glow: 'rgba(192, 132, 252, 0.45)',
-    aura: 'rgba(192, 132, 252, 0.36)',
+    rim: '#e9d5ff',
+    glow: 'rgba(192, 132, 252, 0.58)',
+    aura: 'rgba(216, 180, 254, 0.5)',
     particle: '#e9d5ff',
-    bgTop: '#341659',
-    bgBottom: '#160929',
-    edgeBottom: '#210a3d',
+    bgTop: '#9333ea',
+    bgBottom: '#581c87',
+    edgeBottom: '#3b0764',
   },
-  // 3. Warm Honey Gold (Kuman Thong)
+  // 3. Radiant Sunburst Gold (Kuman Thong)
   kuman: {
-    rim: '#facc15',
-    glow: 'rgba(250, 204, 21, 0.44)',
-    aura: 'rgba(250, 204, 21, 0.32)',
+    rim: '#fef08a',
+    glow: 'rgba(250, 204, 21, 0.58)',
+    aura: 'rgba(254, 240, 138, 0.54)',
     particle: '#fef08a',
-    bgTop: '#453109',
-    bgBottom: '#1d1405',
-    edgeBottom: '#2c1e05',
+    bgTop: '#f59e0b',
+    bgBottom: '#b45309',
+    edgeBottom: '#78350f',
   },
-  // 4. Blazing Temple Orange (San Phra Phum)
+  // 4. Vivid Tangerine Sunset Orange (Spirit House)
   sanphraphum: {
-    rim: '#fb923c',
-    glow: 'rgba(251, 146, 60, 0.44)',
-    aura: 'rgba(249, 115, 22, 0.34)',
+    rim: '#fed7aa',
+    glow: 'rgba(251, 146, 60, 0.56)',
+    aura: 'rgba(253, 186, 116, 0.5)',
     particle: '#fdba74',
-    bgTop: '#4c1e0b',
-    bgBottom: '#1f0b05',
-    edgeBottom: '#331206',
+    bgTop: '#f97316',
+    bgBottom: '#c2410c',
+    edgeBottom: '#7c2d12',
   },
-  // 5. Sacred Cream-Bronze Parchment (Yant Scroll)
+  // 5. Luminous Ivory-Gold Parchment (Sacred Yant)
   yant: {
-    rim: '#e7c27d',
-    glow: 'rgba(231, 194, 125, 0.38)',
-    aura: 'rgba(217, 168, 92, 0.28)',
+    rim: '#fffbeb',
+    glow: 'rgba(254, 243, 199, 0.55)',
+    aura: 'rgba(255, 251, 235, 0.68)',
     particle: '#fde68a',
-    bgTop: '#3e2919',
-    bgBottom: '#1b1109',
-    edgeBottom: '#291a0e',
+    bgTop: '#fde68a',
+    bgBottom: '#d97706',
+    edgeBottom: '#78350f',
   },
-  // 6. Hot Sakura Magenta (Lotus)
+  // 6. Hot Sakura Magenta-Pink (Pink Lotus)
   lotus: {
-    rim: '#f472b6',
-    glow: 'rgba(244, 114, 182, 0.48)',
-    aura: 'rgba(236, 72, 153, 0.38)',
+    rim: '#fbcfe8',
+    glow: 'rgba(244, 114, 182, 0.6)',
+    aura: 'rgba(249, 168, 212, 0.55)',
     particle: '#fbcfe8',
-    bgTop: '#4f123d',
-    bgBottom: '#21071b',
-    edgeBottom: '#360a29',
+    bgTop: '#ec4899',
+    bgBottom: '#9d174d',
+    edgeBottom: '#500724',
   },
-  // 7. Ruby Crimson Red (Incense Candles)
+  // 7. Vivid Cherry-Ruby Red (Ritual Candles)
   incense: {
-    rim: '#fb7185',
-    glow: 'rgba(244, 63, 94, 0.48)',
-    aura: 'rgba(225, 29, 72, 0.38)',
+    rim: '#fda4af',
+    glow: 'rgba(244, 63, 94, 0.6)',
+    aura: 'rgba(253, 164, 175, 0.5)',
     particle: '#fda4af',
-    bgTop: '#4d0e1e',
-    bgBottom: '#20050d',
-    edgeBottom: '#330813',
+    bgTop: '#e11d48',
+    bgBottom: '#9f1239',
+    edgeBottom: '#4c0519',
   },
-  // 8. Electric Sky Cyan (Spirit Lantern)
+  // 8. Electric Aqua Cyan (Spirit Lantern)
   lantern: {
-    rim: '#22d3ee',
-    glow: 'rgba(34, 211, 238, 0.46)',
-    aura: 'rgba(6, 182, 212, 0.36)',
+    rim: '#a5f3fc',
+    glow: 'rgba(34, 211, 238, 0.6)',
+    aura: 'rgba(165, 243, 252, 0.54)',
     particle: '#a5f3fc',
-    bgTop: '#0b3a4f',
-    bgBottom: '#061a26',
-    edgeBottom: '#062636',
+    bgTop: '#06b6d4',
+    bgBottom: '#0e7490',
+    edgeBottom: '#164e63',
   },
-  // 9. Moonlit Cobalt Blue (Haunted Mirror)
+  // 9. Vivid Royal Sapphire Blue (Cursed Mirror)
   mirror: {
-    rim: '#60a5fa',
-    glow: 'rgba(96, 165, 250, 0.46)',
-    aura: 'rgba(59, 130, 246, 0.36)',
+    rim: '#93c5fd',
+    glow: 'rgba(96, 165, 250, 0.58)',
+    aura: 'rgba(147, 197, 253, 0.52)',
     particle: '#bfdbfe',
-    bgTop: '#12275c',
-    bgBottom: '#08122e',
-    edgeBottom: '#0b183d',
+    bgTop: '#2563eb',
+    bgBottom: '#1d4ed8',
+    edgeBottom: '#1e3a8a',
   },
-  // 10. Moon-Silver Steel (Kris Dagger)
+  // 10. Vibrant Indigo-Periwinkle & Silver (Sacred Kris)
   kris: {
-    rim: '#cbd5e1',
-    glow: 'rgba(203, 213, 225, 0.4)',
-    aura: 'rgba(148, 163, 184, 0.3)',
-    particle: '#f1f5f9',
-    bgTop: '#263245',
-    bgBottom: '#0e141f',
-    edgeBottom: '#18202e',
+    rim: '#c7d2fe',
+    glow: 'rgba(129, 140, 248, 0.56)',
+    aura: 'rgba(199, 210, 254, 0.52)',
+    particle: '#e0e7ff',
+    bgTop: '#6366f1',
+    bgBottom: '#3730a3',
+    edgeBottom: '#1e1b4b',
   },
-  // 11. Fresh Jungle Lime-Green (Betel Leaf)
+  // 11. Bright Spring Lime-Green (Betel Offering)
   betel: {
-    rim: '#a3e635',
-    glow: 'rgba(163, 230, 53, 0.44)',
-    aura: 'rgba(132, 204, 22, 0.34)',
-    particle: '#bef264',
-    bgTop: '#1d3b0c',
-    bgBottom: '#0b1a05',
-    edgeBottom: '#132607',
+    rim: '#ecfccb',
+    glow: 'rgba(163, 230, 53, 0.56)',
+    aura: 'rgba(217, 249, 157, 0.52)',
+    particle: '#d9f99d',
+    bgTop: '#84cc16',
+    bgBottom: '#3f6212',
+    edgeBottom: '#1a2e05',
   },
-  // 12. Blood-Moon Pitch Obsidian (Graveyard Crow)
+  // 12. Twilight Plum & Scarlet Blood-Moon (Blood-Moon Crow)
   crow: {
-    rim: '#f43f5e',
-    glow: 'rgba(244, 63, 94, 0.5)',
-    aura: 'rgba(225, 29, 72, 0.28)',
+    rim: '#fda4af',
+    glow: 'rgba(244, 63, 94, 0.58)',
+    aura: 'rgba(251, 113, 133, 0.48)',
     particle: '#fda4af',
-    bgTop: '#1d0a24',
-    bgBottom: '#08030d',
-    edgeBottom: '#2d0614',
+    bgTop: '#be123c',
+    bgBottom: '#581c87',
+    edgeBottom: '#3b0764',
   },
 };
 
 const TILE_ALT_LABELS: Record<TileType, string> = {
-  krasue: 'Cute chibi Krasue ghost girl with glowing mint spirit wisps',
-  phitakhon: 'Cute chibi Phi Ta Khon festival mask with curled gold horns',
-  kuman: 'Cute chibi golden Kuman Thong spirit child with jasmine topknot',
-  sanphraphum: 'Cute miniature haunted Thai spirit house with peeking ghost',
-  yant: 'Cute sacred Thai Yant parchment scroll with glowing crimson seal',
-  lotus: 'Cute luminous magenta blooming Thai lotus flower',
-  incense: 'Cute trio of red Thai ritual candles with golden flames',
-  lantern: 'Cute glowing cyan Thai spirit paper lantern with gold tassels',
-  mirror: 'Cute tilted cobalt handheld haunted moon mirror',
-  kris: 'Cute diagonal silver Thai Kris ritual dagger with golden guard',
-  betel: 'Cute lush green heart-shaped betel leaf with smiling crimson betel nuts',
-  crow: 'Cute black midnight graveyard crow silhouetted against a glowing red moon',
+  krasue: 'Cute colorful chibi Krasue ghost girl on emerald-mint tile',
+  phitakhon: 'Cute colorful chibi Phi Ta Khon festival mask with curled gold horns on royal purple tile',
+  kuman: 'Cute golden Kuman Thong spirit child with jasmine topknot on sunburst gold tile',
+  sanphraphum: 'Cute miniature Thai spirit house with peeking ghost on tangerine orange tile',
+  yant: 'Cute sacred cream Thai Yant parchment scroll with glowing crimson seal',
+  lotus: 'Cute luminous sakura-pink blooming Thai lotus flower on magenta tile',
+  incense: 'Cute trio of ruby-red Thai ritual candles with golden flames',
+  lantern: 'Cute glowing aqua-cyan Thai spirit lantern with gold tassels',
+  mirror: 'Cute tilted sapphire-blue handheld haunted moon mirror',
+  kris: 'Cute diagonal gleaming silver Thai Kris ritual dagger on indigo tile',
+  betel: 'Cute bright lime-green heart-shaped betel leaf with smiling red and orange betel nuts',
+  crow: 'Cute black midnight crow silhouetted against a glowing scarlet blood moon',
 };
 
 function encodeSvgDataUri(innerSvg: string): string {
@@ -245,25 +245,25 @@ const CHIBI_TILE_SVG_URIS: Record<TileType, string> = {
   ),
 
   phitakhon: encodeSvgDataUri(
-    `<path d="M21 20 C8 19, 2 9, 9 4.5 C14.5 2, 21 8.5, 25 15" fill="#fbbf24" stroke="#2e1065" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<path d="M43 20 C56 19, 62 9, 55 4.5 C49.5 2, 43 8.5, 39 15" fill="#fbbf24" stroke="#2e1065" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<path d="M10 10 L14 14 M15 8 L18 13 M54 10 L50 14 M49 8 L46 13" stroke="#9333ea" stroke-width="1.8" stroke-linecap="round"/>` +
-      `<path d="M15 47 L22 59 L32 52 L42 59 L49 47 Z" fill="#9333ea" stroke="#f5d0fe" stroke-width="1.6" stroke-linejoin="round"/>` +
-      `<circle cx="22" cy="58.5" r="2.7" fill="#fde047" stroke="#2e1065" stroke-width="1.4"/>` +
-      `<circle cx="42" cy="58.5" r="2.7" fill="#fde047" stroke="#2e1065" stroke-width="1.4"/>` +
-      `<path d="M18 24 C18 13, 25 10, 32 10 C39 10, 46 13, 46 24 C46 39, 40 50, 32 53 C24 50, 18 39, 18 24 Z" fill="#faf5ff" stroke="#2e1065" stroke-width="2.4"/>` +
-      `<polygon points="32,12 37,18.5 32,23.5 27,18.5" fill="#9333ea"/>` +
-      `<circle cx="32" cy="18.2" r="1.6" fill="#fde047"/>` +
-      `<circle cx="25" cy="30" r="4.3" fill="#3b0764"/>` +
-      `<circle cx="39" cy="30" r="4.3" fill="#3b0764"/>` +
-      `<circle cx="25" cy="30.8" r="2.3" fill="#d8b4fe"/>` +
-      `<circle cx="39" cy="30.8" r="2.3" fill="#d8b4fe"/>` +
+    `<path d="M21 20 C8 19, 2 9, 9 4.5 C14.5 2, 21 8.5, 25 15" fill="#facc15" stroke="#2e1065" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path d="M43 20 C56 19, 62 9, 55 4.5 C49.5 2, 43 8.5, 39 15" fill="#facc15" stroke="#2e1065" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path d="M10 10 L14 14 M15 8 L18 13 M54 10 L50 14 M49 8 L46 13" stroke="#ec4899" stroke-width="2" stroke-linecap="round"/>` +
+      `<path d="M15 47 L22 59 L32 52 L42 59 L49 47 Z" fill="#06b6d4" stroke="#f5d0fe" stroke-width="1.8" stroke-linejoin="round"/>` +
+      `<circle cx="22" cy="58.5" r="2.8" fill="#fde047" stroke="#2e1065" stroke-width="1.4"/>` +
+      `<circle cx="42" cy="58.5" r="2.8" fill="#fde047" stroke="#2e1065" stroke-width="1.4"/>` +
+      `<path d="M18 24 C18 13, 25 10, 32 10 C39 10, 46 13, 46 24 C46 39, 40 50, 32 53 C24 50, 18 39, 18 24 Z" fill="#ffffff" stroke="#2e1065" stroke-width="2.4"/>` +
+      `<polygon points="32,12 37.5,18.5 32,23.5 26.5,18.5" fill="#ec4899"/>` +
+      `<circle cx="32" cy="18.2" r="1.8" fill="#fde047"/>` +
+      `<circle cx="25" cy="30" r="4.4" fill="#3b0764"/>` +
+      `<circle cx="39" cy="30" r="4.4" fill="#3b0764"/>` +
+      `<circle cx="25" cy="30.8" r="2.4" fill="#22d3ee"/>` +
+      `<circle cx="39" cy="30.8" r="2.4" fill="#22d3ee"/>` +
       `<circle cx="23.5" cy="28.6" r="1.5" fill="#ffffff"/>` +
       `<circle cx="37.5" cy="28.6" r="1.5" fill="#ffffff"/>` +
-      `<ellipse cx="21" cy="36" rx="2.4" ry="1.3" fill="#f472b6" opacity="0.65"/>` +
-      `<ellipse cx="43" cy="36" rx="2.4" ry="1.3" fill="#f472b6" opacity="0.65"/>` +
-      `<path d="M32 32 L35 39 H29 Z" fill="#a855f7" stroke="#2e1065" stroke-width="1.6" stroke-linejoin="round"/>` +
-      `<path d="M24 43 Q32 49 40 43" stroke="#2e1065" stroke-width="2.3" stroke-linecap="round"/>`
+      `<ellipse cx="21" cy="36" rx="2.6" ry="1.4" fill="#f472b6" opacity="0.82"/>` +
+      `<ellipse cx="43" cy="36" rx="2.6" ry="1.4" fill="#f472b6" opacity="0.82"/>` +
+      `<path d="M32 32 L35.5 39 H28.5 Z" fill="#f97316" stroke="#2e1065" stroke-width="1.6" stroke-linejoin="round"/>` +
+      `<path d="M24 43 Q32 49 40 43" stroke="#e11d48" stroke-width="2.5" stroke-linecap="round"/>`
   ),
 
   kuman: encodeSvgDataUri(
@@ -397,46 +397,46 @@ const CHIBI_TILE_SVG_URIS: Record<TileType, string> = {
   ),
 
   kris: encodeSvgDataUri(
-    `<path d="M16 48 L52 12" stroke="#cbd5e1" stroke-width="18" stroke-linecap="round" opacity="0.16"/>` +
-      `<path d="M55.5 7.5 C52.5 17, 45 19, 42 26 C39 33, 32 34, 29 40 L20 33 C23 27, 30 25, 33 18 C36 12, 45.5 7.5, 55.5 7.5 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>` +
-      `<path d="M50.5 11.5 C44.5 16, 40 21, 36 27 C32 32, 29 35, 25 37" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>` +
-      `<path d="M13.5 30.5 L33.5 48.5 L28 53.5 L8.5 35.5 Z" fill="#fbbf24" stroke="#0f172a" stroke-width="2.3" stroke-linejoin="round"/>` +
-      `<circle cx="21" cy="42" r="3" fill="#f43f5e" stroke="#fef08a" stroke-width="1.2"/>` +
-      `<path d="M16.5 44 C10.5 49, 6.5 53, 11.5 57.5 C15.5 60.5, 20.5 55.5, 23 50 Z" fill="#78350f" stroke="#fde68a" stroke-width="1.6" stroke-linejoin="round"/>` +
-      `<path d="M16 14 L18 8.5 L20 14 L25.5 16 L20 18 L18 23.5 L16 18 L10.5 16 Z" fill="#f8fafc"/>` +
+    `<path d="M16 48 L52 12" stroke="#e0e7ff" stroke-width="18" stroke-linecap="round" opacity="0.22"/>` +
+      `<path d="M55.5 7.5 C52.5 17, 45 19, 42 26 C39 33, 32 34, 29 40 L20 33 C23 27, 30 25, 33 18 C36 12, 45.5 7.5, 55.5 7.5 Z" fill="#e0f2fe" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>` +
+      `<path d="M50.5 11.5 C44.5 16, 40 21, 36 27 C32 32, 29 35, 25 37" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>` +
+      `<path d="M13.5 30.5 L33.5 48.5 L28 53.5 L8.5 35.5 Z" fill="#facc15" stroke="#1e1b4b" stroke-width="2.3" stroke-linejoin="round"/>` +
+      `<circle cx="21" cy="42" r="3.3" fill="#f43f5e" stroke="#fef08a" stroke-width="1.4"/>` +
+      `<path d="M16.5 44 C10.5 49, 6.5 53, 11.5 57.5 C15.5 60.5, 20.5 55.5, 23 50 Z" fill="#b45309" stroke="#fde68a" stroke-width="1.8" stroke-linejoin="round"/>` +
+      `<path d="M16 14 L18 8.5 L20 14 L25.5 16 L20 18 L18 23.5 L16 18 L10.5 16 Z" fill="#ffffff"/>` +
       `<path d="M48 41 L49.5 36.5 L51 41 L55.5 42.5 L51 44 L49.5 48.5 L48 44 L43.5 42.5 Z" fill="#fde047"/>`
   ),
 
   betel: encodeSvgDataUri(
-    `<circle cx="32" cy="34" r="23" fill="#84cc16" opacity="0.2"/>` +
-      `<path d="M32 54 C9 48, 5 24, 17.5 13.5 C23.5 8.5, 30 13.5, 32 19.5 C34 13.5, 40.5 8.5, 46.5 13.5 C59 24, 55 48, 32 54 Z" fill="#65a30d" stroke="#d9f99d" stroke-width="2" stroke-linejoin="round"/>` +
-      `<path d="M32 20 V50 M22 22 L32 34 M42 22 L32 34" stroke="#bef264" stroke-width="2.2" stroke-linecap="round"/>` +
+    `<circle cx="32" cy="34" r="23" fill="#d9f99d" opacity="0.24"/>` +
+      `<path d="M32 54 C9 48, 5 24, 17.5 13.5 C23.5 8.5, 30 13.5, 32 19.5 C34 13.5, 40.5 8.5, 46.5 13.5 C59 24, 55 48, 32 54 Z" fill="#4d7c0f" stroke="#ecfccb" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<path d="M32 20 V50 M22 22 L32 34 M42 22 L32 34" stroke="#bef264" stroke-width="2.4" stroke-linecap="round"/>` +
       `<circle cx="24" cy="44" r="9.5" fill="#ef4444" stroke="#1a2e05" stroke-width="2.2"/>` +
-      `<circle cx="21.4" cy="42.8" r="1.7" fill="#ffffff"/>` +
-      `<circle cx="26.6" cy="42.8" r="1.7" fill="#ffffff"/>` +
+      `<circle cx="21.4" cy="42.8" r="1.8" fill="#ffffff"/>` +
+      `<circle cx="26.6" cy="42.8" r="1.8" fill="#ffffff"/>` +
       `<circle cx="21.4" cy="42.8" r="0.7" fill="#1a2e05"/>` +
       `<circle cx="26.6" cy="42.8" r="0.7" fill="#1a2e05"/>` +
       `<path d="M22.3 46.6 Q24 48.4 25.7 46.6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>` +
-      `<circle cx="41" cy="45" r="9" fill="#f97316" stroke="#1a2e05" stroke-width="2.2"/>` +
-      `<circle cx="38.5" cy="43.8" r="1.6" fill="#ffffff"/>` +
-      `<circle cx="43.5" cy="43.8" r="1.6" fill="#ffffff"/>` +
+      `<circle cx="41" cy="45" r="9" fill="#fb923c" stroke="#1a2e05" stroke-width="2.2"/>` +
+      `<circle cx="38.5" cy="43.8" r="1.7" fill="#ffffff"/>` +
+      `<circle cx="43.5" cy="43.8" r="1.7" fill="#ffffff"/>` +
       `<circle cx="38.5" cy="43.8" r="0.7" fill="#1a2e05"/>` +
       `<circle cx="43.5" cy="43.8" r="0.7" fill="#1a2e05"/>` +
       `<path d="M39.5 47.4 Q41 49 42.5 47.4" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>`
   ),
 
   crow: encodeSvgDataUri(
-    `<circle cx="34" cy="27" r="21" fill="#f43f5e"/>` +
-      `<circle cx="34" cy="27" r="16.5" fill="#fb7185" opacity="0.55"/>` +
-      `<circle cx="11" cy="14" r="1.4" fill="#fde047"/>` +
-      `<circle cx="53" cy="12" r="1.2" fill="#fda4af"/>` +
-      `<path d="M8 53 Q32 49 56 54" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round"/>` +
-      `<path d="M15 49 L9 54 L19 52 C26 53, 39 50, 42 40 C44 33, 40 24, 34 22 C28 20, 22 25, 21 32 C17 36, 15 43, 15 49 Z" fill="#0b0514" stroke="#e2e8f0" stroke-width="1.6" stroke-linejoin="round"/>` +
+    `<circle cx="34" cy="27" r="21.5" fill="#fb7185"/>` +
+      `<circle cx="34" cy="27" r="17" fill="#fda4af" opacity="0.65"/>` +
+      `<circle cx="11" cy="14" r="1.8" fill="#fef08a"/>` +
+      `<circle cx="53" cy="12" r="1.5" fill="#fef08a"/>` +
+      `<path d="M8 53 Q32 49 56 54" stroke="#f59e0b" stroke-width="3.6" stroke-linecap="round"/>` +
+      `<path d="M15 49 L9 54 L19 52 C26 53, 39 50, 42 40 C44 33, 40 24, 34 22 C28 20, 22 25, 21 32 C17 36, 15 43, 15 49 Z" fill="#1e1b4b" stroke="#f8fafc" stroke-width="1.8" stroke-linejoin="round"/>` +
       `<polygon points="40,26 54,30 41,34" fill="#fde047" stroke="#0b0514" stroke-width="1.7" stroke-linejoin="round"/>` +
-      `<circle cx="35" cy="29" r="4.1" fill="#fde047"/>` +
+      `<circle cx="35" cy="29" r="4.2" fill="#fde047"/>` +
       `<circle cx="36" cy="29" r="2.1" fill="#0b0514"/>` +
       `<circle cx="34.4" cy="27.7" r="1.2" fill="#ffffff"/>` +
-      `<ellipse cx="32.5" cy="34.5" rx="2.1" ry="1.1" fill="#fb7185" opacity="0.7"/>` +
+      `<ellipse cx="32.5" cy="34.5" rx="2.2" ry="1.2" fill="#f472b6" opacity="0.8"/>` +
       `<path d="M28 50 V55 M35 49 V54" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>`
   ),
 };
@@ -479,8 +479,8 @@ const TILE_ICON_STYLES: Record<TileType, React.CSSProperties> = Object.fromEntri
     return [
       type,
       {
-        background: `radial-gradient(circle at 50% 42%, ${accent.aura} 0%, ${accent.bgTop} 46%, ${accent.bgBottom} 100%)`,
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.24)',
+        background: `linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 42%), radial-gradient(circle at 50% 42%, ${accent.aura} 0%, ${accent.bgTop} 48%, ${accent.bgBottom} 100%)`,
+        boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.45), inset 0 -2px 4px rgba(0,0,0,0.22)',
       },
     ];
   })
@@ -502,7 +502,7 @@ export const TileIcon: React.FC<TileIconProps> = React.memo(
         alt={TILE_ALT_LABELS[type]}
         draggable={false}
         decoding="async"
-        className="w-[94%] h-[94%] object-contain pointer-events-none select-none"
+        className="w-[96%] h-[96%] object-contain pointer-events-none select-none"
       />
     </div>
   )

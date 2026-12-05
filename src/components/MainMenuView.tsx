@@ -157,6 +157,8 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
           <img
             src={chibiLobbyGuardianImg}
             alt="Animated chibi Thai spirit guardian holding a glowing golden lantern in a moonlit temple courtyard"
+            loading="eager"
+            decoding="sync"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center animate-lobby-scene-float"
           />
